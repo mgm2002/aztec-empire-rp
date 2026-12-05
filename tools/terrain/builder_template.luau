@@ -46,6 +46,8 @@ local DEFAULTS = {
 	Embarcaderos = true, -- 1 o 2 embarcaderos de madera con escalera por chinampa
 	Arboles = true, -- clona workspace.Ahuejote en hilera en los bordes de las chinampas
 	ModeloArbol = "Ahuejote", -- nombre del modelo en Workspace
+	AlturaArbolMin = 40, -- cada árbol se escala a una altura al azar entre estos dos valores
+	AlturaArbolMax = 50,
 	EspacioArboles = 32, -- studs entre árboles (más chico = más partes)
 	MaterialPlaza = Enum.Material.Pavement, -- piso de piedra de la plaza mayor
 	AlturaPlaza = 3, -- studs extra de la isla de la plaza sobre las chinampas
@@ -331,7 +333,7 @@ return function(opciones)
 	local GAP0, GAP1 = STAIR_T - STAIR_W / 2 - 0.5, STAIR_T + STAIR_W / 2 + 0.5
 
 	-- Árbol modelo
-	local tpl, tplBottom, tplRot, tplIsModel
+	local tpl, tplBottom, tplRot, tplIsModel, tplHeight
 	if cfg.Arboles then
 		tpl = workspace:FindFirstChild(cfg.ModeloArbol)
 		if tpl and tpl:IsA("PVInstance") then
@@ -344,6 +346,7 @@ return function(opciones)
 				bbCf, bbSize = tpl.CFrame, tpl.Size
 			end
 			tplBottom = (bbCf.Position.Y - bbSize.Y / 2) - pivot.Position.Y
+			tplHeight = math.max(bbSize.Y, 0.1)
 			tplRot = pivot.Rotation
 		else
 			warn(string.format("[Terreno] No encontré el modelo '%s' en Workspace; no pongo árboles.", cfg.ModeloArbol))
@@ -355,11 +358,11 @@ return function(opciones)
 	local planted = 0
 	local function tree(x: number, z: number, groundY: number)
 		local c = tpl:Clone()
-		local sc = rng:NextNumber(0.85, 1.15)
+		local sc = rng:NextNumber(cfg.AlturaArbolMin, cfg.AlturaArbolMax) / tplHeight
 		if tplIsModel then
 			c:ScaleTo(c:GetScale() * sc)
-		else
-			sc = 1
+		elseif c:IsA("BasePart") then
+			c.Size *= sc
 		end
 		c:PivotTo(CFrame.new(x, groundY - tplBottom * sc - 0.3, z) * CFrame.Angles(0, rng:NextNumber(0, 2 * math.pi), 0) * tplRot)
 		if c:IsA("BasePart") then

@@ -45,6 +45,8 @@ require(game.ServerStorage.TenochtitlanTerrain)({
 	Embarcaderos = true,     -- 1 o 2 por chinampa
 	Arboles = true,          -- clona el modelo de Workspace en los bordes
 	ModeloArbol = "Ahuejote",
+	AlturaArbolMin = 40,     -- cada árbol mide al azar entre 40 y 50 studs
+	AlturaArbolMax = 50,
 	EspacioArboles = 32,     -- studs entre árboles; más chico = más partes
 	MaterialPlaza = Enum.Material.Pavement,
 	AlturaPlaza = 3,         -- studs sobre las chinampas
