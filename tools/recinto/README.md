@@ -1,6 +1,6 @@
 # Recinto sagrado de la plaza mayor
 
-Este script construye con Parts el recinto sagrado de Tenochtitlan sobre la plaza mayor que deja el script de terreno (`tools/terrain`). Todo queda dentro del modelo `Workspace.RecintoSagrado` (unas 1,800 partes, todas ancladas).
+Este script construye con Parts el recinto sagrado de Tenochtitlan sobre la plaza mayor que deja el script de terreno (`tools/terrain`). Todo queda dentro del modelo `Workspace.RecintoSagrado` (unas 2,450 partes, todas ancladas).
 
 ![Vista previa](preview.jpg)
 
@@ -8,9 +8,9 @@ Este script construye con Parts el recinto sagrado de Tenochtitlan sobre la plaz
 
 La distribución sigue la maqueta del recinto: el Templo Mayor al este mirando al oeste, y el resto de los edificios en el mismo orden que en la maqueta.
 
-- **Templo Mayor**: pirámide de 5 cuerpos (85 studs de alto) con escalinata doble al oeste, alfardas con cabezas de serpiente y dos templos arriba: Tláloc (blanco con franjas azules, al norte) y Huitzilopochtli (rojo, al sur). Al pie, la piedra de Coyolxauhqui.
+- **Templo Mayor**: pirámide de 5 cuerpos sobre un basamento (130 studs hasta la cima y unos 195 con los templos), escalinata doble empinada al oeste, alfardas con cabezas de serpiente y dos templos arriba: Tláloc (blanco con franjas azules, al norte) y Huitzilopochtli (rojo, al sur). Al pie, la piedra de Coyolxauhqui.
 - **Casa de las Águilas** (al norte del Templo Mayor) y **Casa de los Jaguares** (al sur): plataformas en L con sala de columnas y figuras al pie de las escaleras.
-- **Coatepantli**: muro de serpientes de 800 x 800 studs con zócalo de piedra, almenas y cabezas de serpiente. Entradas al norte, al sur y al oeste; el este no tiene entrada, como en la maqueta.
+- **Coatepantli**: muro de serpientes de 800 x 800 studs y 15 de alto, con zócalo de piedra, almenas y cabezas de serpiente. Entradas al norte, al sur y al oeste; el este no tiene entrada, como en la maqueta.
 - **Templo de Quetzalcóatl**: templo redondo con techo cónico de paja y puerta en forma de boca de serpiente.
 - **Juego de pelota** en forma de I, con bancas inclinadas, aros de piedra, gradas y una pelota suelta para jugar.
 - **Calmécac**: escuela grande con patio, columnas y aulas con petates.
@@ -42,7 +42,7 @@ Si lo vuelves a correr, borra el modelo `RecintoSagrado` anterior y lo construye
 
 ## Versión realista con mallas y texturas
 
-`mallas/RecintoMallas.glb` tiene todos los edificios como mallas 3D con texturas PBR (color, normales y rugosidad): estuco pintado con desgaste, piedra labrada, escalones, losas, basalto, madera, paja y petate. Los cuerpos de las pirámides salen con talud inclinado y los techos de los templos del Templo Mayor en trapecio. Son unos 38,000 triángulos en 116 mallas (la más grande tiene unos 4,000, debajo del límite de Roblox).
+`mallas/RecintoMallas.glb` tiene todos los edificios como mallas 3D con texturas PBR (color, normales y rugosidad): estuco pintado con desgaste, piedra labrada, escalones, losas, basalto, madera, paja y petate. Los cuerpos de las pirámides salen con talud inclinado y los techos de los templos del Templo Mayor en trapecio. Son unos 47,000 triángulos en 118 mallas (la más grande tiene unos 4,000, debajo del límite de Roblox).
 
 1. En Studio, pestaña **Inicio** > **Importar 3D**, elige `RecintoMallas.glb`. Deja las opciones como vienen (las texturas se suben solas con tu cuenta).
 2. Mueve el modelo importado a **ServerStorage** y deja que se llame `RecintoMallas`.

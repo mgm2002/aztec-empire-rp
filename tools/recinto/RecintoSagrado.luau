@@ -206,11 +206,11 @@ end
 -- Escalera. (tx, tz) = centro del borde de arriba; baja hacia "bajo".
 -- Cada escalón es una columna desde y0 (no flota). Devuelve el largo.
 local DIRS = { N = { 0, -1 }, S = { 0, 1 }, O = { -1, 0 }, E = { 1, 0 } }
-local function stairs(parent, name, tx, tz, bajo, width, y0, y1, rise, color, mat)
+local function stairs(parent, name, tx, tz, bajo, width, y0, y1, rise, color, mat, tf)
 	local h = y1 - y0
 	local n = math.max(1, math.ceil(h / rise - 1e-6))
 	local r = h / n
-	local t = r
+	local t = r * (tf or 1) -- tf < 1 = escalera más empinada
 	local d = DIRS[bajo]
 	local hw = width / 2
 	for k = 1, n do
@@ -296,6 +296,23 @@ local function banda(parent, name, x0, z0, x1, z1, y0, y1, o, color, mat, gaps)
 	tiraX(z1, z1 + o, gaps.S)
 	tiraZ(x0 - o, x0, gaps.O)
 	tiraZ(x1, x1 + o, gaps.E)
+end
+
+-- Almenas (remates en forma de caracol cortado) alrededor de un techo
+local function almenas(parent, x0, z0, x1, z1, y, paso, a, h, color)
+	local function fila(ax, az, bx, bz)
+		local L = math.max(math.abs(bx - ax), math.abs(bz - az))
+		local n = math.max(1, math.floor(L / paso))
+		for i = 0, n do
+			local t = (i + 0.0) / n
+			local x, z = ax + (bx - ax) * t, az + (bz - az) * t
+			box(parent, "Almena", x - a / 2, y, z - a / 2, x + a / 2, y + h, z + a / 2, color, PLASTER)
+		end
+	end
+	fila(x0, z0, x1, z0)
+	fila(x0, z1, x1, z1)
+	fila(x0, z0 + paso, x0, z1 - paso)
+	fila(x1, z0 + paso, x1, z1 - paso)
 end
 
 ----------------------------------------------------------------
@@ -409,7 +426,7 @@ end
 local function coatepantli(root)
 	local m = folder(root, "Coatepantli")
 	local W = cfg.MitadMuro
-	local T, H = 8, 10
+	local T, H = 8, 15
 	local G = 30 -- mitad de la entrada
 	local P = cfg.PuertaNS
 	-- (lado, eje fijo, centro de la entrada o nil). Como en la maqueta, el lado este no tiene entrada.
@@ -444,15 +461,15 @@ local function coatepantli(root)
 			end
 			a = a0 + 24
 			while a <= a1 - 16 do
-				local yHead = 4.5
+				local yHead = 7
 				if s == "N" then
-					cabeza(m, a, yHead, -W, "N", 0.8)
+					cabeza(m, a, yHead, -W, "N", 1.1)
 				elseif s == "S" then
-					cabeza(m, a, yHead, W, "S", 0.8)
+					cabeza(m, a, yHead, W, "S", 1.1)
 				elseif s == "O" then
-					cabeza(m, -W, yHead, a, "O", 0.8)
+					cabeza(m, -W, yHead, a, "O", 1.1)
 				else
-					cabeza(m, W, yHead, a, "E", 0.8)
+					cabeza(m, W, yHead, a, "E", 1.1)
 				end
 				a = a + 48
 			end
@@ -461,16 +478,16 @@ local function coatepantli(root)
 			for _, sgn in ipairs({ -1, 1 }) do
 				local a0, a1 = g + sgn * G, g + sgn * (G + 10)
 				if s == "N" or s == "S" then
-					box(m, "Pilar", a0, -0.6, fixed - 2, a1, 16, fixed + T + 2, C.Estuco, PLASTER)
-					box(m, "Remate", a0 - sgn * 0.5, 16, fixed - 2.5, a1 + sgn * 0.5, 18, fixed + T + 2.5, C.Rojo, PLASTER)
+					box(m, "Pilar", a0, -0.6, fixed - 2, a1, 24, fixed + T + 2, C.Estuco, PLASTER)
+					box(m, "Remate", a0 - sgn * 0.5, 24, fixed - 2.5, a1 + sgn * 0.5, 27, fixed + T + 2.5, C.Rojo, PLASTER)
 					local inward = (s == "N") and 1 or -1
 					local wallIn = (s == "N") and (fixed + T) or fixed
 					local wallOut = (s == "N") and fixed or (fixed + T)
 					brasero(m, g + sgn * (G + 18), 0, wallIn + inward * 8, 1.2)
 					estandarte(m, g + sgn * (G + 5), 0, wallOut - inward * 5, 22, sgn < 0 and C.Verde or C.Rojo, true)
 				else
-					box(m, "Pilar", fixed - 2, -0.6, a0, fixed + T + 2, 16, a1, C.Estuco, PLASTER)
-					box(m, "Remate", fixed - 2.5, 16, a0 - sgn * 0.5, fixed + T + 2.5, 18, a1 + sgn * 0.5, C.Rojo, PLASTER)
+					box(m, "Pilar", fixed - 2, -0.6, a0, fixed + T + 2, 24, a1, C.Estuco, PLASTER)
+					box(m, "Remate", fixed - 2.5, 24, a0 - sgn * 0.5, fixed + T + 2.5, 27, a1 + sgn * 0.5, C.Rojo, PLASTER)
 					local inward = (s == "O") and 1 or -1
 					local wallIn = (s == "O") and (fixed + T) or fixed
 					local wallOut = (s == "O") and fixed or (fixed + T)
@@ -502,93 +519,125 @@ end
 local function temploMayor(root)
 	local m = folder(root, "TemploMayor")
 	local cx, cz = 230, 0
-	local TOP = 85
+	local NT, TH = 5, 26 -- cuerpos y alto de cada uno
 	local function franja(i, mitad)
 		return mitad < 0 and C.Azul or C.Rojo
 	end
-	local top, thx = piramide(m, cx, cz, 95, 110, 9, 17, 5, C.Piedra, franja)
+	-- Plataforma baja (como en la maqueta, el templo se levanta sobre un basamento)
+	box(m, "Basamento", cx - 116, -0.6, cz - 118, cx + 116, 3, cz + 118, C.Piedra, COBBLE)
+	box(m, "BasamentoTablero", cx - 116.5, 2, cz - 118.5, cx + 116.5, 2.9, cz + 118.5, C.Rojo, PLASTER)
+	local top, thx = piramide(m, cx, cz, 108, 112, 10, TH, NT, C.Piedra, franja)
+	local TOP = top
 	local front = cx - thx
+	box(m, "PisoCima", front, TOP, cz - (112 - 40), cx + thx, TOP + 0.4, cz + (112 - 40), C.Piedra, SLATE)
 	local run = 0
 	for _, zc in ipairs({ -38, 38 }) do
-		run = stairs(m, "Escalon", front, zc, "O", 44, 0, top, 1.7, C.PiedraOscura, SLATE)
+		run = stairs(m, "Escalon", front, zc, "O", 44, 0, top, 1.6, C.PiedraOscura, SLATE, 0.72)
 	end
 	local foot = front - run
-	for _, a in ipairs({ { -68, -60 }, { -16, 16 }, { 60, 68 } }) do
-		wedge(m, "Alfarda", foot - 2, -0.6, a[1], front, top + 2.5, a[2], "O", C.Estuco, PLASTER)
-		box(m, "Dado", front, top, a[1], front + 6, top + 3, a[2], C.Estuco, PLASTER)
+	for _, a in ipairs({ { -69, -60 }, { -16, 16 }, { 60, 69 } }) do
+		wedge(m, "Alfarda", foot - 2, -0.6, a[1], front, top + 3, a[2], "O", C.Estuco, PLASTER)
+		box(m, "Dado", front, top, a[1], front + 7, top + 6, a[2], C.Estuco, PLASTER)
+		box(m, "DadoFranja", front - 0.3, top + 2, a[1] - 0.3, front + 7.3, top + 3.2, a[2] + 0.3, C.Rojo, PLASTER)
 	end
-	for _, z in ipairs({ -64, -9, 9, 64 }) do
-		cabeza(m, foot - 2, 3, z, "O", 1.2)
+	for _, z in ipairs({ -64.5, -9, 9, 64.5 }) do
+		cabeza(m, foot - 2, 4, z, "O", 1.6)
 	end
-	-- Piedras al pie: Coyolxauhqui y una piedra redonda
-	cyl(m, "PiedraCoyolxauhqui", foot - 16, -0.2, 30, 10, 1, rgb(200, 170, 150), M.Sandstone)
-	cyl(m, "PiedraCoyolxauhquiAro", foot - 16, 0.75, 30, 7, 0.15, C.Ocre, PLASTER)
-	cyl(m, "PiedraRedonda", foot - 12, -0.2, -42, 7, 1.2, C.PiedraOscura, BASALT)
+	-- Escalones con franja a media altura (descanso visual de cada cuerpo)
+	cyl(m, "PiedraCoyolxauhqui", foot - 20, -0.2, 30, 12, 1.2, rgb(200, 170, 150), M.Sandstone)
+	cyl(m, "PiedraCoyolxauhquiAro", foot - 20, 0.95, 30, 8.5, 0.15, C.Ocre, PLASTER)
+	cyl(m, "PiedraRedonda", foot - 14, -0.2, -42, 8, 1.4, C.PiedraOscura, BASALT)
 
-	local x0, x1 = front + 36, front + 102
+	-- Templos de arriba
+	local x0, x1 = front + 30, front + 112
+	local WH, RH = 32, 30 -- alto de muros y del techo alto
 	local function cella(name, z0, z1, wallColor, doorZ)
 		local t = folder(m, name)
-		box(t, "Piso", x0, TOP, z0, x1, TOP + 0.3, z1, C.Piedra, SLATE)
-		room(t, "Muro", x0, z0, x1, z1, TOP, 24, 3, { O = { { doorZ, 14, 15 } } }, wallColor, PLASTER)
-		box(t, "Techo", x0 - 2, TOP + 24, z0 - 2, x1 + 2, TOP + 26, z1 + 2, wallColor, PLASTER)
-		-- Techo alto (con las mallas sale en forma de trapecio)
-		box(t, "TechoAlto", x0 + 6, TOP + 26, z0 + 1, x1, TOP + 44, z1 - 1, wallColor, PLASTER)
-		box(t, "Viga", x0 - 2.6, TOP + 23, z0 - 2.6, x0 - 2, TOP + 24, z1 + 2.6, C.Madera, WOOD)
-		box(t, "Pedestal", x1 - 14, TOP, doorZ - 4, x1 - 6, TOP + 5, doorZ + 4, C.PiedraOscura, SLATE)
-		box(t, "Dintel", x0 - 0.6, TOP + 15, doorZ - 8, x0 + 0.2, TOP + 16.2, doorZ + 8, C.Madera, WOOD)
-		return t
+		box(t, "Piso", x0 - 6, TOP, z0 - 2, x1 + 2, TOP + 1.5, z1 + 2, C.Piedra, SLATE)
+		local y0 = TOP + 1.5
+		room(t, "Muro", x0, z0, x1, z1, y0, WH, 3.5, { O = { { doorZ, 16, 19 } } }, wallColor, PLASTER)
+		box(t, "Dintel", x0 - 0.8, y0 + 19, doorZ - 10, x0 + 0.3, y0 + 20.5, doorZ + 10, C.Madera, WOOD)
+		box(t, "Jamba", x0 - 0.8, y0, doorZ - 10, x0 + 0.3, y0 + 19, doorZ - 8, C.Madera, WOOD)
+		box(t, "Jamba", x0 - 0.8, y0, doorZ + 8, x0 + 0.3, y0 + 19, doorZ + 10, C.Madera, WOOD)
+		box(t, "Techo", x0 - 2.5, y0 + WH, z0 - 2.5, x1 + 2.5, y0 + WH + 2.5, z1 + 2.5, wallColor, PLASTER)
+		box(t, "Viga", x0 - 3.2, y0 + WH - 1.2, z0 - 3.2, x0 - 2.5, y0 + WH, z1 + 3.2, C.Madera, WOOD)
+		box(t, "TechoAlto", x0 + 8, y0 + WH + 2.5, z0 + 1, x1, y0 + WH + 2.5 + RH, z1 - 1, wallColor, PLASTER)
+		box(t, "Pedestal", x1 - 18, y0, doorZ - 5, x1 - 8, y0 + 6, doorZ + 5, C.PiedraOscura, SLATE)
+		box(t, "Idolo", x1 - 16, y0 + 6, doorZ - 3, x1 - 10, y0 + 16, doorZ + 3, C.Oro, PLASTER)
+		return t, y0
 	end
-	local tl = cella("TemploTlaloc", -68, -8, C.Estuco, -38)
-	for _, z in ipairs({ -64, -56, -20, -12 }) do
-		box(tl, "FranjaAzul", x0 - 0.4, TOP, z - 1.6, x0, TOP + 24, z + 1.6, C.Azul, PLASTER)
+	local tl, y0 = cella("TemploTlaloc", -66, -8, C.Estuco, -37)
+	-- Fachada de Tláloc: franjas azules verticales y celosía en el techo alto
+	for _, z in ipairs({ -62, -54, -20, -12 }) do
+		box(tl, "FranjaAzul", x0 - 0.4, y0, z - 1.8, x0, y0 + WH, z + 1.8, C.Azul, PLASTER)
 	end
-	box(tl, "FranjaDintel", x0 - 0.4, TOP + 17, -46, x0, TOP + 19, -30, C.Azul, PLASTER)
+	box(tl, "FranjaDintel", x0 - 0.4, y0 + 22, -48, x0, y0 + 25, -26, C.Azul, PLASTER)
+	local yr = y0 + WH + 2.5
 	for i = 0, 4 do
-		local z = -63 + i * 12.5
-		cyl(tl, "RemateNube", x0 + 2, TOP + 26, z, 3, 9, (i % 2 == 0) and C.Azul or C.Blanco, PLASTER)
-		ball(tl, "RemateNubeTope", x0 + 2, TOP + 35, z, 3, (i % 2 == 0) and C.Azul or C.Blanco, PLASTER)
+		local z = -61 + i * 12
+		cyl(tl, "RemateNube", x0 + 3, yr, z, 3.4, 11, (i % 2 == 0) and C.Azul or C.Blanco, PLASTER)
+		ball(tl, "RemateNubeTope", x0 + 3, yr + 11, z, 3.4, (i % 2 == 0) and C.Azul or C.Blanco, PLASTER)
 	end
-	local hu = cella("TemploHuitzilopochtli", 8, 68, C.Rojo, 38)
-	banda(hu, "Banda", x0, 8, x1, 68, TOP + 19, TOP + 21, 0.4, C.Blanco, PLASTER)
-	box(hu, "Remate", x0 + 1, TOP + 26, 10, x0 + 5, TOP + 37, 66, C.Rojo, PLASTER)
-	for i = 0, 5 do
-		ball(hu, "Flor", x0 + 0.8, TOP + 31.5, 14 + i * 9.6, 2.2, C.Blanco, PLASTER)
+	-- Huitzilopochtli: rojo con banda blanca, remate con flores blancas
+	local hu = cella("TemploHuitzilopochtli", 8, 66, C.Rojo, 37)
+	banda(hu, "Banda", x0, 8, x1, 66, y0 + 24, y0 + 26.5, 0.4, C.Blanco, PLASTER)
+	box(hu, "Remate", x0 + 1, yr, 10, x0 + 6, yr + 14, 64, C.Rojo, PLASTER)
+	for i = 0, 6 do
+		ball(hu, "Flor", x0 + 0.8, yr + 7, 13 + i * 8.5, 2.4, C.Blanco, PLASTER)
 	end
+	-- Braseros, estandartes y figuras portaestandarte
 	for _, z in ipairs({ -54, -22, 22, 54 }) do
-		brasero(m, front + 22, TOP, z, 1.2)
+		brasero(m, front + 18, TOP, z, 1.4)
 	end
-	estandarte(m, front + 4, TOP, -72, 18, C.Azul, false)
-	estandarte(m, front + 4, TOP, 72, 18, C.Rojo, false)
-	brasero(m, foot - 4, 0.2, -76, 1.6)
-	brasero(m, foot - 4, 0.2, 76, 1.6)
+	for _, z in ipairs({ -76, 76 }) do
+		estandarte(m, front + 4, TOP, z, 24, z < 0 and C.Azul or C.Rojo, false)
+	end
+	for _, z in ipairs({ -22, 22 }) do
+		box(m, "Portaestandarte", front + 2, TOP, z - 2.5, front + 7, TOP + 9, z + 2.5, C.Estuco, PLASTER)
+		ball(m, "PortaestandarteCabeza", front + 4.5, TOP + 11, z, 2.3, C.Estuco, PLASTER)
+	end
+	brasero(m, foot - 5, 0.2, -78, 2)
+	brasero(m, foot - 5, 0.2, 78, 2)
 end
 
 local function temploQuetzalcoatl(root)
 	local m = folder(root, "TemploQuetzalcoatl")
 	local cx, cz = -147, -45
-	box(m, "Plataforma", cx - 36, -0.6, cz - 36, cx + 36, 6, cz + 36, C.Piedra, COBBLE)
-	box(m, "Tablero", cx - 36.6, 4.5, cz - 36.6, cx + 36.6, 5.9, cz + 36.6, C.Ocre, PLASTER)
-	cyl(m, "Base", cx, 6, cz, 30, 8, C.Piedra, COBBLE)
-	cyl(m, "BaseBanda", cx, 12.4, cz, 30.4, 1.5, C.Rojo, PLASTER)
-	local run = stairs(m, "Escalon", cx + 30, cz, "E", 24, 0, 14, 1.4, C.PiedraOscura, SLATE)
-	wedge(m, "Alfarda", cx + 30, -0.6, cz - 16, cx + 30 + run + 1, 15.5, cz - 12, "E", C.Estuco, PLASTER)
-	wedge(m, "Alfarda", cx + 30, -0.6, cz + 12, cx + 30 + run + 1, 15.5, cz + 16, "E", C.Estuco, PLASTER)
-	cyl(m, "Templo", cx, 14, cz, 16, 20, C.Estuco, PLASTER)
-	cyl(m, "Banda", cx, 30, cz, 16.3, 2, C.Rojo, PLASTER)
+	box(m, "Plataforma", cx - 38, -0.6, cz - 38, cx + 38, 9, cz + 38, C.Piedra, COBBLE)
+	box(m, "Tablero", cx - 38.6, 7, cz - 38.6, cx + 38.6, 8.9, cz + 38.6, C.Ocre, PLASTER)
+	cyl(m, "Base", cx, 9, cz, 31, 7, C.Piedra, COBBLE)
+	cyl(m, "BaseBanda", cx, 14.4, cz, 31.4, 1.5, C.Rojo, PLASTER)
+	cyl(m, "Base2", cx, 16, cz, 25, 6, C.Piedra, COBBLE)
+	cyl(m, "Base2Banda", cx, 20.4, cz, 25.4, 1.5, C.Rojo, PLASTER)
+	local TOPQ = 22
+	local run = stairs(m, "Escalon", cx + 25, cz, "E", 22, 0, TOPQ, 1.5, C.PiedraOscura, SLATE, 0.8)
+	wedge(m, "Alfarda", cx + 25, -0.6, cz - 15, cx + 25 + run + 1, TOPQ + 1.5, cz - 11, "E", C.Estuco, PLASTER)
+	wedge(m, "Alfarda", cx + 25, -0.6, cz + 11, cx + 25 + run + 1, TOPQ + 1.5, cz + 15, "E", C.Estuco, PLASTER)
+	cabeza(m, cx + 25 + run, 2.5, cz - 13, "E", 0.7)
+	cabeza(m, cx + 25 + run, 2.5, cz + 13, "E", 0.7)
+	cyl(m, "Templo", cx, TOPQ, cz, 16, 28, C.Estuco, PLASTER)
+	cyl(m, "Banda", cx, TOPQ + 23, cz, 16.3, 2.5, C.Rojo, PLASTER)
+	cyl(m, "BandaBaja", cx, TOPQ, cz, 16.3, 2, C.Rojo, PLASTER)
 	local doorX = cx + 16
-	box(m, "Puerta", doorX - 1.1, 14, cz - 5, doorX + 0.15, 27, cz + 5, C.Negro, SMOOTH)
-	box(m, "Mandibula", doorX - 0.5, 27, cz - 7, doorX + 2, 29.5, cz + 7, C.Rojo, PLASTER)
-	box(m, "MandibulaBaja", doorX - 0.5, 14, cz - 7, doorX + 2, 15, cz + 7, C.Rojo, PLASTER)
-	for _, z in ipairs({ -4, 0, 4 }) do
-		wedge(m, "Colmillo", doorX + 0.6, 25, cz + z - 0.8, doorX + 1.6, 27, cz + z + 0.8, "N", C.Blanco, SMOOTH)
+	box(m, "Puerta", doorX - 1.1, TOPQ, cz - 5.5, doorX + 0.15, TOPQ + 15, cz + 5.5, C.Negro, SMOOTH)
+	box(m, "Mandibula", doorX - 0.5, TOPQ + 15, cz - 8, doorX + 2.5, TOPQ + 18, cz + 8, C.Rojo, PLASTER)
+	box(m, "MandibulaBaja", doorX - 0.5, TOPQ, cz - 8, doorX + 2.5, TOPQ + 1.2, cz + 8, C.Rojo, PLASTER)
+	for _, z in ipairs({ -5, -1.7, 1.7, 5 }) do
+		wedge(m, "Colmillo", doorX + 0.8, TOPQ + 12.5, cz + z - 0.8, doorX + 2, TOPQ + 15, cz + z + 0.8, "N", C.Blanco, SMOOTH)
 	end
-	local radii = { 19, 16, 13, 10, 7, 4 }
-	for i, r in ipairs(radii) do
-		cyl(m, "Techo", cx, 34 + (i - 1) * 3.5, cz, r, 3.5, C.Paja, THATCH)
+	box(m, "Ojo", doorX + 0.5, TOPQ + 19, cz - 7, doorX + 1.2, TOPQ + 21.5, cz - 4, C.Blanco, SMOOTH)
+	box(m, "Ojo", doorX + 0.5, TOPQ + 19, cz + 4, doorX + 1.2, TOPQ + 21.5, cz + 7, C.Blanco, SMOOTH)
+	-- Techo cónico de paja, más alto
+	local y = TOPQ + 28
+	local r = 20
+	while r > 1.5 do
+		cyl(m, "Techo", cx, y, cz, r, 3, C.Paja, THATCH)
+		y = y + 3
+		r = r - 1.8
 	end
-	ball(m, "Remate", cx, 34 + #radii * 3.5 + 1, cz, 2, C.Verde, PLASTER)
-	brasero(m, cx + 23, 14, cz - 16, 1)
-	brasero(m, cx + 23, 14, cz + 16, 1)
+	ball(m, "Remate", cx, y + 1.5, cz, 2.2, C.Verde, PLASTER)
+	brasero(m, cx + 21, TOPQ, cz - 14, 1)
+	brasero(m, cx + 21, TOPQ, cz + 14, 1)
 end
 
 -- Altar de ofrendas, largo de norte a sur, con escalera al oeste (en el lugar del tzompantli de la maqueta)
@@ -687,6 +736,7 @@ local function calmecac(root)
 	local px0, px1, pz0, pz1 = cx - 50, cx + 50, cz - 32, cz + 32
 	local ty = y0 + H
 	box(m, "Techo", x0, ty, z0, x1, ty + 1.5, pz0, C.Estuco, PLASTER)
+	almenas(m, x0 + 1, z0 + 1, x1 - 1, z1 - 1, ty + 1.5, 6, 1.6, 2.6, C.Estuco)
 	box(m, "Techo", x0, ty, pz1, x1, ty + 1.5, z1, C.Estuco, PLASTER)
 	box(m, "Techo", x0, ty, pz0, px0, ty + 1.5, pz1, C.Estuco, PLASTER)
 	box(m, "Techo", px1, ty, pz0, x1, ty + 1.5, pz1, C.Estuco, PLASTER)
@@ -732,7 +782,7 @@ local function temploMenor(root, name, cx, cz, dir, colorFranja, colorTemplo, co
 	end
 	local tx, tz = fs(cx, cz, dir, h, 0)
 	local sw = 16 * k
-	local run = stairs(m, "Escalon", tx, tz, dir, sw, yb, top, 1.5, C.PiedraOscura, SLATE)
+	local run = stairs(m, "Escalon", tx, tz, dir, sw, yb, top, 1.5, C.PiedraOscura, SLATE, 0.8)
 	for _, s in ipairs({ -sw / 2 - 1.2, sw / 2 + 1.2 }) do
 		local ax, az = fs(cx, cz, dir, h, s - 1.2)
 		local bx, bz = fs(cx, cz, dir, h + run + 1, s + 1.2)
@@ -749,6 +799,7 @@ local function temploMenor(root, name, cx, cz, dir, colorFranja, colorTemplo, co
 	doors[dir] = { { (dir == "N" or dir == "S") and cx or cz, 8 * k, 10 * k } }
 	room(t, "Muro", x0, z0, x1, z1, top, wh, 2, doors, colorTemplo, PLASTER)
 	box(t, "Techo", x0 - 1.5, top + wh, z0 - 1.5, x1 + 1.5, top + wh + 1.5, z1 + 1.5, colorTemplo, PLASTER)
+	almenas(t, x0 - 0.5, z0 - 0.5, x1 + 0.5, z1 + 0.5, top + wh + 1.5, 3.2 * k, 1.4 * k, 2.2 * k, colorTemplo)
 	local step = sh / 2
 	for s = -sh + 2, sh - 1.9, step do
 		local bx2, bz2 = fs(cx, cz, dir, f1 - 1, s)
@@ -817,6 +868,7 @@ local function casaGuerreros(root, name, sgn, colorBandera, colorFigura)
 	box(m, "Muro", X0, Y, zo0, X1, Y + H, zo1, C.Estuco, PLASTER)
 	for _, p in ipairs(pieces) do
 		box(m, "Techo", p[1] - 1, Y + H, p[2] - 1, p[3] + 1, Y + H + 1.5, p[4] + 1, C.Estuco, PLASTER)
+		almenas(m, p[1], p[2], p[3], p[4], Y + H + 1.5, 6, 1.6, 2.6, C.Estuco)
 		box(m, "Viga", p[1] - 1.6, Y + H - 1, p[2] - 1.6, p[1] - 1, Y + H, p[4] + 1.6, C.Madera, WOOD)
 	end
 	for x = X0 + 6, X1 - 10, 16 do
@@ -1184,15 +1236,15 @@ return function(opts)
 	casaGuerreros(root, "CasaJaguares", 1, C.Verde, rgb(214, 170, 70))
 	patioCeremonias(root)
 	if cfg.TemplosMenores then
-		temploMenor(root, "TemploTonatiuh", 200, -290, "O", C.Ocre, C.Ocre, C.Rojo, 48, 10)
-		temploMenor(root, "TemploChalchiuhtlicue", 210, 290, "O", C.Azul, C.Estuco, C.Azul, 45, 10)
-		temploMenor(root, "TemploXiuhtecuhtli", -15, 255, "O", C.Turquesa, C.Turquesa, C.Rojo, 45, 9)
+		temploMenor(root, "TemploTonatiuh", 200, -290, "O", C.Ocre, C.Ocre, C.Rojo, 50, 15)
+		temploMenor(root, "TemploChalchiuhtlicue", 212, 290, "O", C.Azul, C.Estuco, C.Azul, 48, 15)
+		temploMenor(root, "TemploXiuhtecuhtli", -15, 255, "O", C.Turquesa, C.Turquesa, C.Rojo, 45, 13)
 		local g = folder(root, "TemplosGemelos")
 		box(g, "Plataforma", -25, -0.6, -325, 70, 3, -165, C.Piedra, COBBLE)
 		box(g, "Tablero", -25.5, 2, -325.5, 70.5, 2.9, -164.5, C.Rojo, PLASTER)
 		stairs(g, "Escalon", -25, -245, "O", 24, 0, 3, 1.5, C.PiedraOscura, SLATE)
-		temploMenor(g, "TemploGemeloNorte", 30, -285, "O", C.Rojo, C.Negro, C.Rojo, 26, 6.5, 3)
-		temploMenor(g, "TemploGemeloSur", 30, -205, "O", C.Rojo, C.Negro, C.Rojo, 26, 6.5, 3)
+		temploMenor(g, "TemploGemeloNorte", 30, -285, "O", C.Rojo, C.Negro, C.Rojo, 27, 9, 3)
+		temploMenor(g, "TemploGemeloSur", 30, -205, "O", C.Rojo, C.Negro, C.Rojo, 27, 9, 3)
 		plataforma(root, "PlataformaSur", -132, 259, 39, 21, C.Turquesa)
 		adoratorio(root, "AdoratorioRedondo", -46, 133, 15, C.Verde)
 		adoratorio(root, "AdoratorioRedondoSur", -217, 262, 15, C.Turquesa)
