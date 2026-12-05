@@ -39,7 +39,7 @@ local DEFAULTS = {
 	PelotaSuelta = true, -- pelota sin anclar en el juego de pelota
 	Etiquetas = true, -- etiquetas de CollectionService del MVP
 	-- Tamaño
-	MitadMuro = 480, -- distancia del centro al muro de serpientes (studs)
+	MitadMuro = 400, -- distancia del centro al muro de serpientes (studs)
 }
 
 -- Celdas de la rejilla de 768 del terreno (ver tools/terrain/generate.py)
@@ -449,8 +449,8 @@ local function pisos(root)
 	box(m, "CaminoSur", -12, 0.2, 40, 12, 0.35, W, C.Camino, SLATE)
 	box(m, "CaminoEste", 320, 0.2, -12, W, 0.35, 12, C.Camino, SLATE)
 	-- Braseros a lo largo del camino principal
-	for i = 0, 6 do
-		local x = -440 + 55 * i
+	for i = 0, 5 do
+		local x = -340 + 46 * i
 		brasero(m, x, 0.2, -46, 1)
 		brasero(m, x, 0.2, 46, 1)
 	end
@@ -738,10 +738,10 @@ local function palacio(root)
 		return
 	end
 	local m = folder(root, "PalacioEmperador")
-	local X0, X1, Z0, Z1 = 520, 750, 60, 420
+	local X0, X1, Z0, Z1 = 422, 572, 60, 420
 	local Y = 3
 	local H = 18
-	local mid = (X0 + X1) / 2 -- 635
+	local mid = (X0 + X1) / 2
 	box(m, "Plataforma", X0 - 8, -0.6, Z0 - 20, X1 + 8, Y, Z1 + 8, C.Piedra, LIME)
 	box(m, "Tablero", X0 - 8.4, Y - 1, Z0 - 20.4, X1 + 8.4, Y - 0.1, Z1 + 8.4, C.Rojo, SLATE)
 	stairs(m, "Escalon", mid, Z0 - 20, "N", 40, 0, Y, 1, C.PiedraOscura, SLATE)
@@ -758,7 +758,7 @@ local function palacio(root)
 	estandarte(m, mid - 20, Y, Z0 - 6, 22, C.Verde, true)
 	estandarte(m, mid + 20, Y, Z0 - 6, 22, C.Verde, true)
 	-- Muros interiores
-	local CX0, CX1, CZ0, CZ1 = 580, 690, 116, 270 -- patio
+	local CX0, CX1, CZ0, CZ1 = X0 + 44, X1 - 44, 116, 270 -- patio
 	wallSide(m, "MuroInterior", "S", X0 + 4, Z0, X1 - 4, CZ0, Y, H, 4, { { mid, 20, 14 } }, C.Estuco, LIME) -- vestíbulo
 	-- Muros de las alas, con dos puertas al patio cada uno
 	for _, wx in ipairs({ CX0 - 4, CX1 }) do
@@ -767,7 +767,7 @@ local function palacio(root)
 	box(m, "MuroInterior", X0 + 4, Y, 191, CX0 - 4, Y + H, 195, C.Estuco, LIME)
 	box(m, "MuroInterior", CX1 + 4, Y, 191, X1 - 4, Y + H, 195, C.Estuco, LIME)
 	-- Muro entre el patio y la sala del trono, con tres puertas
-	wallSide(m, "MuroInterior", "N", X0 + 4, CZ1, X1 - 4, CZ1 + 4, Y, H, 4, { { mid - 35, 12, 12 }, { mid, 24, 16 }, { mid + 35, 12, 12 } }, C.Estuco, LIME)
+	wallSide(m, "MuroInterior", "N", X0 + 4, CZ1, X1 - 4, CZ1 + 4, Y, H, 4, { { mid - 22, 10, 12 }, { mid, 16, 16 }, { mid + 22, 10, 12 } }, C.Estuco, LIME)
 	-- Techos (el patio queda abierto)
 	local ty = Y + H
 	box(m, "Techo", X0 - 1, ty, Z0 - 1, X1 + 1, ty + 1.5, CZ0, C.Estuco, LIME)
@@ -785,22 +785,22 @@ local function palacio(root)
 	end
 	-- Patio con jardín y estanque
 	box(m, "Jardin", CX0, Y, CZ0, CX1, Y + 0.3, CZ1, C.Pasto, M.LeafyGrass)
-	box(m, "BordeEstanque", mid - 17, Y, 180, mid + 17, Y + 1.2, 206, C.Piedra, LIME)
+	banda(m, "BordeEstanque", mid - 15, 182, mid + 15, 204, Y, Y + 1.2, 2, C.Piedra, LIME)
 	local agua = box(m, "Estanque", mid - 15, Y + 0.4, 182, mid + 15, Y + 1, 204, C.Agua, M.Glass)
 	agua.Transparency = 0.35
 	agua.CanCollide = false
-	for _, p in ipairs({ { 595, 135 }, { 675, 135 }, { 595, 255 }, { 675, 255 } }) do
+	for _, p in ipairs({ { CX0 + 9, 135 }, { CX1 - 9, 135 }, { CX0 + 9, 255 }, { CX1 - 9, 255 } }) do
 		cyl(m, "Tronco", p[1], Y, p[2], 0.9, 9, C.Madera, WOOD)
 		ball(m, "Copa", p[1], Y + 12, p[2], 5, C.Verde, M.LeafyGrass)
 	end
-	for _, p in ipairs({ { 610, 170 }, { 660, 170 }, { 610, 215 }, { 660, 215 }, { 600, 240 }, { 670, 150 } }) do
+	for _, p in ipairs({ { mid - 22, 170 }, { mid + 22, 170 }, { mid - 22, 215 }, { mid + 22, 215 }, { mid - 18, 240 }, { mid + 18, 150 } }) do
 		ball(m, "Arbusto", p[1], Y + 1.5, p[2], 2.4, rgb(60, 120, 50), M.LeafyGrass)
 		ball(m, "Flores", p[1] + 0.8, Y + 3.4, p[2] + 0.6, 0.9, C.Flor, SMOOTH)
 	end
 	-- Sala del trono
 	local s = folder(m, "SalaTrono")
 	local HZ0, HZ1 = CZ1 + 4, Z1 - 4
-	for _, x in ipairs({ mid - 45, mid + 45 }) do
+	for _, x in ipairs({ mid - 42, mid + 42 }) do
 		for z = HZ0 + 18, HZ1 - 40, 22 do
 			cyl(s, "Columna", x, Y, z, 2.2, H, C.Rojo, LIME)
 		end
@@ -830,13 +830,13 @@ local function palacio(root)
 	box(s, "TapizBorde", mid - 29, Y + 1.5, dz - 0.5, mid + 29, Y + 16.5, dz - 0.1, C.Oro, FABRIC)
 	estandarte(s, mid - 34, Y, dz - 8, 16, C.Verde, true)
 	estandarte(s, mid + 34, Y, dz - 8, 16, C.Verde, true)
-	for _, p in ipairs({ { mid - 30, HZ0 + 30 }, { mid + 30, HZ0 + 30 }, { mid - 30, HZ0 + 80 }, { mid + 30, HZ0 + 80 } }) do
+	for _, p in ipairs({ { mid - 18, HZ0 + 30 }, { mid + 18, HZ0 + 30 }, { mid - 18, HZ0 + 80 }, { mid + 18, HZ0 + 80 } }) do
 		brasero(s, p[1], Y, p[2], 1)
 	end
 	-- Petates para los nobles a los lados
 	for k = 0, 3 do
-		box(s, "Petate", mid - 40, Y, HZ0 + 20 + k * 18, mid - 30, Y + 0.2, HZ0 + 30 + k * 18, C.Paja, FABRIC)
-		box(s, "Petate", mid + 30, Y, HZ0 + 20 + k * 18, mid + 40, Y + 0.2, HZ0 + 30 + k * 18, C.Paja, FABRIC)
+		box(s, "Petate", mid - 36, Y, HZ0 + 20 + k * 18, mid - 27, Y + 0.2, HZ0 + 30 + k * 18, C.Paja, FABRIC)
+		box(s, "Petate", mid + 27, Y, HZ0 + 20 + k * 18, mid + 36, Y + 0.2, HZ0 + 30 + k * 18, C.Paja, FABRIC)
 	end
 	-- ThroneSpawn: donde aparece el Emperador, frente al estrado
 	local sp = Instance.new("SpawnLocation")
@@ -880,7 +880,7 @@ end
 
 local function spawnsYZonas(root, plaza)
 	local m = folder(root, "Etiquetas")
-	for _, p in ipairs({ { -640, 60 }, { 60, -640 }, { 60, 640 } }) do
+	for _, p in ipairs({ { -480, 70 }, { 60, -480 }, { 60, 480 } }) do
 		local sp = Instance.new("SpawnLocation")
 		sp.Name = "CitySpawn"
 		sp.Size = Vector3.new(12, 1, 12)
@@ -971,15 +971,15 @@ return function(opts)
 	if cfg.TemplosMenores then
 		temploMenor(root, "TemploTezcatlipoca", 140, -320, "S", C.Negro, C.Negro, C.Rojo)
 		temploMenor(root, "TemploTonatiuh", 140, 320, "N", C.Ocre, C.Ocre, C.Rojo)
-		temploMenor(root, "TemploXochiquetzal", -110, -400, "S", C.Rosa, C.Estuco, C.Rosa)
-		temploMenor(root, "TemploChalchiuhtlicue", -110, 400, "N", C.Turquesa, C.Estuco, C.Turquesa)
-		plataforma(root, 390, -330, C.Ocre)
-		plataforma(root, 390, 330, C.Turquesa)
-		plataforma(root, -410, -170, C.Rojo)
-		plataforma(root, -410, 170, C.Verde)
+		temploMenor(root, "TemploXochiquetzal", -110, -340, "S", C.Rosa, C.Estuco, C.Rosa)
+		temploMenor(root, "TemploChalchiuhtlicue", -110, 340, "N", C.Turquesa, C.Estuco, C.Turquesa)
+		plataforma(root, 350, -300, C.Ocre)
+		plataforma(root, 350, 300, C.Turquesa)
+		plataforma(root, -360, -170, C.Rojo)
+		plataforma(root, -360, 170, C.Verde)
 	end
 	palacio(root)
-	tableroTrabajos(root, -580, -70)
+	tableroTrabajos(root, -470, -70)
 	spawnsYZonas(root, plaza)
 
 	root.WorldPivot = CFrame.new(world(0, 0, 0))

@@ -1,13 +1,13 @@
 # Recinto sagrado de la plaza mayor
 
-Este script construye con Parts el recinto sagrado de Tenochtitlan sobre la plaza mayor que deja el script de terreno (`tools/terrain`). Todo queda dentro del modelo `Workspace.RecintoSagrado` (unas 1,800 partes, todas ancladas).
+Este script construye con Parts el recinto sagrado de Tenochtitlan sobre la plaza mayor que deja el script de terreno (`tools/terrain`). Todo queda dentro del modelo `Workspace.RecintoSagrado` (unas 1,600 partes, todas ancladas).
 
 ![Vista previa](preview.jpg)
 
 ## Qué construye
 
 - **Templo Mayor**: pirámide de 5 cuerpos (85 studs de alto) con escalinata doble al oeste, alfardas con cabezas de serpiente y dos templos arriba: Tláloc (blanco con franjas azules, al norte) y Huitzilopochtli (rojo, al sur). Al pie, la piedra de Coyolxauhqui.
-- **Coatepantli**: muro de serpientes de 960 x 960 studs con almenas, cabezas de serpiente por fuera y 4 entradas alineadas con las calzadas norte, sur y oeste (la del este va al palacio).
+- **Coatepantli**: muro de serpientes de 800 x 800 studs con almenas, cabezas de serpiente por fuera y 4 entradas alineadas con las calzadas norte, sur y oeste (la del este va al palacio).
 - **Templo de Quetzalcóatl**: templo redondo con techo cónico de paja y puerta en forma de boca de serpiente, frente al Templo Mayor.
 - **Juego de pelota** en forma de I, con bancas inclinadas, aros de piedra, gradas y una pelota suelta para jugar.
 - **Calmécac**: escuela con patio, columnas y aulas con petates.
@@ -18,7 +18,7 @@ Este script construye con Parts el recinto sagrado de Tenochtitlan sobre la plaz
 - Etiquetas del MVP:
   - `ThroneSpawn`: SpawnLocation frente al trono (solo para el equipo del Emperador).
   - `CitySpawn`: 3 SpawnLocations en la plaza, junto a las calzadas.
-  - `JobBoard`: tablero de trabajos en la plaza, frente a la entrada oeste (atributo `Zone = "City"`).
+  - `JobBoard`: tablero de trabajos en la plaza, frente a la entrada oeste (atributo `Zone = "City"`), afuera del muro.
   - `JobSpot`: 6 lugares invisibles dentro del recinto (atributo `Job = "Templo"`).
   - `CityZone`: bloque invisible que cubre toda la isla de la plaza.
 
@@ -56,11 +56,11 @@ require(game.ServerStorage.RecintoSagrado)({
 	Fuego = true,         -- Fire en los braseros
 	PelotaSuelta = true,
 	Etiquetas = true,     -- etiquetas de CollectionService
-	MitadMuro = 480,      -- del centro al muro de serpientes
+	MitadMuro = 400,      -- del centro al muro de serpientes
 })
 ```
 
-Con la escala 3.5 la plaza mide 1,568 x 1,580 studs y el centro del recinto queda en (1218, 55, 558), sobre el cruce de las calzadas.
+Con la escala 3.5 la plaza mide 1,568 x 1,580 studs y el centro del recinto queda en (1218, 55, 558), sobre el cruce de las calzadas. Todo queda dentro de la parte de piedra: el recinto, el palacio, el tablero de trabajos y los spawns dejan libre la franja de pasto de 200 studs junto a la orilla de basalto.
 
 ## Regenerar el .rbxmx
 
