@@ -10,13 +10,14 @@ local Config = {
 	GameName = "Aztec Empire RP",
 	Version = "0.1.0-dev",
 
-	-- Mundo. El terreno se generó a escala 10x: unos 30,720 studs de lado
-	-- y la ciudad mide unos 12,000. Las distancias de los sistemas
-	-- (spawns, calzadas, velocidad) deben leerse de aquí.
+	-- Mundo. El terreno se generó a escala 4x: unos 12,300 studs de lado
+	-- y la ciudad mide unos 4,800 (cruzarla caminando toma unos 5 minutos).
+	-- Las distancias de los sistemas (spawns, calzadas, velocidad) deben
+	-- leerse de aquí.
 	World = {
-		TerrainScale = 10,
-		MapSizeStuds = 30720,
-		CitySizeStuds = 12000,
+		TerrainScale = 4,
+		MapSizeStuds = 12288,
+		CitySizeStuds = 4800,
 		WalkSpeed = 16, -- velocidad normal de Roblox
 	},
 
