@@ -25,6 +25,10 @@ NH = N // 2          # 384 muestras de altura (8 studs), se interpolan
 WATER = 48           # superficie del agua en studs (gris 41 del heightmap)
 CHINAMPA = 7         # chinampas 2 m (~7 studs) sobre el agua
 CAUSEWAY_W = 6       # ancho de calzada en celdas (24 studs)
+CANAL_GROW = 10      # cuántas celdas pueden crecer las chinampas hacia un canal ancho
+BRIDGE_LEN = 3       # largo de cada puente en celdas
+BRIDGE_EVERY = 60    # distancia entre puentes en tramos largos sobre el lago
+BRIDGE_MAX_SHORT = 8 # un cruce de canal de hasta este largo se vuelve un solo puente
 
 # Clases
 LAKE, LAND, CHINAMPA_C, PLAZA, RIVER, CAUSEWAY = range(6)
@@ -43,6 +47,65 @@ def load():
 
 def resize(a, n, mode=Image.BOX):
     return np.array(Image.fromarray(a.astype(np.float32), "F").resize((n, n), mode))
+
+
+def narrow_canals(cls):
+    """Junta las chinampas: en cada fila y columna, un tramo de agua entre dos chinampas
+    de hasta 2*CANAL_GROW+2 celdas se rellena dejando solo un canal de 1-2 celdas en medio."""
+    ch = cls == CHINAMPA_C
+    water = cls == LAKE
+    fill = np.zeros_like(ch)
+    maxL = 2 * CANAL_GROW + 2
+    for grid_ch, grid_w, out in ((ch, water, fill), (ch.T, water.T, fill.T)):
+        for r in range(N):
+            rc, rw = grid_ch[r], grid_w[r]
+            i = 0
+            while i < N:
+                if rw[i] and i > 0 and rc[i - 1]:
+                    j = i
+                    while j < N and rw[j]:
+                        j += 1
+                    L = j - i
+                    if j < N and rc[j] and 3 <= L <= maxL:
+                        keep = 1 if L % 2 else 2
+                        m0 = i + (L - keep) // 2
+                        out[r, i:m0] = True
+                        out[r, m0 + keep:j] = True
+                    i = j
+                else:
+                    i += 1
+    cls[fill] = CHINAMPA_C
+
+
+def wall_segments(cls):
+    """Bordes de chinampa que dan al agua, unidos en tramos rectos.
+    (dir, linea, a0, a1): dir 0 = cara sur (+z), 1 = norte (-z), 2 = este (+x), 3 = oeste (-x).
+    linea = coordenada del borde en celdas; a0..a1 = rango de celdas a lo largo."""
+    ch = cls == CHINAMPA_C
+    water = cls == LAKE
+    segs = []
+    def runs(mask_1d):
+        out, i, n = [], 0, len(mask_1d)
+        while i < n:
+            if mask_1d[i]:
+                j = i
+                while j + 1 < n and mask_1d[j + 1]:
+                    j += 1
+                out.append((i, j)); i = j + 1
+            else:
+                i += 1
+        return out
+    for r in range(N - 1):
+        for (a0, a1) in runs(ch[r] & water[r + 1]):
+            segs.append((0, r + 1, a0, a1))
+        for (a0, a1) in runs(water[r] & ch[r + 1]):
+            segs.append((1, r + 1, a0, a1))
+    for c in range(N - 1):
+        for (a0, a1) in runs(ch[:, c] & water[:, c + 1]):
+            segs.append((2, c + 1, a0, a1))
+        for (a0, a1) in runs(water[:, c] & ch[:, c + 1]):
+            segs.append((3, c + 1, a0, a1))
+    return segs
 
 
 def build():
@@ -81,35 +144,63 @@ def build():
     cls[f_city > 0.6] = CHINAMPA_C       # >0.6 deja canales un poco más anchos
     cls[f_plaza > 0.5] = PLAZA
 
+    # Juntar chinampas: crecen hacia los canales anchos hasta dejar un canal de 1-2 celdas.
+    narrow_canals(cls)
+
     # Calzadas: de la plaza al norte, oeste y sur hasta tocar tierra firme.
     ys, xs = np.nonzero(cls == PLAZA)
     cy, cx = int(ys.mean()), int(xs.mean())
     y0, y1, x0, x1 = ys.min(), ys.max(), xs.min(), xs.max()
     half = CAUSEWAY_W // 2
+    bridges = []   # (eje, a0, a1, c0, c1): eje 0 = norte-sur (a = fila), 1 = este-oeste (a = columna)
 
-    def lay_v(ystart, step):
-        y = ystart
-        while 0 <= y < N:
-            row = cls[y, cx - half:cx + half]
-            if (row == LAND).sum() > half:
+    def lay(axis, start, step):
+        c0, c1 = (cx - half, cx + half - 1) if axis == 0 else (cy - half, cy + half - 1)
+        pos, wet = [], []
+        a = start
+        while 0 <= a < N:
+            strip = cls[a, c0:c1 + 1] if axis == 0 else cls[c0:c1 + 1, a]
+            if (strip == LAND).sum() > half:
                 break
-            mask = row != PLAZA
-            row[mask] = CAUSEWAY
-            y += step
+            pos.append(a)
+            wet.append(bool((strip == LAKE).all()))
+            strip[strip != PLAZA] = CAUSEWAY
+            a += step
+        # Tramos sobre agua -> puentes
+        runs, i = [], 0
+        while i < len(pos):
+            if wet[i]:
+                j = i
+                while j + 1 < len(pos) and wet[j + 1]:
+                    j += 1
+                runs.append((i, j))
+                i = j + 1
+            else:
+                i += 1
+        for (i, j) in runs:
+            L = j - i + 1
+            if L <= BRIDGE_MAX_SHORT:
+                gaps = [(i, j)]
+            else:
+                gaps = []
+                k = i + BRIDGE_EVERY // 2
+                while k + BRIDGE_LEN <= j - 4:
+                    gaps.append((k, k + BRIDGE_LEN - 1))
+                    k += BRIDGE_EVERY
+                if not gaps:
+                    m = (i + j) // 2
+                    gaps = [(m - 1, m + BRIDGE_LEN - 2)]
+            for (gi, gj) in gaps:
+                p0, p1 = sorted((pos[gi], pos[gj]))
+                if axis == 0:
+                    cls[p0:p1 + 1, c0:c1 + 1] = LAKE
+                else:
+                    cls[c0:c1 + 1, p0:p1 + 1] = LAKE
+                bridges.append((axis, p0, p1, c0, c1))
 
-    def lay_h(xstart, step):
-        x = xstart
-        while 0 <= x < N:
-            col = cls[cy - half:cy + half, x]
-            if (col == LAND).sum() > half:
-                break
-            mask = col != PLAZA
-            col[mask] = CAUSEWAY
-            x += step
-
-    lay_v(y0 - 1, -1)   # norte (Tepeyac)
-    lay_h(x0 - 1, -1)   # oeste (Tlacopan)
-    lay_v(y1 + 1, +1)   # sur (Iztapalapa)
+    lay(0, y0 - 1, -1)   # norte (Tepeyac)
+    lay(1, x0 - 1, -1)   # oeste (Tlacopan)
+    lay(0, y1 + 1, +1)   # sur (Iztapalapa)
 
     # Alturas de tierra en studs, suavizadas (el heightmap viene en escalones).
     h = hm * HEIGHT / 255.0
@@ -125,7 +216,7 @@ def build():
     hgrid = resize(surf, NH)
     hbytes = np.clip(np.round(hgrid * 255.0 / HEIGHT), 0, 255).astype(np.uint8)
 
-    return cls, hbytes
+    return cls, hbytes, bridges
 
 
 def rle(cls):
@@ -148,12 +239,18 @@ LUA_TEMPLATE = open(os.path.join(HERE, "builder_template.luau"), encoding="utf-8
 
 
 def main():
-    cls, hbytes = build()
+    cls, hbytes, bridges = build()
+    segs = wall_segments(cls)
     cls_b64 = base64.b64encode(rle(cls)).decode()
     h_b64 = base64.b64encode(hbytes.tobytes()).decode()
+    seg_b64 = base64.b64encode(np.array(segs, np.uint16).tobytes()).decode()
+    br_b64 = base64.b64encode(np.array(bridges, np.uint16).tobytes()).decode()
+    print("tramos de borde:", len(segs), "puentes:", len(bridges))
     src = (LUA_TEMPLATE
            .replace("__CLS_DATA__", cls_b64)
-           .replace("__H_DATA__", h_b64))
+           .replace("__H_DATA__", h_b64)
+           .replace("__SEG_DATA__", seg_b64)
+           .replace("__BR_DATA__", br_b64))
     with open(os.path.join(HERE, "TenochtitlanTerrain.luau"), "w", encoding="utf-8") as f:
         f.write(src)
     rbxmx = (

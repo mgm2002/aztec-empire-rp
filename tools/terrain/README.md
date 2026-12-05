@@ -9,7 +9,7 @@ Este script construye el terreno del mapa en Studio sin usar el importador de he
 - Un mapa centrado en (0, 0, 0). Por defecto usa Escala 5, o sea 15,360 x 15,360 studs (con Escala 1 mide 3072 x 3072).
 - El lago con el agua plana a 48 studs. El fondo es de lodo y se hace más hondo lejos de la orilla.
 - Las chinampas en pasto (LeafyGrass), 3.5 studs (1 m) sobre el agua, separadas por canales.
-- La plaza central plana para el Templo Mayor, en piedra caliza (Limestone).
+- La plaza central plana para el Templo Mayor, con piso de piedra (Pavement).
 - Tres calzadas hacia el norte, el oeste y el sur (24 studs de ancho por cada unidad de Escala).
 - Los cerros y las orillas tomados del heightmap, a la mitad de su altura original (AlturaCerros 0.5): pasto, tierra, roca en las pendientes fuertes y arena junto al agua. Los ríos salen del colormap.
 

@@ -11,10 +11,15 @@
 
 	Opciones (todas opcionales):
 	  require(game.ServerStorage.TenochtitlanTerrain)({
-	      Escala = 5,             -- tamaño horizontal: 1 = 3072 studs, 5 = 15360 studs
+	      Escala = 4,             -- tamaño horizontal: 1 = 3072 studs, 4 = 12288 studs
 	      AlturaCerros = 0.5,     -- 1 = altura original del heightmap, 0.5 = la mitad
 	      AlturaChinampas = 3.5,  -- studs sobre el agua (3.5 = 1 m)
+	      AlturaCalzadas = 8,     -- studs sobre el agua; los botes pasan bajo los puentes
 	      Calzadas = true,
+	      Puentes = true,
+	      Estacas = true,         -- borde de palos de madera en las chinampas
+	      EspacioEstacas = 8,     -- studs entre palos (más chico = más partes)
+	      MaterialPlaza = Enum.Material.Pavement,
 	  })
 
 	Este archivo lo genera tools/terrain/generate.py. No edites los datos a mano.
@@ -22,12 +27,17 @@
 
 local DEFAULTS = {
 	Centro = Vector3.new(0, 0, 0), -- centro del mapa a nivel de la base
-	Escala = 5, -- tamaño horizontal: 1 = 3072 studs por lado, 5 = 15360 studs
+	Escala = 4, -- tamaño horizontal: 1 = 3072 studs por lado, 4 = 12288 studs
 	AlturaCerros = 0.5, -- multiplica la altura de cerros sobre el agua (1 = original)
 	AlturaMax = 300, -- altura que equivale al blanco del heightmap
 	NivelAgua = 48, -- studs sobre la base
 	AlturaChinampas = 3.5, -- studs sobre el agua (3.5 = 1 m)
+	AlturaCalzadas = 8, -- studs sobre el agua; deja ~7 studs bajo los puentes para botes
 	Calzadas = true,
+	Puentes = true,
+	Estacas = true, -- borde de palos de madera alrededor de las chinampas
+	EspacioEstacas = 8, -- studs entre palos verticales (más chico = más partes)
+	MaterialPlaza = Enum.Material.Pavement, -- piso de piedra de la plaza mayor
 	BorrarTerrenoAntes = true,
 	ChunkCeldas = 32, -- celdas de 4 studs por bloque
 }
@@ -39,6 +49,8 @@ local LAKE, LAND, CHINAMPA, PLAZA, RIVER, CAUSEWAY = 0, 1, 2, 3, 4, 5
 
 local CLS_DATA = "__CLS_DATA__"
 local H_DATA = "__H_DATA__"
+local SEG_DATA = "__SEG_DATA__" -- bordes de chinampa: dir, linea, a0, a1 (uint16)
+local BR_DATA = "__BR_DATA__" -- puentes: eje, a0, a1, c0, c1 (uint16)
 
 local B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
 
@@ -141,9 +153,9 @@ return function(opciones)
 		elseif c == CHINAMPA then
 			return top, Enum.Material.LeafyGrass, nil
 		elseif c == PLAZA then
-			return top, Enum.Material.Limestone, nil
+			return top, cfg.MaterialPlaza, nil
 		elseif c == CAUSEWAY then
-			return top, Enum.Material.Ground, nil
+			return W + cfg.AlturaCalzadas, Enum.Material.Ground, nil
 		elseif c == RIVER then
 			h = math.max(h, W + 1)
 			return h - 5, Enum.Material.Mud, h - 1.5
@@ -242,4 +254,135 @@ return function(opciones)
 	end
 
 	print(string.format("[Terreno] Terreno listo en %.1f s", os.clock() - t0))
+
+	----------------------------------------------------------------
+	-- Detalles: estacas de madera y puentes
+	----------------------------------------------------------------
+	local old = workspace:FindFirstChild("TenochtitlanDetalles")
+	if old then
+		old:Destroy()
+	end
+	if not (cfg.Estacas or (cfg.Puentes and cfg.Calzadas)) then
+		return
+	end
+	local root = Instance.new("Model")
+	root.Name = "TenochtitlanDetalles"
+
+	local cs = sizeStuds / N -- studs por celda original
+	local ox, oz = origin.X, origin.Z
+	local baseY = origin.Y
+	local made = 0
+	local function part(parent, size, cf, mat, color, shape)
+		local p = Instance.new("Part")
+		p.Anchored = true
+		p.Size = size
+		p.CFrame = cf
+		p.Material = mat
+		p.Color = color
+		p.TopSurface = Enum.SurfaceType.Smooth
+		p.BottomSurface = Enum.SurfaceType.Smooth
+		p.CanTouch = false
+		if shape then
+			p.Shape = shape
+			p.CastShadow = false
+			p.CanQuery = false
+		end
+		p.Parent = parent
+		made += 1
+		if made % 400 == 0 then
+			task.wait()
+		end
+		return p
+	end
+
+	if cfg.Estacas then
+		print("[Terreno] Poniendo estacas en las chinampas...")
+		local folder = Instance.new("Model")
+		folder.Name = "Estacas"
+		folder.Parent = root
+		local segs = b64decode(SEG_DATA)
+		local wallColor = Color3.fromRGB(110, 82, 52)
+		local postColor = Color3.fromRGB(128, 96, 62)
+		local y0 = baseY + W - 1.5
+		local y1 = baseY + top + 0.4
+		local wallH = y1 - y0
+		local postH = wallH + 0.8
+		local d = 1.3
+		local spacing = math.max(1.5, cfg.EspacioEstacas)
+		local upright = CFrame.Angles(0, 0, math.rad(90)) -- cilindro de pie
+		for o = 0, buffer.len(segs) - 8, 8 do
+			local dir = buffer.readu16(segs, o)
+			local line = buffer.readu16(segs, o + 2)
+			local a0 = buffer.readu16(segs, o + 4)
+			local a1 = buffer.readu16(segs, o + 6) + 1
+			local len = (a1 - a0) * cs
+			local mid = (a0 + a1) / 2 * cs
+			local out = (dir == 0 or dir == 2) and 1 or -1
+			local edge = line * cs + out * 0.5
+			local cx, cz, alongX
+			if dir <= 1 then
+				cx, cz, alongX = ox + mid, oz + edge, true
+			else
+				cx, cz, alongX = ox + edge, oz + mid, false
+			end
+			local size = alongX and Vector3.new(len + 1, wallH, 1) or Vector3.new(1, wallH, len + 1)
+			part(folder, size, CFrame.new(cx, y0 + wallH / 2, cz), Enum.Material.WoodPlanks, wallColor)
+			local n = math.max(1, math.floor(len / spacing))
+			for k = 0, n do
+				local t = -len / 2 + k * (len / n)
+				local px, pz = cx, cz
+				if alongX then
+					px += t
+					pz += out * 0.4
+				else
+					pz += t
+					px += out * 0.4
+				end
+				part(folder, Vector3.new(postH, d, d), CFrame.new(px, y0 + postH / 2, pz) * upright,
+					Enum.Material.Wood, postColor, Enum.PartType.Cylinder)
+			end
+		end
+	end
+
+	if cfg.Puentes and cfg.Calzadas then
+		print("[Terreno] Poniendo puentes...")
+		local folder = Instance.new("Model")
+		folder.Name = "Puentes"
+		folder.Parent = root
+		local br = b64decode(BR_DATA)
+		local deckColor = Color3.fromRGB(120, 88, 56)
+		local deckTop = baseY + W + cfg.AlturaCalzadas
+		for o = 0, buffer.len(br) - 10, 10 do
+			local axis = buffer.readu16(br, o)
+			local a0 = buffer.readu16(br, o + 2)
+			local a1 = buffer.readu16(br, o + 4) + 1
+			local c0 = buffer.readu16(br, o + 6)
+			local c1 = buffer.readu16(br, o + 8) + 1
+			local len = (a1 - a0) * cs + 2 * cs -- se apoya una celda en cada lado
+			local wid = (c1 - c0) * cs
+			local am, cm = (a0 + a1) / 2 * cs, (c0 + c1) / 2 * cs
+			local bridge = Instance.new("Model")
+			bridge.Name = "Puente"
+			bridge.Parent = folder
+			local cx, cz, sizeDeck, railOff
+			if axis == 0 then -- norte-sur: a = fila (z), c = columna (x)
+				cx, cz = ox + cm, oz + am
+				sizeDeck = Vector3.new(wid, 1.2, len)
+				railOff = Vector3.new(wid / 2 - 0.5, 0, 0)
+			else
+				cx, cz = ox + am, oz + cm
+				sizeDeck = Vector3.new(len, 1.2, wid)
+				railOff = Vector3.new(0, 0, wid / 2 - 0.5)
+			end
+			local deckCf = CFrame.new(cx, deckTop - 0.6, cz)
+			local deck = part(bridge, sizeDeck, deckCf, Enum.Material.WoodPlanks, deckColor)
+			bridge.PrimaryPart = deck
+			local railSize = axis == 0 and Vector3.new(1, 3, len) or Vector3.new(len, 3, 1)
+			part(bridge, railSize, deckCf + railOff + Vector3.new(0, 2.1, 0), Enum.Material.Wood, deckColor)
+			part(bridge, railSize, deckCf - railOff + Vector3.new(0, 2.1, 0), Enum.Material.Wood, deckColor)
+		end
+	end
+
+	root.Parent = workspace
+	print(string.format("[Terreno] Detalles listos: %d partes", made))
 end
