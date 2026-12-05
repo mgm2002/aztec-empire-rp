@@ -1,7 +1,7 @@
 --!native
 --[[
 	TenochtitlanTerrain
-	Construye el terreno del mapa (3072 x 300 x 3072 studs) por código.
+	Construye el terreno del mapa por código. Con Escala = 1 mide 3072 x 3072 studs.
 
 	Uso (en Studio, NO en Play):
 	  1. Pon este ModuleScript en ServerStorage.
@@ -9,17 +9,24 @@
 	       require(game.ServerStorage.TenochtitlanTerrain)()
 	  3. Espera a que la Output diga "Terreno listo".
 
-	Opciones: require(game.ServerStorage.TenochtitlanTerrain)({ Calzadas = false })
+	Opciones (todas opcionales):
+	  require(game.ServerStorage.TenochtitlanTerrain)({
+	      Escala = 5,             -- tamaño horizontal: 1 = 3072 studs, 5 = 15360 studs
+	      AlturaCerros = 0.5,     -- 1 = altura original del heightmap, 0.5 = la mitad
+	      AlturaChinampas = 3.5,  -- studs sobre el agua (3.5 = 1 m)
+	      Calzadas = true,
+	  })
 
 	Este archivo lo genera tools/terrain/generate.py. No edites los datos a mano.
 ]]
 
 local DEFAULTS = {
 	Centro = Vector3.new(0, 0, 0), -- centro del mapa a nivel de la base
-	Tamano = 3072, -- studs por lado
+	Escala = 5, -- tamaño horizontal: 1 = 3072 studs por lado, 5 = 15360 studs
+	AlturaCerros = 0.5, -- multiplica la altura de cerros sobre el agua (1 = original)
 	AlturaMax = 300, -- altura que equivale al blanco del heightmap
 	NivelAgua = 48, -- studs sobre la base
-	AlturaChinampas = 7, -- studs sobre el agua (2 m)
+	AlturaChinampas = 3.5, -- studs sobre el agua (3.5 = 1 m)
 	Calzadas = true,
 	BorrarTerrenoAntes = true,
 	ChunkCeldas = 32, -- celdas de 4 studs por bloque
@@ -89,6 +96,14 @@ return function(opciones)
 	local hScale = cfg.AlturaMax / 255
 	local W = cfg.NivelAgua
 	local top = W + cfg.AlturaChinampas
+	local E = cfg.Escala
+	local NC = math.floor(N * E / 32) * 32 -- celdas de 4 studs por lado, múltiplo de 32
+	local sizeStuds = NC * 4
+	local AC = cfg.AlturaCerros
+	print(string.format("[Terreno] Mapa de %d x %d studs (Escala %s)", sizeStuds, sizeStuds, tostring(E)))
+	if sizeStuds > 32000 then
+		warn("[Terreno] El mapa pasa de 32,000 studs. Roblox puede fallar o dar problemas de física lejos del centro.")
+	end
 
 	local function hAt(u: number, v: number): number
 		-- muestra bilineal de la rejilla de 384 (u, v en coordenadas de esa rejilla)
@@ -106,9 +121,15 @@ return function(opciones)
 
 	-- Devuelve altura de superficie, material, y tope de agua (o nil) para la celda (i = columna, j = fila)
 	local function cell(i: number, j: number)
-		local u, v = (i + 0.5) / 2 - 0.5, (j + 0.5) / 2 - 0.5
-		local c = buffer.readu8(cls, j * N + i)
+		-- (i, j) en la rejilla escalada; se pasa a la rejilla original de 768
+		local oi, oj = (i + 0.5) * N / NC, (j + 0.5) * N / NC
+		local u, v = oi / 2 - 0.5, oj / 2 - 0.5
+		local ci, cj = math.min(N - 1, math.floor(oi)), math.min(N - 1, math.floor(oj))
+		local c = buffer.readu8(cls, cj * N + ci)
 		local h = hAt(u, v)
+		if h > W then
+			h = W + (h - W) * AC
+		end
 		if c == CAUSEWAY and not cfg.Calzadas then
 			c = LAKE
 		end
@@ -124,15 +145,16 @@ return function(opciones)
 		elseif c == CAUSEWAY then
 			return top, Enum.Material.Ground, nil
 		elseif c == RIVER then
+			h = math.max(h, W + 1)
 			return h - 5, Enum.Material.Mud, h - 1.5
 		end
 		-- Tierra firme: pendiente para decidir roca o pasto
 		h = math.max(h, W + 1)
 		local dx = hAt(u + 0.5, v) - hAt(u - 0.5, v)
 		local dz = hAt(u, v + 0.5) - hAt(u, v - 0.5)
-		local slope = math.sqrt(dx * dx + dz * dz) / (cfg.Tamano / NH)
+		local slope = math.sqrt(dx * dx + dz * dz) * AC / (sizeStuds / NH)
 		local mat
-		if slope > 0.9 or h > 230 then
+		if slope > 0.9 or h > W + 180 * AC then
 			mat = Enum.Material.Rock
 		elseif h < W + 4 then
 			mat = Enum.Material.Sand
@@ -151,12 +173,12 @@ return function(opciones)
 
 	local AIR, WATER = Enum.Material.Air, Enum.Material.Water
 	local CH = cfg.ChunkCeldas
-	local origin = cfg.Centro - Vector3.new(cfg.Tamano / 2, 0, cfg.Tamano / 2)
-	local total = (N // CH) * (N // CH)
+	local origin = cfg.Centro - Vector3.new(sizeStuds / 2, 0, sizeStuds / 2)
+	local total = (NC // CH) * (NC // CH)
 	local done = 0
 
-	for cj = 0, N - 1, CH do
-		for ci = 0, N - 1, CH do
+	for cj = 0, NC - 1, CH do
+		for ci = 0, NC - 1, CH do
 			-- Precalcular columnas del bloque
 			local S, M, Wt = {}, {}, {}
 			local maxY = 0
@@ -211,7 +233,7 @@ return function(opciones)
 
 			done += 1
 			if done % 4 == 0 then
-				if done % 48 == 0 then
+				if done % math.max(48, total // 50) == 0 then
 					print(string.format("[Terreno] %d%%", math.floor(done / total * 100)))
 				end
 				task.wait()
