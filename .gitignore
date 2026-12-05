@@ -1,0 +1,13 @@
+# Archivos de lugar de Roblox (el mapa vive en Studio, no en Git)
+*.rbxl
+*.rbxlx
+*.rbxl.lock
+*.rbxlx.lock
+*.rbxm
+*.rbxmx
+
+# Sistema / editores
+.DS_Store
+Thumbs.db
+.vscode/
+sourcemap.json
