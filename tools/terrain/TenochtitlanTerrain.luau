@@ -21,7 +21,9 @@
 	      EspacioEstacas = 8,     -- studs entre palos (más chico = más partes)
 	      AlturaPuentes = 2.3,    -- los puentes suben sobre la calzada
 	      Embarcaderos = true,
-	      Arboles = true,         -- clona workspace.Ahuejote en los bordes de las chinampas
+	      Arboles = true,         -- clona Ahuejote, Ahuejote2 y Ahuejote3 de Workspace
+	      Hojas = true,           -- clona workspace.Hojas flotando en el agua
+	      CantidadHojas = 800,
 	      EspacioArboles = 32,    -- studs entre árboles (más chico = más partes)
 	      AlturaPlaza = 3,        -- la isla de la plaza sube sobre las chinampas
 	      MaterialPlaza = Enum.Material.Pavement,
@@ -45,9 +47,13 @@ local DEFAULTS = {
 	AlturaPuentes = 2.3, -- studs que los puentes suben sobre la calzada (con rampas)
 	Embarcaderos = true, -- 1 o 2 embarcaderos de madera con escalera por chinampa
 	Arboles = true, -- clona workspace.Ahuejote en hilera en los bordes de las chinampas
-	ModeloArbol = "Ahuejote", -- nombre del modelo en Workspace
-	AlturaArbolMin = 40, -- cada árbol se escala a una altura al azar entre estos dos valores
-	AlturaArbolMax = 50,
+	-- Modelos de árbol en Workspace: { nombre, fracción de su altura que se entierra }
+	ModelosArbol = { { "Ahuejote", 0 }, { "Ahuejote2", 0.18 }, { "Ahuejote3", 0 } },
+	AlturaArbolMin = 30, -- cada árbol se escala a una altura al azar entre estos dos valores
+	AlturaArbolMax = 60,
+	Hojas = true, -- pone el modelo "Hojas" flotando al ras del agua en lugares al azar
+	ModeloHojas = "Hojas",
+	CantidadHojas = 800,
 	EspacioArboles = 32, -- studs entre árboles (más chico = más partes)
 	MaterialPlaza = Enum.Material.Pavement, -- piso de piedra de la plaza mayor
 	AlturaPlaza = 3, -- studs extra de la isla de la plaza sobre las chinampas
@@ -279,7 +285,7 @@ return function(opciones)
 	if old then
 		old:Destroy()
 	end
-	if not (cfg.Estacas or cfg.Arboles or cfg.Embarcaderos or (cfg.Puentes and cfg.Calzadas)) then
+	if not (cfg.Estacas or cfg.Arboles or cfg.Hojas or cfg.Embarcaderos or (cfg.Puentes and cfg.Calzadas)) then
 		return
 	end
 	local root = Instance.new("Model")
@@ -328,43 +334,46 @@ return function(opciones)
 		end
 	end
 	-- Medidas del embarcadero (coordenadas locales: t a lo largo del borde, o hacia el agua)
-	local DOCK_LEN, DOCK_OUT = 12, 5
-	local STAIR_T, STAIR_W, STEPS = -3, 4, 3
+	local DOCK_LEN, DOCK_OUT = 16, 6
+	local STAIR_T, STAIR_W, STEPS = -4, 5, 3
 	local GAP0, GAP1 = STAIR_T - STAIR_W / 2 - 0.5, STAIR_T + STAIR_W / 2 + 0.5
 
-	-- Árbol modelo
-	local tpl, tplBottom, tplRot, tplIsModel, tplHeight
-	if cfg.Arboles then
-		tpl = workspace:FindFirstChild(cfg.ModeloArbol)
-		if tpl and tpl:IsA("PVInstance") then
-			local pivot = tpl:GetPivot()
-			local bbCf, bbSize
-			if tpl:IsA("Model") then
-				bbCf, bbSize = tpl:GetBoundingBox()
-				tplIsModel = true
-			else
-				bbCf, bbSize = tpl.CFrame, tpl.Size
-			end
-			tplBottom = (bbCf.Position.Y - bbSize.Y / 2) - pivot.Position.Y
-			tplHeight = math.max(bbSize.Y, 0.1)
-			tplRot = pivot.Rotation
-		else
-			warn(string.format("[Terreno] No encontré el modelo '%s' en Workspace; no pongo árboles.", cfg.ModeloArbol))
-			tpl = nil
+	-- Modelos de Workspace (árboles y hojas)
+	local function loadTemplate(name: string, sink: number?)
+		local m = workspace:FindFirstChild(name)
+		if not (m and m:IsA("PVInstance")) then
+			warn(string.format("[Terreno] No encontré el modelo '%s' en Workspace; lo salto.", name))
+			return nil
 		end
+		local pivot = m:GetPivot()
+		local bbCf, bbSize
+		if m:IsA("Model") then
+			bbCf, bbSize = m:GetBoundingBox()
+		else
+			bbCf, bbSize = m.CFrame, m.Size
+		end
+		return {
+			inst = m,
+			isModel = m:IsA("Model"),
+			bottom = (bbCf.Position.Y - bbSize.Y / 2) - pivot.Position.Y, -- del pivote a la base
+			height = math.max(bbSize.Y, 0.1),
+			rot = pivot.Rotation,
+			sink = sink or 0, -- fracción de la altura que se entierra
+		}
 	end
 	local rng = Random.new(1521)
-	local trees
 	local planted = 0
-	local function tree(x: number, z: number, groundY: number)
-		local c = tpl:Clone()
-		local sc = rng:NextNumber(cfg.AlturaArbolMin, cfg.AlturaArbolMax) / tplHeight
-		if tplIsModel then
+	-- Clona t con altura total `height`, con su base en baseY (menos lo que se entierra)
+	local function place(t, x: number, z: number, baseY: number, height: number, parent)
+		local c = t.inst:Clone()
+		local sc = height / t.height
+		if t.isModel then
 			c:ScaleTo(c:GetScale() * sc)
 		elseif c:IsA("BasePart") then
 			c.Size *= sc
 		end
-		c:PivotTo(CFrame.new(x, groundY - tplBottom * sc - 0.3, z) * CFrame.Angles(0, rng:NextNumber(0, 2 * math.pi), 0) * tplRot)
+		local y = baseY - t.bottom * sc - t.sink * height
+		c:PivotTo(CFrame.new(x, y, z) * CFrame.Angles(0, rng:NextNumber(0, 2 * math.pi), 0) * t.rot)
 		if c:IsA("BasePart") then
 			c.Anchored = true
 		end
@@ -373,12 +382,31 @@ return function(opciones)
 				d.Anchored = true
 			end
 		end
-		c.Parent = trees
+		c.Parent = parent
 		planted += 1
 		if planted % 50 == 0 then
 			task.wait()
 		end
 	end
+
+	local treeTpls = {}
+	if cfg.Arboles then
+		for _, def in cfg.ModelosArbol do
+			local t = loadTemplate(def[1], def[2])
+			if t then
+				table.insert(treeTpls, t)
+			end
+		end
+		if #treeTpls == 0 then
+			warn("[Terreno] No hay modelos de árbol en Workspace; no pongo árboles.")
+		end
+	end
+	local trees
+	local function tree(x: number, z: number, groundY: number)
+		local t = treeTpls[rng:NextInteger(1, #treeTpls)]
+		place(t, x, z, groundY - 0.3, rng:NextNumber(cfg.AlturaArbolMin, cfg.AlturaArbolMax), trees)
+	end
+	local tpl = #treeTpls > 0
 
 	if cfg.Estacas or tpl or cfg.Embarcaderos then
 		print("[Terreno] Poniendo estacas, embarcaderos y árboles en las chinampas...")
@@ -495,6 +523,49 @@ return function(opciones)
 		end
 	end
 
+	if cfg.Hojas then
+		local t = loadTemplate(cfg.ModeloHojas, 0)
+		if t then
+			print("[Terreno] Poniendo hojas en el agua...")
+			local folder = Instance.new("Model")
+			folder.Name = "Hojas"
+			folder.Parent = root
+			-- Caja de la ciudad (chinampas) para poner la mayoría de las hojas en los canales
+			local minI, minJ, maxI, maxJ = N, N, 0, 0
+			for j = 0, N - 1 do
+				for i = 0, N - 1 do
+					if buffer.readu8(cls, j * N + i) == CHINAMPA then
+						if i < minI then minI = i end
+						if i > maxI then maxI = i end
+						if j < minJ then minJ = j end
+						if j > maxJ then maxJ = j end
+					end
+				end
+			end
+			local f = NC / N
+			local count, tries = 0, 0
+			while count < cfg.CantidadHojas and tries < cfg.CantidadHojas * 30 do
+				tries += 1
+				local i, j
+				if rng:NextNumber() < 0.75 then
+					i = rng:NextInteger(math.floor(minI * f), math.floor(maxI * f))
+					j = rng:NextInteger(math.floor(minJ * f), math.floor(maxJ * f))
+				else
+					i = rng:NextInteger(0, NC - 1)
+					j = rng:NextInteger(0, NC - 1)
+				end
+				local _, _, wt = cell(i, j)
+				if wt == W then
+					local x = origin.X + (i + rng:NextNumber()) * 4
+					local z = origin.Z + (j + rng:NextNumber()) * 4
+					local h = t.height * rng:NextNumber(0.8, 1.25)
+					place(t, x, z, baseY + W - 0.05, h, folder)
+					count += 1
+				end
+			end
+		end
+	end
+
 	if cfg.Puentes and cfg.Calzadas then
 		print("[Terreno] Poniendo puentes...")
 		local folder = Instance.new("Model")
@@ -557,5 +628,5 @@ return function(opciones)
 	end
 
 	root.Parent = workspace
-	print(string.format("[Terreno] Detalles listos: %d partes y %d árboles", made, planted))
+	print(string.format("[Terreno] Detalles listos: %d partes y %d modelos clonados", made, planted))
 end
