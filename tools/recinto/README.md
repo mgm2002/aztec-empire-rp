@@ -40,6 +40,23 @@ La distribución sigue la maqueta del recinto: el Templo Mayor al este mirando a
 
 Si lo vuelves a correr, borra el modelo `RecintoSagrado` anterior y lo construye de nuevo. Si cambias el script, cierra y abre el lugar antes de volver a correrlo, porque Studio guarda la versión anterior del módulo.
 
+## Versión realista con mallas y texturas
+
+`mallas/RecintoMallas.glb` tiene todos los edificios como mallas 3D con texturas PBR (color, normales y rugosidad): estuco pintado con desgaste, piedra labrada, escalones, losas, basalto, madera, paja y petate. Los cuerpos de las pirámides salen con talud inclinado y los techos de los templos del Templo Mayor en trapecio. Son unos 38,000 triángulos en 116 mallas (la más grande tiene unos 4,000, debajo del límite de Roblox).
+
+1. En Studio, pestaña **Inicio** > **Importar 3D**, elige `RecintoMallas.glb`. Deja las opciones como vienen (las texturas se suben solas con tu cuenta).
+2. Mueve el modelo importado a **ServerStorage** y deja que se llame `RecintoMallas`.
+3. Corre `require(game.ServerStorage.RecintoSagrado)()` como siempre. El script encuentra el modelo, lo acomoda y lo escala solo, quita las partes de los edificios y deja como partes los braseros (fuego y luz), los estandartes, los spawns, las etiquetas y la pelota.
+
+Si no encuentra `RecintoMallas`, se queda la versión de partes. Para forzar la versión de partes: `require(game.ServerStorage.RecintoSagrado)({ Mallas = false })`.
+
+Las texturas son procedurales (hechas por código en `mallas/texturas.py`), así que no tienen problemas de licencia. Para regenerar todo:
+
+```bash
+pip install lupa numpy pillow
+python3 tools/recinto/mallas/generar.py
+```
+
 ## Opciones
 
 ```lua

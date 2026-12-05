@@ -43,6 +43,11 @@ local DEFAULTS = {
 	PuertaNS = 80, -- las entradas norte y sur van un poco al este del centro, como en la maqueta
 	-- Aspecto
 	VariacionColor = 0.05, -- cada pieza sale un poco más clara u oscura (0 = colores parejos)
+	-- Mallas: si existe un modelo importado con este nombre (en ServerStorage o Workspace),
+	-- los edificios se toman de ese modelo y de las partes solo quedan braseros, estandartes,
+	-- spawns, etiquetas y la pelota.
+	Mallas = true,
+	ModeloMallas = "RecintoMallas",
 }
 
 -- Celdas de la rejilla de 768 del terreno (ver tools/terrain/generate.py)
@@ -103,6 +108,7 @@ local THATCH = M.Grass -- techos de paja (con color de paja)
 local cfg
 local OX, OY, OZ = 0, 0, 0 -- origen local: centro del recinto, a nivel del piso de la plaza
 local count = 0
+local usarMallas -- se define más abajo
 local rng = Random.new(1325)
 
 local function clamp01(v)
@@ -525,6 +531,8 @@ local function temploMayor(root)
 		box(t, "Piso", x0, TOP, z0, x1, TOP + 0.3, z1, C.Piedra, SLATE)
 		room(t, "Muro", x0, z0, x1, z1, TOP, 24, 3, { O = { { doorZ, 14, 15 } } }, wallColor, PLASTER)
 		box(t, "Techo", x0 - 2, TOP + 24, z0 - 2, x1 + 2, TOP + 26, z1 + 2, wallColor, PLASTER)
+		-- Techo alto (con las mallas sale en forma de trapecio)
+		box(t, "TechoAlto", x0 + 6, TOP + 26, z0 + 1, x1, TOP + 44, z1 - 1, wallColor, PLASTER)
 		box(t, "Viga", x0 - 2.6, TOP + 23, z0 - 2.6, x0 - 2, TOP + 24, z1 + 2.6, C.Madera, WOOD)
 		box(t, "Pedestal", x1 - 14, TOP, doorZ - 4, x1 - 6, TOP + 5, doorZ + 4, C.PiedraOscura, SLATE)
 		box(t, "Dintel", x0 - 0.6, TOP + 15, doorZ - 8, x0 + 0.2, TOP + 16.2, doorZ + 8, C.Madera, WOOD)
@@ -1037,6 +1045,92 @@ local function spawnsYZonas(root, plaza)
 end
 
 ----------------------------------------------------------------
+-- Mallas importadas
+----------------------------------------------------------------
+-- Piezas que se quedan como partes aunque haya mallas (fuego, luces, telas, etiquetas, física)
+local PROP_FOLDERS = { Brasero = true, Estandarte = true }
+local PROP_NAMES = { Pelota = true, Estanque = true }
+local function esProp(inst, root)
+	if inst:IsA("SpawnLocation") or PROP_NAMES[inst.Name] then
+		return true
+	end
+	if #CollectionService:GetTags(inst) > 0 then
+		return true
+	end
+	local p = inst.Parent
+	while p and p ~= root do
+		if PROP_FOLDERS[p.Name] then
+			return true
+		end
+		p = p.Parent
+	end
+	return false
+end
+
+usarMallas = function(root)
+	local fuente = game:GetService("ServerStorage"):FindFirstChild(cfg.ModeloMallas) or workspace:FindFirstChild(cfg.ModeloMallas)
+	if not fuente then
+		print("[Recinto] No encontré el modelo " .. cfg.ModeloMallas .. "; se queda la versión de partes.")
+		return
+	end
+	-- Caja que ocupan las partes que se van a reemplazar (las mallas se hicieron con estas mismas partes)
+	local minV, maxV = Vector3.new(math.huge, math.huge, math.huge), -Vector3.new(math.huge, math.huge, math.huge)
+	local quitar = {}
+	for _, d in ipairs(root:GetDescendants()) do
+		if d:IsA("BasePart") and not esProp(d, root) then
+			local cf, sz = d.CFrame, d.Size / 2
+			for _, sx in ipairs({ -1, 1 }) do
+				for _, sy in ipairs({ -1, 1 }) do
+					for _, sz2 in ipairs({ -1, 1 }) do
+						local w = cf * Vector3.new(sx * sz.X, sy * sz.Y, sz2 * sz.Z)
+						minV = Vector3.new(math.min(minV.X, w.X), math.min(minV.Y, w.Y), math.min(minV.Z, w.Z))
+						maxV = Vector3.new(math.max(maxV.X, w.X), math.max(maxV.Y, w.Y), math.max(maxV.Z, w.Z))
+					end
+				end
+			end
+			table.insert(quitar, d)
+		end
+	end
+	for _, d in ipairs(quitar) do
+		d:Destroy()
+		count = count - 1
+	end
+	local mallas = fuente:Clone()
+	mallas.Name = "Mallas"
+	if not mallas:IsA("Model") then
+		local m = Instance.new("Model")
+		mallas.Parent = m
+		mallas = m
+		m.Name = "Mallas"
+	end
+	-- Ajustar tamaño y posición a la caja
+	local want = maxV - minV
+	local _, size = mallas:GetBoundingBox()
+	local k = want.X / size.X
+	if math.abs(k - 1) > 0.01 then
+		mallas:ScaleTo(mallas:GetScale() * k)
+	end
+	local cf, size2 = mallas:GetBoundingBox()
+	if math.abs(size2.Z - want.Z) > want.Z * 0.05 then
+		warn("[Recinto] Las mallas no tienen la forma esperada (¿quedaron giradas?). Revisa la orientación al importar.")
+	end
+	mallas:PivotTo(CFrame.new((minV + maxV) / 2 - cf.Position) * mallas:GetPivot())
+	local n = 0
+	for _, d in ipairs(mallas:GetDescendants()) do
+		if d:IsA("BasePart") then
+			d.Anchored = true
+			pcall(function()
+				d.CollisionFidelity = Enum.CollisionFidelity.PreciseConvexDecomposition
+			end)
+			n = n + 1
+		end
+	end
+	mallas.Parent = root
+	count = count + n
+	print(string.format("[Recinto] Mallas colocadas: %d piezas", n))
+end
+
+----------------------------------------------------------------
 -- Principal
 ----------------------------------------------------------------
 return function(opts)
@@ -1107,6 +1201,9 @@ return function(opts)
 	tableroTrabajos(root, -470, -70)
 	spawnsYZonas(root, plaza)
 
+	if cfg.Mallas then
+		usarMallas(root)
+	end
 	root.WorldPivot = CFrame.new(world(0, 0, 0))
 	root.Parent = workspace
 	print(string.format("[Recinto] Listo: %d partes en %.1f s", count, os.clock() - t0))
