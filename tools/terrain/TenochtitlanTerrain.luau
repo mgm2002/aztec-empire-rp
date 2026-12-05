@@ -11,9 +11,9 @@
 
 	Opciones (todas opcionales):
 	  require(game.ServerStorage.TenochtitlanTerrain)({
-	      Escala = 4,             -- tamaño horizontal: 1 = 3072 studs, 4 = 12288 studs
-	      AlturaCerros = 0.5,     -- 1 = altura original del heightmap, 0.5 = la mitad
-	      AlturaChinampas = 3.5,  -- studs sobre el agua (3.5 = 1 m)
+	      Escala = 3.5,           -- tamaño horizontal: 1 = 3072 studs, 3.5 = 10752 studs
+	      AlturaCerros = 0.65,    -- 1 = altura original del heightmap
+	      AlturaChinampas = 4,    -- studs sobre el agua (3.5 = 1 m)
 	      AlturaCalzadas = 8,     -- studs sobre el agua; los botes pasan bajo los puentes
 	      Calzadas = true,
 	      Puentes = true,
@@ -27,11 +27,11 @@
 
 local DEFAULTS = {
 	Centro = Vector3.new(0, 0, 0), -- centro del mapa a nivel de la base
-	Escala = 4, -- tamaño horizontal: 1 = 3072 studs por lado, 4 = 12288 studs
-	AlturaCerros = 0.5, -- multiplica la altura de cerros sobre el agua (1 = original)
+	Escala = 3.5, -- tamaño horizontal: 1 = 3072 studs por lado, 3.5 = 10752 studs
+	AlturaCerros = 0.65, -- multiplica la altura de cerros sobre el agua (1 = original)
 	AlturaMax = 300, -- altura que equivale al blanco del heightmap
 	NivelAgua = 48, -- studs sobre la base
-	AlturaChinampas = 3.5, -- studs sobre el agua (3.5 = 1 m)
+	AlturaChinampas = 4, -- studs sobre el agua (3.5 = 1 m)
 	AlturaCalzadas = 8, -- studs sobre el agua; deja ~7 studs bajo los puentes para botes
 	Calzadas = true,
 	Puentes = true,
@@ -269,6 +269,10 @@ return function(opciones)
 	root.Name = "TenochtitlanDetalles"
 
 	local cs = sizeStuds / N -- studs por celda original
+	-- Borde k de la rejilla original -> studs, alineado con los voxeles reales del terreno
+	local function edgeStud(k: number): number
+		return math.ceil(k * NC / N - 0.5) * 4
+	end
 	local ox, oz = origin.X, origin.Z
 	local baseY = origin.Y
 	local made = 0
@@ -315,10 +319,11 @@ return function(opciones)
 			local line = buffer.readu16(segs, o + 2)
 			local a0 = buffer.readu16(segs, o + 4)
 			local a1 = buffer.readu16(segs, o + 6) + 1
-			local len = (a1 - a0) * cs
-			local mid = (a0 + a1) / 2 * cs
+			local s0, s1 = edgeStud(a0), edgeStud(a1)
+			local len = s1 - s0
+			local mid = (s0 + s1) / 2
 			local out = (dir == 0 or dir == 2) and 1 or -1
-			local edge = line * cs + out * 0.5
+			local edge = edgeStud(line) + out * 0.5
 			local cx, cz, alongX
 			if dir <= 1 then
 				cx, cz, alongX = ox + mid, oz + edge, true
@@ -358,9 +363,9 @@ return function(opciones)
 			local a1 = buffer.readu16(br, o + 4) + 1
 			local c0 = buffer.readu16(br, o + 6)
 			local c1 = buffer.readu16(br, o + 8) + 1
-			local len = (a1 - a0) * cs + 2 * cs -- se apoya una celda en cada lado
-			local wid = (c1 - c0) * cs
-			local am, cm = (a0 + a1) / 2 * cs, (c0 + c1) / 2 * cs
+			local len = edgeStud(a1) - edgeStud(a0) + 2 * cs -- se apoya una celda en cada lado
+			local wid = edgeStud(c1) - edgeStud(c0)
+			local am, cm = (edgeStud(a0) + edgeStud(a1)) / 2, (edgeStud(c0) + edgeStud(c1)) / 2
 			local bridge = Instance.new("Model")
 			bridge.Name = "Puente"
 			bridge.Parent = folder

@@ -8,7 +8,7 @@ Este script construye el terreno del mapa en Studio sin usar el importador de he
 
 - Un mapa centrado en (0, 0, 0). Por defecto usa Escala 5, o sea 15,360 x 15,360 studs (con Escala 1 mide 3072 x 3072).
 - El lago con el agua plana a 48 studs. El fondo es de lodo y se hace más hondo lejos de la orilla.
-- Las chinampas en pasto (LeafyGrass), 3.5 studs (1 m) sobre el agua, separadas por canales.
+- Las chinampas en pasto (LeafyGrass), 4 studs (un poco más de 1 m) sobre el agua, separadas por canales.
 - La plaza central plana para el Templo Mayor, con piso de piedra (Pavement).
 - Tres calzadas hacia el norte, el oeste y el sur (24 studs de ancho por cada unidad de Escala).
 - Los cerros y las orillas tomados del heightmap, a la mitad de su altura original (AlturaCerros 0.5): pasto, tierra, roca en las pendientes fuertes y arena junto al agua. Los ríos salen del colormap.
@@ -30,8 +30,8 @@ El script borra primero el terreno que haya. Con Escala 5 tarda varios minutos y
 ```lua
 require(game.ServerStorage.TenochtitlanTerrain)({
 	Escala = 5,              -- 1 = 3072 studs por lado, 5 = 15360, 10 = 30720
-	AlturaCerros = 0.5,      -- 1 = altura original del heightmap
-	AlturaChinampas = 3.5,   -- studs sobre el agua (3.5 = 1 m)
+	AlturaCerros = 0.65,     -- 1 = altura original del heightmap
+	AlturaChinampas = 4,     -- studs sobre el agua (3.5 = 1 m)
 	Calzadas = true,
 	NivelAgua = 48,
 	Centro = Vector3.new(0, 0, 0), -- usa múltiplos de 4
