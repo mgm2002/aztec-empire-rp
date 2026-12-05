@@ -26,6 +26,9 @@
 	      CantidadHojas = 800,
 	      EspacioArboles = 32,    -- studs entre árboles (más chico = más partes)
 	      AlturaPlaza = 3,        -- la isla de la plaza sube sobre las chinampas
+	      AnchoPastoPlaza = 200,  -- franja de pasto en la plaza antes de la piedra
+	      EspacioArbolesCalzada = 80,
+	      SoloAmbiente = true,    -- solo cambia luz, agua y neblina (rápido)
 	      MaterialPlaza = Enum.Material.Pavement,
 	  })
 
@@ -58,6 +61,14 @@ local DEFAULTS = {
 	MaterialPlaza = Enum.Material.Pavement, -- piso de piedra de la plaza mayor
 	AlturaPlaza = 3, -- studs extra de la isla de la plaza sobre las chinampas
 	MaterialOrillaPlaza = Enum.Material.Basalt, -- orilla de piedra volcánica
+	AnchoPastoPlaza = 200, -- franja de pasto desde la orilla de la plaza hacia adentro (studs)
+	ArbolesPlaza = true, -- hilera de árboles donde empieza el pasto de la plaza
+	EspacioArbolesPlaza = 28,
+	ArbolesCalzadas = true, -- pares de árboles a los lados de las calzadas
+	EspacioArbolesCalzada = 80,
+	MarcosEmbarcadero = true, -- marco de puerta de madera en cada embarcadero
+	Ambiente = true, -- configura luz, neblina, nubes y color del agua
+	SoloAmbiente = false, -- true: solo aplica la luz/agua/neblina, sin rehacer el terreno
 	BorrarTerrenoAntes = true,
 	ChunkCeldas = 32, -- celdas de 4 studs por bloque
 }
@@ -72,6 +83,7 @@ local H_DATA = "__H_DATA__"
 local SEG_DATA = "__SEG_DATA__" -- bordes de chinampa: dir, linea, a0, a1 (uint16)
 local BR_DATA = "__BR_DATA__" -- puentes: eje, a0, a1, c0, c1 (uint16)
 local DOCK_DATA = "__DOCK_DATA__" -- embarcaderos: índice del tramo de borde (uint16)
+local CW_DATA = "__CW_DATA__" -- calzadas: eje, a0, a1, c0, c1 (uint16)
 
 local B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
 
@@ -122,10 +134,89 @@ return function(opciones)
 	end
 
 	local terrain = workspace.Terrain
+
+	local function aplicarAmbiente()
+		local Lighting = game:GetService("Lighting")
+		pcall(function()
+			Lighting.Technology = Enum.Technology.Future
+		end)
+		Lighting.ClockTime = 14.5
+		Lighting.GeographicLatitude = 19.4 -- Valle de México
+		Lighting.Brightness = 2.4
+		Lighting.Ambient = Color3.fromRGB(92, 88, 80)
+		Lighting.OutdoorAmbient = Color3.fromRGB(128, 122, 108)
+		Lighting.ColorShift_Top = Color3.fromRGB(255, 244, 222)
+		Lighting.ColorShift_Bottom = Color3.fromRGB(0, 0, 0)
+		Lighting.EnvironmentDiffuseScale = 1
+		Lighting.EnvironmentSpecularScale = 1
+		Lighting.GlobalShadows = true
+		Lighting.ShadowSoftness = 0.3
+		Lighting.ExposureCompensation = 0.1
+		local function get(parent, class, name)
+			local o = parent:FindFirstChildOfClass(class)
+			if not o then
+				o = Instance.new(class)
+				o.Name = name
+				o.Parent = parent
+			end
+			return o
+		end
+		-- Neblina del valle: calima cálida que se pierde en los cerros
+		local atm = get(Lighting, "Atmosphere", "Atmosphere")
+		atm.Density = 0.34
+		atm.Offset = 0.2
+		atm.Color = Color3.fromRGB(205, 196, 176)
+		atm.Decay = Color3.fromRGB(112, 120, 132)
+		atm.Glare = 0.35
+		atm.Haze = 1.8
+		local cc = get(Lighting, "ColorCorrectionEffect", "ColorCorrection")
+		cc.Brightness = 0.02
+		cc.Contrast = 0.08
+		cc.Saturation = 0.1
+		cc.TintColor = Color3.fromRGB(255, 249, 238)
+		local bloom = get(Lighting, "BloomEffect", "Bloom")
+		bloom.Intensity = 0.35
+		bloom.Size = 24
+		bloom.Threshold = 1.6
+		local rays = get(Lighting, "SunRaysEffect", "SunRays")
+		rays.Intensity = 0.04
+		rays.Spread = 0.6
+		local clouds = get(terrain, "Clouds", "Clouds")
+		clouds.Cover = 0.55
+		clouds.Density = 0.55
+		clouds.Color = Color3.fromRGB(245, 242, 236)
+		-- Agua del lago de Texcoco: verde turquesa, algo turbia y tranquila
+		terrain.WaterColor = Color3.fromRGB(38, 92, 84)
+		terrain.WaterTransparency = 0.45
+		terrain.WaterReflectance = 0.55
+		terrain.WaterWaveSize = 0.06
+		terrain.WaterWaveSpeed = 5
+		print("[Terreno] Luz, neblina, nubes y agua configuradas")
+	end
+	if cfg.Ambiente or cfg.SoloAmbiente then
+		aplicarAmbiente()
+	end
+	if cfg.SoloAmbiente then
+		return
+	end
+
 	local t0 = os.clock()
 	print("[Terreno] Decodificando datos...")
 	local cls = decodeClasses()
 	local hb = b64decode(H_DATA)
+	-- Caja de la plaza (celdas originales), para la franja de pasto y los árboles
+	local pMinI, pMinJ, pMaxI, pMaxJ = N, N, -1, -1
+	for j = 0, N - 1 do
+		for i = 0, N - 1 do
+			local c = buffer.readu8(cls, j * N + i)
+			if c == PLAZA or c == PLAZA_EDGE then
+				if i < pMinI then pMinI = i end
+				if i > pMaxI then pMaxI = i end
+				if j < pMinJ then pMinJ = j end
+				if j > pMaxJ then pMaxJ = j end
+			end
+		end
+	end
 	local hScale = cfg.AlturaMax / 255
 	local W = cfg.NivelAgua
 	local top = W + cfg.AlturaChinampas
@@ -174,6 +265,11 @@ return function(opciones)
 		elseif c == CHINAMPA then
 			return top, Enum.Material.LeafyGrass, nil
 		elseif c == PLAZA then
+			-- distancia en studs desde la orilla exterior de la plaza
+			local dEdge = math.min(oi - pMinI, pMaxI + 1 - oi, oj - pMinJ, pMaxJ + 1 - oj) * (sizeStuds / N)
+			if dEdge < cfg.AnchoPastoPlaza then
+				return top + cfg.AlturaPlaza, Enum.Material.Grass, nil
+			end
 			return top + cfg.AlturaPlaza, cfg.MaterialPlaza, nil
 		elseif c == PLAZA_EDGE then
 			return top + cfg.AlturaPlaza, cfg.MaterialOrillaPlaza, nil
@@ -510,6 +606,17 @@ return function(opciones)
 					part(dock, Vector3.new(6, 1.1, 1.1), CFrame.new(at(t, DOCK_OUT - 0.6, dockTop - 2.5)) * UPRIGHT,
 						Enum.Material.Wood, WOOD_DARK, Enum.PartType.Cylinder)
 				end
+				-- Marco de puerta para que se vea desde lejos dónde está el embarcadero
+				if cfg.MarcosEmbarcadero then
+					local fh = (top + 10) - (W - 1.5)
+					local half = STAIR_W / 2 + 0.75
+					for _, sgn in { -1, 1 } do
+						part(dock, sz(1.5, fh, 1.5), CFrame.new(at(STAIR_T + sgn * half, 0.5, y0 + fh / 2)),
+							Enum.Material.WoodPlanks, WOOD)
+					end
+					part(dock, sz(STAIR_W + 4.5, 1.5, 2), CFrame.new(at(STAIR_T, 0.5, y0 + fh + 0.75)),
+						Enum.Material.WoodPlanks, WOOD)
+				end
 				-- Escalones del borde de la chinampa al muelle
 				local drop = (baseY + top) - dockTop
 				local rise = drop / (STEPS + 1)
@@ -518,6 +625,90 @@ return function(opciones)
 					local h = stepTop - (dockTop - 1)
 					part(dock, sz(STAIR_W, h, 1), CFrame.new(at(STAIR_T, (k - 1) + 0.5, stepTop - h / 2)),
 						Enum.Material.WoodPlanks, WOOD_DARK)
+				end
+			end
+		end
+	end
+
+	local function clsAt(i: number, j: number): number
+		if i < 0 or j < 0 or i >= N or j >= N then
+			return -1
+		end
+		return buffer.readu8(cls, j * N + i)
+	end
+	local function nearCauseway(ci: number, cj: number, r: number): boolean
+		for dj = -r, r do
+			for di = -r, r do
+				if clsAt(ci + di, cj + dj) == CAUSEWAY then
+					return true
+				end
+			end
+		end
+		return false
+	end
+
+	if tpl and cfg.ArbolesPlaza and pMaxI >= 0 then
+		print("[Terreno] Poniendo árboles en la plaza...")
+		local folder = Instance.new("Model")
+		folder.Name = "ArbolesPlaza"
+		folder.Parent = root
+		trees = folder
+		local ground = baseY + top + cfg.AlturaPlaza
+		local inset = cs + 8 -- después de la orilla de piedra volcánica
+		local x0, x1 = edgeStud(pMinI) + inset, edgeStud(pMaxI + 1) - inset
+		local z0, z1 = edgeStud(pMinJ) + inset, edgeStud(pMaxJ + 1) - inset
+		local sp = math.max(8, cfg.EspacioArbolesPlaza)
+		local function row(ax, az, bx, bz)
+			local L = math.sqrt((bx - ax) ^ 2 + (bz - az) ^ 2)
+			local n = math.max(1, math.floor(L / sp))
+			for k = 0, n do
+				local x, z = ax + (bx - ax) * k / n, az + (bz - az) * k / n
+				local ci, cj = math.floor(x / cs), math.floor(z / cs)
+				if not nearCauseway(ci, cj, 3) then
+					tree(ox + x, oz + z, ground)
+				end
+			end
+		end
+		row(x0, z0, x1, z0)
+		row(x1, z0, x1, z1)
+		row(x1, z1, x0, z1)
+		row(x0, z1, x0, z0)
+	end
+
+	if tpl and cfg.ArbolesCalzadas and cfg.Calzadas then
+		print("[Terreno] Poniendo árboles en las calzadas...")
+		local folder = Instance.new("Model")
+		folder.Name = "ArbolesCalzadas"
+		folder.Parent = root
+		trees = folder
+		local ground = baseY + W + cfg.AlturaCalzadas
+		local cw = b64decode(CW_DATA)
+		local sp = math.max(16, cfg.EspacioArbolesCalzada)
+		for o = 0, buffer.len(cw) - 10, 10 do
+			local axis = buffer.readu16(cw, o)
+			local a0, a1 = buffer.readu16(cw, o + 2), buffer.readu16(cw, o + 4) + 1
+			local c0, c1 = buffer.readu16(cw, o + 6), buffer.readu16(cw, o + 8) + 1
+			local sA, sB = edgeStud(a0), edgeStud(a1)
+			local sides = { edgeStud(c0) + 6, edgeStud(c1) - 6 }
+			local n = math.floor((sB - sA) / sp)
+			for k = 0, n do
+				local a = sA + sp / 2 + k * sp
+				if a < sB then
+					for _, c in sides do
+						local x, z
+						if axis == 0 then
+							x, z = c, a
+						else
+							x, z = a, c
+						end
+						local ci, cj = math.floor(x / cs), math.floor(z / cs)
+						local da, db = (axis == 0) and 0 or 1, (axis == 0) and 1 or 0
+						-- solo sobre la calzada firme, lejos de los puentes
+						if clsAt(ci, cj) == CAUSEWAY and clsAt(ci - da, cj - db) == CAUSEWAY
+							and clsAt(ci + da, cj + db) == CAUSEWAY then
+							tree(ox + x, oz + z, ground)
+						end
+					end
 				end
 			end
 		end

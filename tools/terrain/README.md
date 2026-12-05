@@ -8,10 +8,11 @@ Este script construye el terreno del mapa en Studio sin usar el importador de he
 
 - Un mapa centrado en (0, 0, 0). Por defecto usa Escala 3.5, o sea 10,752 x 10,752 studs (con Escala 1 mide 3072 x 3072).
 - El lago con el agua plana a 48 studs. El fondo es de lodo: los canales tienen unos 8 studs de hondo y el centro del lago hasta 28.
-- Las chinampas en pasto (LeafyGrass), 4 studs sobre el agua, juntas y separadas por canales angostos. Tienen un borde de tablas y palos de madera, 1 o 2 embarcaderos al ras del agua con escalera, y una hilera de ahuejotes: copias al azar de los modelos `Ahuejote`, `Ahuejote2` y `Ahuejote3` de Workspace, de 30 a 60 studs de alto.
+- Las chinampas en pasto (LeafyGrass), 4 studs sobre el agua, juntas y separadas por canales angostos. Tienen un borde de tablas y palos de madera, 1 o 2 embarcaderos al ras del agua con escalera y un marco de puerta de madera (sin dejar dos frente a frente en canales angostos), y una hilera de ahuejotes: copias al azar de los modelos `Ahuejote`, `Ahuejote2` y `Ahuejote3` de Workspace, de 30 a 60 studs de alto.
 - Copias del modelo `Hojas` de Workspace flotando al ras del agua en lugares al azar, la mayoría en los canales de la ciudad.
-- La isla de la plaza mayor, 3 studs más alta que las chinampas, con piso de piedra (Pavement) y orilla de piedra volcánica (Basalt).
-- Tres calzadas hacia el norte, el oeste y el sur, 8 studs sobre el agua, con puentes de madera 2.3 studs más altos que la calzada (con rampas) donde cruzan el lago y los canales, para que pasen botes por debajo.
+- La isla de la plaza mayor, 3 studs más alta que las chinampas, con orilla de piedra volcánica (Basalt), una franja de pasto de 200 studs con una hilera de árboles en su orilla, y piso de piedra (Pavement) en el centro.
+- Tres calzadas hacia el norte, el oeste y el sur, 8 studs sobre el agua, con puentes de madera 2.3 studs más altos que la calzada (con rampas) donde cruzan el lago y los canales, para que pasen botes por debajo, y pares de árboles a los lados cada 80 studs.
+- La luz, la neblina del valle, las nubes y el color del agua.
 - Los cerros y las orillas tomados del heightmap al 65% de su altura original: pasto, tierra, roca en las pendientes fuertes y arena junto al agua. Los ríos salen del colormap.
 
 ## Cómo correrlo
@@ -56,6 +57,14 @@ require(game.ServerStorage.TenochtitlanTerrain)({
 	MaterialPlaza = Enum.Material.Pavement,
 	AlturaPlaza = 3,         -- studs sobre las chinampas
 	MaterialOrillaPlaza = Enum.Material.Basalt,
+	AnchoPastoPlaza = 200,   -- pasto desde la orilla de la plaza hacia adentro
+	ArbolesPlaza = true,
+	EspacioArbolesPlaza = 28,
+	ArbolesCalzadas = true,
+	EspacioArbolesCalzada = 80,
+	MarcosEmbarcadero = true,
+	Ambiente = true,         -- luz, neblina, nubes y agua
+	SoloAmbiente = false,    -- true = solo cambia el ambiente, sin rehacer el terreno
 	NivelAgua = 48,
 	Centro = Vector3.new(0, 0, 0), -- usa múltiplos de 4
 })

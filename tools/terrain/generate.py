@@ -29,6 +29,8 @@ CANAL_GROW = 10      # cuántas celdas pueden crecer las chinampas hacia un cana
 BRIDGE_LEN = 3       # largo de cada puente en celdas
 BRIDGE_EVERY = 60    # distancia entre puentes en tramos largos sobre el lago
 BRIDGE_MAX_SHORT = 8 # un cruce de canal de hasta este largo se vuelve un solo puente
+DOCK_CLEAR_ACROSS = 3  # canales de hasta 3 celdas: no dos embarcaderos frente a frente
+DOCK_CLEAR_ALONG = 3   # ... si están a menos de 3 celdas a lo largo del canal
 
 # Clases
 LAKE, LAND, CHINAMPA_C, PLAZA, RIVER, CAUSEWAY, PLAZA_EDGE = range(7)
@@ -105,7 +107,25 @@ def docks(cls, segs):
             other = [x for x in lst[1:] if x[1] == opposite] or [x for x in lst[1:] if x[1] != lst[0][1]]
             if other:
                 out.append(other[0][2])
-    return sorted(out)
+    # Quitar embarcaderos que quedan frente a frente en un canal angosto
+    def info(i):
+        d, line, a0, a1 = segs[i]
+        return d, line, (a0 + a1 + 1) / 2
+    keep = []
+    for i in sorted(out):
+        d, line, m = info(i)
+        clash = False
+        for j in keep:
+            d2, line2, m2 = info(j)
+            if {d, d2} in ({0, 1}, {2, 3}) and d != d2 and abs(m - m2) < DOCK_CLEAR_ALONG:
+                # dir 0/2 miran a +; el otro (1/3) debe estar enfrente, con su borde más adelante
+                lo, hi = (line, line2) if d in (0, 2) else (line2, line)
+                if 0 < hi - lo <= DOCK_CLEAR_ACROSS:
+                    clash = True
+                    break
+        if not clash:
+            keep.append(i)
+    return keep
 
 
 def wall_segments(cls):
@@ -184,6 +204,7 @@ def build():
     y0, y1, x0, x1 = ys.min(), ys.max(), xs.min(), xs.max()
     half = CAUSEWAY_W // 2
     bridges = []   # (eje, a0, a1, c0, c1): eje 0 = norte-sur (a = fila), 1 = este-oeste (a = columna)
+    causeways = [] # mismo formato, toda la calzada
 
     def lay(axis, start, step):
         c0, c1 = (cx - half, cx + half - 1) if axis == 0 else (cy - half, cy + half - 1)
@@ -197,6 +218,8 @@ def build():
             wet.append(bool((strip == LAKE).all()))
             strip[strip != PLAZA] = CAUSEWAY
             a += step
+        if pos:
+            causeways.append((axis, min(pos), max(pos), c0, c1))
         # Tramos sobre agua -> puentes
         runs, i = [], 0
         while i < len(pos):
@@ -252,7 +275,7 @@ def build():
     hgrid = resize(surf, NH)
     hbytes = np.clip(np.round(hgrid * 255.0 / HEIGHT), 0, 255).astype(np.uint8)
 
-    return cls, hbytes, bridges
+    return cls, hbytes, bridges, causeways
 
 
 def rle(cls):
@@ -275,12 +298,13 @@ LUA_TEMPLATE = open(os.path.join(HERE, "builder_template.luau"), encoding="utf-8
 
 
 def main():
-    cls, hbytes, bridges = build()
+    cls, hbytes, bridges, causeways = build()
     segs = wall_segments(cls)
     cls_b64 = base64.b64encode(rle(cls)).decode()
     h_b64 = base64.b64encode(hbytes.tobytes()).decode()
     seg_b64 = base64.b64encode(np.array(segs, np.uint16).tobytes()).decode()
     br_b64 = base64.b64encode(np.array(bridges, np.uint16).tobytes()).decode()
+    cw_b64 = base64.b64encode(np.array(causeways, np.uint16).tobytes()).decode()
     dk = docks(cls, segs)
     dk_b64 = base64.b64encode(np.array(dk, np.uint16).tobytes()).decode()
     print("tramos de borde:", len(segs), "puentes:", len(bridges), "embarcaderos:", len(dk))
@@ -289,7 +313,8 @@ def main():
            .replace("__H_DATA__", h_b64)
            .replace("__SEG_DATA__", seg_b64)
            .replace("__BR_DATA__", br_b64)
-           .replace("__DOCK_DATA__", dk_b64))
+           .replace("__DOCK_DATA__", dk_b64)
+           .replace("__CW_DATA__", cw_b64))
     with open(os.path.join(HERE, "TenochtitlanTerrain.luau"), "w", encoding="utf-8") as f:
         f.write(src)
     rbxmx = (
