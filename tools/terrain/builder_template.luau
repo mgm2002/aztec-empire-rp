@@ -19,6 +19,8 @@
 	      Puentes = true,
 	      Estacas = true,         -- borde de palos de madera en las chinampas
 	      EspacioEstacas = 8,     -- studs entre palos (más chico = más partes)
+	      Arboles = true,         -- ahuejotes delgados en los bordes de las chinampas
+	      EspacioArboles = 32,    -- studs entre árboles (más chico = más partes)
 	      MaterialPlaza = Enum.Material.Pavement,
 	  })
 
@@ -37,6 +39,8 @@ local DEFAULTS = {
 	Puentes = true,
 	Estacas = true, -- borde de palos de madera alrededor de las chinampas
 	EspacioEstacas = 8, -- studs entre palos verticales (más chico = más partes)
+	Arboles = true, -- ahuejotes delgados en hilera en los bordes de las chinampas
+	EspacioArboles = 32, -- studs entre árboles (más chico = más partes)
 	MaterialPlaza = Enum.Material.Pavement, -- piso de piedra de la plaza mayor
 	BorrarTerrenoAntes = true,
 	ChunkCeldas = 32, -- celdas de 4 studs por bloque
@@ -262,7 +266,7 @@ return function(opciones)
 	if old then
 		old:Destroy()
 	end
-	if not (cfg.Estacas or (cfg.Puentes and cfg.Calzadas)) then
+	if not (cfg.Estacas or cfg.Arboles or (cfg.Puentes and cfg.Calzadas)) then
 		return
 	end
 	local root = Instance.new("Model")
@@ -299,11 +303,34 @@ return function(opciones)
 		return p
 	end
 
-	if cfg.Estacas then
-		print("[Terreno] Poniendo estacas en las chinampas...")
+	if cfg.Estacas or cfg.Arboles then
+		print("[Terreno] Poniendo estacas y árboles en las chinampas...")
 		local folder = Instance.new("Model")
 		folder.Name = "Estacas"
 		folder.Parent = root
+		local trees = Instance.new("Model")
+		trees.Name = "Arboles"
+		trees.Parent = root
+		local rng = Random.new(1521)
+		local trunkColor = Color3.fromRGB(92, 78, 62)
+		local leafColors = { Color3.fromRGB(78, 112, 52), Color3.fromRGB(92, 124, 60), Color3.fromRGB(70, 100, 48) }
+		local groundY = baseY + top
+		local treeSpacing = math.max(8, cfg.EspacioArboles)
+		-- Ahuejote: tronco delgado y alto con copa angosta en columna (3 partes)
+		local function tree(x: number, z: number)
+			local hgt = rng:NextNumber(30, 44)
+			local tw = rng:NextNumber(1.1, 1.6)
+			part(trees, Vector3.new(hgt, tw, tw), CFrame.new(x, groundY + hgt / 2 - 0.5, z) * CFrame.Angles(0, 0, math.rad(90)),
+				Enum.Material.Wood, trunkColor, Enum.PartType.Cylinder)
+			local leaf = leafColors[rng:NextInteger(1, #leafColors)]
+			local crownH = hgt * rng:NextNumber(0.55, 0.7)
+			local cw = rng:NextNumber(4.5, 6.5)
+			local cy = groundY + hgt - crownH / 2 - 1
+			part(trees, Vector3.new(crownH, cw, cw), CFrame.new(x, cy, z) * CFrame.Angles(0, 0, math.rad(90)),
+				Enum.Material.LeafyGrass, leaf, Enum.PartType.Cylinder)
+			part(trees, Vector3.new(crownH * 0.45, cw * 0.7, cw * 0.7), CFrame.new(x, cy + crownH * 0.5, z) * CFrame.Angles(0, 0, math.rad(90)),
+				Enum.Material.LeafyGrass, leaf, Enum.PartType.Cylinder)
+		end
 		local segs = b64decode(SEG_DATA)
 		local wallColor = Color3.fromRGB(110, 82, 52)
 		local postColor = Color3.fromRGB(128, 96, 62)
@@ -329,6 +356,25 @@ return function(opciones)
 				cx, cz, alongX = ox + mid, oz + edge, true
 			else
 				cx, cz, alongX = ox + edge, oz + mid, false
+			end
+			if cfg.Arboles and len >= 12 then
+				-- hilera de árboles 2.5 studs adentro del borde
+				local nt = math.max(1, math.floor(len / treeSpacing))
+				for k = 0, nt - 1 do
+					local t = -len / 2 + (k + 0.5) * (len / nt) + rng:NextNumber(-2, 2)
+					local inX, inZ = cx, cz
+					if alongX then
+						inX += t
+						inZ -= out * 3
+					else
+						inZ += t
+						inX -= out * 3
+					end
+					tree(inX, inZ)
+				end
+			end
+			if not cfg.Estacas then
+				continue
 			end
 			local size = alongX and Vector3.new(len + 1, wallH, 1) or Vector3.new(1, wallH, len + 1)
 			part(folder, size, CFrame.new(cx, y0 + wallH / 2, cz), Enum.Material.WoodPlanks, wallColor)

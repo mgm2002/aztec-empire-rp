@@ -6,12 +6,12 @@ Este script construye el terreno del mapa en Studio sin usar el importador de he
 
 ## Qué construye
 
-- Un mapa centrado en (0, 0, 0). Por defecto usa Escala 5, o sea 15,360 x 15,360 studs (con Escala 1 mide 3072 x 3072).
+- Un mapa centrado en (0, 0, 0). Por defecto usa Escala 3.5, o sea 10,752 x 10,752 studs (con Escala 1 mide 3072 x 3072).
 - El lago con el agua plana a 48 studs. El fondo es de lodo y se hace más hondo lejos de la orilla.
-- Las chinampas en pasto (LeafyGrass), 4 studs (un poco más de 1 m) sobre el agua, separadas por canales.
+- Las chinampas en pasto (LeafyGrass), 4 studs sobre el agua, juntas y separadas por canales angostos. Tienen un borde de tablas y palos de madera y una hilera de ahuejotes (árboles delgados) en las orillas.
 - La plaza central plana para el Templo Mayor, con piso de piedra (Pavement).
-- Tres calzadas hacia el norte, el oeste y el sur (24 studs de ancho por cada unidad de Escala).
-- Los cerros y las orillas tomados del heightmap, a la mitad de su altura original (AlturaCerros 0.5): pasto, tierra, roca en las pendientes fuertes y arena junto al agua. Los ríos salen del colormap.
+- Tres calzadas hacia el norte, el oeste y el sur, 8 studs sobre el agua, con puentes de madera donde cruzan el lago y los canales para que pasen botes por debajo.
+- Los cerros y las orillas tomados del heightmap al 65% de su altura original: pasto, tierra, roca en las pendientes fuertes y arena junto al agua. Los ríos salen del colormap.
 
 ## Cómo correrlo
 
@@ -23,20 +23,33 @@ Este script construye el terreno del mapa en Studio sin usar el importador de he
    require(game.ServerStorage.TenochtitlanTerrain)()
    ```
 
-4. La Output muestra el progreso. Cuando diga `Terreno listo`, guarda el lugar.
+4. La Output muestra el progreso. Cuando diga `Detalles listos`, guarda el lugar.
 
-El script borra primero el terreno que haya. Con Escala 5 tarda varios minutos y Studio puede ir lento mientras trabaja. Pasar de unos 32,000 studs por lado (Escala 10) puede fallar en Roblox y dar problemas de física lejos del centro. Para cambiar opciones:
+El script borra primero el terreno que haya y el modelo `TenochtitlanDetalles` (estacas, árboles y puentes) de una corrida anterior.
+
+Con los valores por defecto, las estacas suman unas 17,000 partes y los árboles unas 12,000 más. Activa **StreamingEnabled** en Workspace para que los celulares solo carguen lo que está cerca del jugador.
+
+## Opciones
 
 ```lua
 require(game.ServerStorage.TenochtitlanTerrain)({
-	Escala = 5,              -- 1 = 3072 studs por lado, 5 = 15360, 10 = 30720
+	Escala = 3.5,            -- 1 = 3072 studs por lado, 3.5 = 10752
 	AlturaCerros = 0.65,     -- 1 = altura original del heightmap
 	AlturaChinampas = 4,     -- studs sobre el agua (3.5 = 1 m)
+	AlturaCalzadas = 8,      -- studs sobre el agua (espacio para botes bajo los puentes)
 	Calzadas = true,
+	Puentes = true,
+	Estacas = true,          -- borde de madera en las chinampas
+	EspacioEstacas = 8,      -- studs entre palos; más chico = más partes
+	Arboles = true,          -- ahuejotes en los bordes de las chinampas
+	EspacioArboles = 32,     -- studs entre árboles; más chico = más partes
+	MaterialPlaza = Enum.Material.Pavement,
 	NivelAgua = 48,
 	Centro = Vector3.new(0, 0, 0), -- usa múltiplos de 4
 })
 ```
+
+Pasar de unos 32,000 studs por lado (Escala 10) puede fallar en Roblox y dar problemas de física lejos del centro.
 
 ## Regenerar los datos
 
