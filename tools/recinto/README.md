@@ -1,20 +1,24 @@
 # Recinto sagrado de la plaza mayor
 
-Este script construye con Parts el recinto sagrado de Tenochtitlan sobre la plaza mayor que deja el script de terreno (`tools/terrain`). Todo queda dentro del modelo `Workspace.RecintoSagrado` (unas 1,600 partes, todas ancladas).
+Este script construye con Parts el recinto sagrado de Tenochtitlan sobre la plaza mayor que deja el script de terreno (`tools/terrain`). Todo queda dentro del modelo `Workspace.RecintoSagrado` (unas 1,800 partes, todas ancladas).
 
 ![Vista previa](preview.jpg)
 
 ## Qué construye
 
+La distribución sigue la maqueta del recinto: el Templo Mayor al este mirando al oeste, y el resto de los edificios en el mismo orden que en la maqueta.
+
 - **Templo Mayor**: pirámide de 5 cuerpos (85 studs de alto) con escalinata doble al oeste, alfardas con cabezas de serpiente y dos templos arriba: Tláloc (blanco con franjas azules, al norte) y Huitzilopochtli (rojo, al sur). Al pie, la piedra de Coyolxauhqui.
-- **Coatepantli**: muro de serpientes de 800 x 800 studs con almenas, cabezas de serpiente por fuera y 4 entradas alineadas con las calzadas norte, sur y oeste (la del este va al palacio).
-- **Templo de Quetzalcóatl**: templo redondo con techo cónico de paja y puerta en forma de boca de serpiente, frente al Templo Mayor.
+- **Casa de las Águilas** (al norte del Templo Mayor) y **Casa de los Jaguares** (al sur): plataformas en L con sala de columnas y figuras al pie de las escaleras.
+- **Coatepantli**: muro de serpientes de 800 x 800 studs con zócalo de piedra, almenas y cabezas de serpiente. Entradas al norte, al sur y al oeste; el este no tiene entrada, como en la maqueta.
+- **Templo de Quetzalcóatl**: templo redondo con techo cónico de paja y puerta en forma de boca de serpiente.
 - **Juego de pelota** en forma de I, con bancas inclinadas, aros de piedra, gradas y una pelota suelta para jugar.
-- **Calmécac**: escuela con patio, columnas y aulas con petates.
+- **Calmécac**: escuela grande con patio, columnas y aulas con petates.
 - **Altar de ofrendas** (en lugar del tzompantli): flores de cempasúchil, canastas y una piedra de ofrendas.
-- **Templos menores** de Tezcatlipoca, Tonatiuh, Xochiquetzal y Chalchiuhtlicue, y 4 plataformas ceremoniales.
+- **Templos gemelos**, templos de Tonatiuh, Chalchiuhtlicue y Xiuhtecuhtli, dos adoratorios redondos, una plataforma y el **patio de ceremonias** con la Piedra del Sol.
 - **Braseros** con fuego y luz, y **estandartes** de colores.
 - **Palacio del Emperador**, fuera del muro al este: pórtico, patio con jardín y estanque, alas con cuartos y **sala del trono** con estrado, trono y penacho de plumas.
+- Materiales con textura de Roblox: estuco (Plaster), piedra (Cobblestone), escalones de Slate, piso de Pavement, techos de paja y madera. Cada pieza sale un poco más clara u oscura para que no se vea plana (`VariacionColor`).
 - Etiquetas del MVP:
   - `ThroneSpawn`: SpawnLocation frente al trono (solo para el equipo del Emperador).
   - `CitySpawn`: 3 SpawnLocations en la plaza, junto a las calzadas.
@@ -57,6 +61,8 @@ require(game.ServerStorage.RecintoSagrado)({
 	PelotaSuelta = true,
 	Etiquetas = true,     -- etiquetas de CollectionService
 	MitadMuro = 400,      -- del centro al muro de serpientes
+	PuertaNS = 80,        -- las entradas norte y sur van 80 studs al este del centro
+	VariacionColor = 0.05, -- 0 = colores parejos
 })
 ```
 
