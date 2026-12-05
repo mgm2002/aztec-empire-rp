@@ -7,10 +7,10 @@ Este script construye el terreno del mapa en Studio sin usar el importador de he
 ## Qué construye
 
 - Un mapa centrado en (0, 0, 0). Por defecto usa Escala 3.5, o sea 10,752 x 10,752 studs (con Escala 1 mide 3072 x 3072).
-- El lago con el agua plana a 48 studs. El fondo es de lodo y se hace más hondo lejos de la orilla.
-- Las chinampas en pasto (LeafyGrass), 4 studs sobre el agua, juntas y separadas por canales angostos. Tienen un borde de tablas y palos de madera y una hilera de ahuejotes (árboles delgados) en las orillas.
-- La plaza central plana para el Templo Mayor, con piso de piedra (Pavement).
-- Tres calzadas hacia el norte, el oeste y el sur, 8 studs sobre el agua, con puentes de madera donde cruzan el lago y los canales para que pasen botes por debajo.
+- El lago con el agua plana a 48 studs. El fondo es de lodo: los canales tienen unos 8 studs de hondo y el centro del lago hasta 28.
+- Las chinampas en pasto (LeafyGrass), 4 studs sobre el agua, juntas y separadas por canales angostos. Tienen un borde de tablas y palos de madera, 1 o 2 embarcaderos al ras del agua con escalera, y una hilera de ahuejotes (copias del modelo `Ahuejote` que pongas en Workspace).
+- La isla de la plaza mayor, 3 studs más alta que las chinampas, con piso de piedra (Pavement) y orilla de piedra volcánica (Basalt).
+- Tres calzadas hacia el norte, el oeste y el sur, 8 studs sobre el agua, con puentes de madera 2.3 studs más altos que la calzada (con rampas) donde cruzan el lago y los canales, para que pasen botes por debajo.
 - Los cerros y las orillas tomados del heightmap al 65% de su altura original: pasto, tierra, roca en las pendientes fuertes y arena junto al agua. Los ríos salen del colormap.
 
 ## Cómo correrlo
@@ -25,9 +25,9 @@ Este script construye el terreno del mapa en Studio sin usar el importador de he
 
 4. La Output muestra el progreso. Cuando diga `Detalles listos`, guarda el lugar.
 
-El script borra primero el terreno que haya y el modelo `TenochtitlanDetalles` (estacas, árboles y puentes) de una corrida anterior.
+El script borra primero el terreno que haya y el modelo `TenochtitlanDetalles` (estacas, embarcaderos, árboles y puentes) de una corrida anterior. Si no encuentra el modelo `Ahuejote` en Workspace, avisa en la Output y no pone árboles.
 
-Con los valores por defecto, las estacas suman unas 17,000 partes y los árboles unas 12,000 más. Activa **StreamingEnabled** en Workspace para que los celulares solo carguen lo que está cerca del jugador.
+Con los valores por defecto, las estacas suman unas 17,000 partes y se ponen unos 3,900 árboles (cuántas partes son depende de tu modelo). Activa **StreamingEnabled** en Workspace para que los celulares solo carguen lo que está cerca del jugador.
 
 ## Opciones
 
@@ -41,9 +41,14 @@ require(game.ServerStorage.TenochtitlanTerrain)({
 	Puentes = true,
 	Estacas = true,          -- borde de madera en las chinampas
 	EspacioEstacas = 8,      -- studs entre palos; más chico = más partes
-	Arboles = true,          -- ahuejotes en los bordes de las chinampas
+	AlturaPuentes = 2.3,     -- los puentes suben sobre la calzada
+	Embarcaderos = true,     -- 1 o 2 por chinampa
+	Arboles = true,          -- clona el modelo de Workspace en los bordes
+	ModeloArbol = "Ahuejote",
 	EspacioArboles = 32,     -- studs entre árboles; más chico = más partes
 	MaterialPlaza = Enum.Material.Pavement,
+	AlturaPlaza = 3,         -- studs sobre las chinampas
+	MaterialOrillaPlaza = Enum.Material.Basalt,
 	NivelAgua = 48,
 	Centro = Vector3.new(0, 0, 0), -- usa múltiplos de 4
 })

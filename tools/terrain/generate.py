@@ -31,7 +31,7 @@ BRIDGE_EVERY = 60    # distancia entre puentes en tramos largos sobre el lago
 BRIDGE_MAX_SHORT = 8 # un cruce de canal de hasta este largo se vuelve un solo puente
 
 # Clases
-LAKE, LAND, CHINAMPA_C, PLAZA, RIVER, CAUSEWAY = range(6)
+LAKE, LAND, CHINAMPA_C, PLAZA, RIVER, CAUSEWAY, PLAZA_EDGE = range(7)
 
 GREEN = np.array([104, 121, 65.0])
 BLUE = np.array([15, 74, 82.0])
@@ -75,6 +75,37 @@ def narrow_canals(cls):
                 else:
                     i += 1
     cls[fill] = CHINAMPA_C
+
+
+def docks(cls, segs):
+    """1 embarcadero por chinampa en su borde más largo; 2 si la chinampa es grande.
+    Devuelve índices de tramos (el embarcadero va a la mitad del tramo)."""
+    lab, n = nd.label(cls == CHINAMPA_C)
+    area = nd.sum(np.ones_like(lab), lab, np.arange(n + 1))
+    by = {}
+    for idx, (d, line, a0, a1) in enumerate(segs):
+        if a1 - a0 + 1 < 2:
+            continue
+        if d == 0:
+            l = lab[line - 1, a0]
+        elif d == 1:
+            l = lab[line, a0]
+        elif d == 2:
+            l = lab[a0, line - 1]
+        else:
+            l = lab[a0, line]
+        if l:
+            by.setdefault(l, []).append((a1 - a0 + 1, d, idx))
+    out = []
+    for l, lst in by.items():
+        lst.sort(reverse=True)
+        out.append(lst[0][2])
+        if area[l] >= 60:
+            opposite = {0: 1, 1: 0, 2: 3, 3: 2}[lst[0][1]]
+            other = [x for x in lst[1:] if x[1] == opposite] or [x for x in lst[1:] if x[1] != lst[0][1]]
+            if other:
+                out.append(other[0][2])
+    return sorted(out)
 
 
 def wall_segments(cls):
@@ -202,6 +233,11 @@ def build():
     lay(1, x0 - 1, -1)   # oeste (Tlacopan)
     lay(0, y1 + 1, +1)   # sur (Iztapalapa)
 
+    # Orilla de la plaza (piedra volcánica): celdas de plaza que tocan algo que no es plaza.
+    pl = cls == PLAZA
+    edge = pl & ~nd.binary_erosion(pl, structure=np.ones((3, 3), bool), border_value=0)
+    cls[edge] = PLAZA_EDGE
+
     # Alturas de tierra en studs, suavizadas (el heightmap viene en escalones).
     h = hm * HEIGHT / 255.0
     h = nd.gaussian_filter(h, 3)
@@ -210,7 +246,7 @@ def build():
     # Fondo del lago: más hondo lejos de la orilla.
     notlake = ~(lake | city)
     dist = nd.distance_transform_edt(~notlake) * (SIZE / 2000.0)  # studs
-    floor = WATER - np.clip(4 + dist * 0.06, 4, 18)
+    floor = WATER - np.clip(8 + dist * 0.08, 8, 28)   # canales ~8 studs, centro del lago ~28
     surf = np.where(lake | city, floor, h)
     surf = nd.gaussian_filter(surf, 1.5)
     hgrid = resize(surf, NH)
@@ -245,12 +281,15 @@ def main():
     h_b64 = base64.b64encode(hbytes.tobytes()).decode()
     seg_b64 = base64.b64encode(np.array(segs, np.uint16).tobytes()).decode()
     br_b64 = base64.b64encode(np.array(bridges, np.uint16).tobytes()).decode()
-    print("tramos de borde:", len(segs), "puentes:", len(bridges))
+    dk = docks(cls, segs)
+    dk_b64 = base64.b64encode(np.array(dk, np.uint16).tobytes()).decode()
+    print("tramos de borde:", len(segs), "puentes:", len(bridges), "embarcaderos:", len(dk))
     src = (LUA_TEMPLATE
            .replace("__CLS_DATA__", cls_b64)
            .replace("__H_DATA__", h_b64)
            .replace("__SEG_DATA__", seg_b64)
-           .replace("__BR_DATA__", br_b64))
+           .replace("__BR_DATA__", br_b64)
+           .replace("__DOCK_DATA__", dk_b64))
     with open(os.path.join(HERE, "TenochtitlanTerrain.luau"), "w", encoding="utf-8") as f:
         f.write(src)
     rbxmx = (
@@ -263,7 +302,7 @@ def main():
     with open(os.path.join(HERE, "TenochtitlanTerrain.rbxmx"), "w", encoding="utf-8") as f:
         f.write(rbxmx)
     # Vista previa de clases
-    pal = np.array([[12, 84, 92], [106, 127, 63], [115, 132, 74], [206, 173, 148], [40, 120, 160], [102, 92, 59]], np.uint8)
+    pal = np.array([[12, 84, 92], [106, 127, 63], [115, 132, 74], [206, 173, 148], [40, 120, 160], [102, 92, 59], [30, 30, 37]], np.uint8)
     Image.fromarray(pal[cls]).save(os.path.join(HERE, "preview_clases.png"))
     print("clases RLE bytes:", len(cls_b64), "alturas bytes:", len(h_b64), "lua:", len(src))
 

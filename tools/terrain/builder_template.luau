@@ -19,8 +19,11 @@
 	      Puentes = true,
 	      Estacas = true,         -- borde de palos de madera en las chinampas
 	      EspacioEstacas = 8,     -- studs entre palos (más chico = más partes)
-	      Arboles = true,         -- ahuejotes delgados en los bordes de las chinampas
+	      AlturaPuentes = 2.3,    -- los puentes suben sobre la calzada
+	      Embarcaderos = true,
+	      Arboles = true,         -- clona workspace.Ahuejote en los bordes de las chinampas
 	      EspacioArboles = 32,    -- studs entre árboles (más chico = más partes)
+	      AlturaPlaza = 3,        -- la isla de la plaza sube sobre las chinampas
 	      MaterialPlaza = Enum.Material.Pavement,
 	  })
 
@@ -39,9 +42,14 @@ local DEFAULTS = {
 	Puentes = true,
 	Estacas = true, -- borde de palos de madera alrededor de las chinampas
 	EspacioEstacas = 8, -- studs entre palos verticales (más chico = más partes)
-	Arboles = true, -- ahuejotes delgados en hilera en los bordes de las chinampas
+	AlturaPuentes = 2.3, -- studs que los puentes suben sobre la calzada (con rampas)
+	Embarcaderos = true, -- 1 o 2 embarcaderos de madera con escalera por chinampa
+	Arboles = true, -- clona workspace.Ahuejote en hilera en los bordes de las chinampas
+	ModeloArbol = "Ahuejote", -- nombre del modelo en Workspace
 	EspacioArboles = 32, -- studs entre árboles (más chico = más partes)
 	MaterialPlaza = Enum.Material.Pavement, -- piso de piedra de la plaza mayor
+	AlturaPlaza = 3, -- studs extra de la isla de la plaza sobre las chinampas
+	MaterialOrillaPlaza = Enum.Material.Basalt, -- orilla de piedra volcánica
 	BorrarTerrenoAntes = true,
 	ChunkCeldas = 32, -- celdas de 4 studs por bloque
 }
@@ -49,12 +57,13 @@ local DEFAULTS = {
 local N = 768 -- celdas de clase (4 studs)
 local NH = 384 -- muestras de altura (8 studs)
 
-local LAKE, LAND, CHINAMPA, PLAZA, RIVER, CAUSEWAY = 0, 1, 2, 3, 4, 5
+local LAKE, LAND, CHINAMPA, PLAZA, RIVER, CAUSEWAY, PLAZA_EDGE = 0, 1, 2, 3, 4, 5, 6
 
 local CLS_DATA = "__CLS_DATA__"
 local H_DATA = "__H_DATA__"
 local SEG_DATA = "__SEG_DATA__" -- bordes de chinampa: dir, linea, a0, a1 (uint16)
 local BR_DATA = "__BR_DATA__" -- puentes: eje, a0, a1, c0, c1 (uint16)
+local DOCK_DATA = "__DOCK_DATA__" -- embarcaderos: índice del tramo de borde (uint16)
 
 local B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
 
@@ -157,7 +166,9 @@ return function(opciones)
 		elseif c == CHINAMPA then
 			return top, Enum.Material.LeafyGrass, nil
 		elseif c == PLAZA then
-			return top, cfg.MaterialPlaza, nil
+			return top + cfg.AlturaPlaza, cfg.MaterialPlaza, nil
+		elseif c == PLAZA_EDGE then
+			return top + cfg.AlturaPlaza, cfg.MaterialOrillaPlaza, nil
 		elseif c == CAUSEWAY then
 			return W + cfg.AlturaCalzadas, Enum.Material.Ground, nil
 		elseif c == RIVER then
@@ -260,13 +271,13 @@ return function(opciones)
 	print(string.format("[Terreno] Terreno listo en %.1f s", os.clock() - t0))
 
 	----------------------------------------------------------------
-	-- Detalles: estacas de madera y puentes
+	-- Detalles: estacas, embarcaderos, árboles y puentes
 	----------------------------------------------------------------
 	local old = workspace:FindFirstChild("TenochtitlanDetalles")
 	if old then
 		old:Destroy()
 	end
-	if not (cfg.Estacas or cfg.Arboles or (cfg.Puentes and cfg.Calzadas)) then
+	if not (cfg.Estacas or cfg.Arboles or cfg.Embarcaderos or (cfg.Puentes and cfg.Calzadas)) then
 		return
 	end
 	local root = Instance.new("Model")
@@ -302,35 +313,82 @@ return function(opciones)
 		end
 		return p
 	end
+	local UPRIGHT = CFrame.Angles(0, 0, math.rad(90)) -- cilindro de pie
+	local WOOD = Color3.fromRGB(120, 88, 56)
+	local WOOD_DARK = Color3.fromRGB(104, 78, 50)
 
-	if cfg.Estacas or cfg.Arboles then
-		print("[Terreno] Poniendo estacas y árboles en las chinampas...")
-		local folder = Instance.new("Model")
-		folder.Name = "Estacas"
-		folder.Parent = root
-		local trees = Instance.new("Model")
+	-- Embarcaderos: tramo -> true
+	local dockSeg = {}
+	if cfg.Embarcaderos then
+		local dk = b64decode(DOCK_DATA)
+		for o = 0, buffer.len(dk) - 2, 2 do
+			dockSeg[buffer.readu16(dk, o)] = true
+		end
+	end
+	-- Medidas del embarcadero (coordenadas locales: t a lo largo del borde, o hacia el agua)
+	local DOCK_LEN, DOCK_OUT = 12, 5
+	local STAIR_T, STAIR_W, STEPS = -3, 4, 3
+	local GAP0, GAP1 = STAIR_T - STAIR_W / 2 - 0.5, STAIR_T + STAIR_W / 2 + 0.5
+
+	-- Árbol modelo
+	local tpl, tplBottom, tplRot, tplIsModel
+	if cfg.Arboles then
+		tpl = workspace:FindFirstChild(cfg.ModeloArbol)
+		if tpl and tpl:IsA("PVInstance") then
+			local pivot = tpl:GetPivot()
+			local bbCf, bbSize
+			if tpl:IsA("Model") then
+				bbCf, bbSize = tpl:GetBoundingBox()
+				tplIsModel = true
+			else
+				bbCf, bbSize = tpl.CFrame, tpl.Size
+			end
+			tplBottom = (bbCf.Position.Y - bbSize.Y / 2) - pivot.Position.Y
+			tplRot = pivot.Rotation
+		else
+			warn(string.format("[Terreno] No encontré el modelo '%s' en Workspace; no pongo árboles.", cfg.ModeloArbol))
+			tpl = nil
+		end
+	end
+	local rng = Random.new(1521)
+	local trees
+	local planted = 0
+	local function tree(x: number, z: number, groundY: number)
+		local c = tpl:Clone()
+		local sc = rng:NextNumber(0.85, 1.15)
+		if tplIsModel then
+			c:ScaleTo(c:GetScale() * sc)
+		else
+			sc = 1
+		end
+		c:PivotTo(CFrame.new(x, groundY - tplBottom * sc - 0.3, z) * CFrame.Angles(0, rng:NextNumber(0, 2 * math.pi), 0) * tplRot)
+		if c:IsA("BasePart") then
+			c.Anchored = true
+		end
+		for _, d in c:GetDescendants() do
+			if d:IsA("BasePart") then
+				d.Anchored = true
+			end
+		end
+		c.Parent = trees
+		planted += 1
+		if planted % 50 == 0 then
+			task.wait()
+		end
+	end
+
+	if cfg.Estacas or tpl or cfg.Embarcaderos then
+		print("[Terreno] Poniendo estacas, embarcaderos y árboles en las chinampas...")
+		local stakes = Instance.new("Model")
+		stakes.Name = "Estacas"
+		stakes.Parent = root
+		local docksM = Instance.new("Model")
+		docksM.Name = "Embarcaderos"
+		docksM.Parent = root
+		trees = Instance.new("Model")
 		trees.Name = "Arboles"
 		trees.Parent = root
-		local rng = Random.new(1521)
-		local trunkColor = Color3.fromRGB(92, 78, 62)
-		local leafColors = { Color3.fromRGB(78, 112, 52), Color3.fromRGB(92, 124, 60), Color3.fromRGB(70, 100, 48) }
-		local groundY = baseY + top
-		local treeSpacing = math.max(8, cfg.EspacioArboles)
-		-- Ahuejote: tronco delgado y alto con copa angosta en columna (3 partes)
-		local function tree(x: number, z: number)
-			local hgt = rng:NextNumber(30, 44)
-			local tw = rng:NextNumber(1.1, 1.6)
-			part(trees, Vector3.new(hgt, tw, tw), CFrame.new(x, groundY + hgt / 2 - 0.5, z) * CFrame.Angles(0, 0, math.rad(90)),
-				Enum.Material.Wood, trunkColor, Enum.PartType.Cylinder)
-			local leaf = leafColors[rng:NextInteger(1, #leafColors)]
-			local crownH = hgt * rng:NextNumber(0.55, 0.7)
-			local cw = rng:NextNumber(4.5, 6.5)
-			local cy = groundY + hgt - crownH / 2 - 1
-			part(trees, Vector3.new(crownH, cw, cw), CFrame.new(x, cy, z) * CFrame.Angles(0, 0, math.rad(90)),
-				Enum.Material.LeafyGrass, leaf, Enum.PartType.Cylinder)
-			part(trees, Vector3.new(crownH * 0.45, cw * 0.7, cw * 0.7), CFrame.new(x, cy + crownH * 0.5, z) * CFrame.Angles(0, 0, math.rad(90)),
-				Enum.Material.LeafyGrass, leaf, Enum.PartType.Cylinder)
-		end
+
 		local segs = b64decode(SEG_DATA)
 		local wallColor = Color3.fromRGB(110, 82, 52)
 		local postColor = Color3.fromRGB(128, 96, 62)
@@ -340,57 +398,96 @@ return function(opciones)
 		local postH = wallH + 0.8
 		local d = 1.3
 		local spacing = math.max(1.5, cfg.EspacioEstacas)
-		local upright = CFrame.Angles(0, 0, math.rad(90)) -- cilindro de pie
+		local treeSpacing = math.max(8, cfg.EspacioArboles)
+		local groundY = baseY + top
+		local dockTop = baseY + W + 0.5
+
+		local idx = 0
 		for o = 0, buffer.len(segs) - 8, 8 do
 			local dir = buffer.readu16(segs, o)
 			local line = buffer.readu16(segs, o + 2)
 			local a0 = buffer.readu16(segs, o + 4)
 			local a1 = buffer.readu16(segs, o + 6) + 1
+			local isDock = dockSeg[idx] == true
+			idx += 1
 			local s0, s1 = edgeStud(a0), edgeStud(a1)
 			local len = s1 - s0
 			local mid = (s0 + s1) / 2
 			local out = (dir == 0 or dir == 2) and 1 or -1
-			local edge = edgeStud(line) + out * 0.5
-			local cx, cz, alongX
-			if dir <= 1 then
-				cx, cz, alongX = ox + mid, oz + edge, true
-			else
-				cx, cz, alongX = ox + edge, oz + mid, false
+			local alongX = dir <= 1
+			local edgeLine = edgeStud(line)
+			-- Punto del mundo a partir de (t a lo largo, o hacia el agua desde el borde)
+			local function at(t: number, oo: number, y: number): Vector3
+				if alongX then
+					return Vector3.new(ox + mid + t, y, oz + edgeLine + out * oo)
+				else
+					return Vector3.new(ox + edgeLine + out * oo, y, oz + mid + t)
+				end
 			end
-			if cfg.Arboles and len >= 12 then
-				-- hilera de árboles 2.5 studs adentro del borde
+			local function sz(lt: number, h: number, lo: number): Vector3
+				return alongX and Vector3.new(lt, h, lo) or Vector3.new(lo, h, lt)
+			end
+
+			-- Árboles
+			if tpl and len >= 12 then
 				local nt = math.max(1, math.floor(len / treeSpacing))
 				for k = 0, nt - 1 do
 					local t = -len / 2 + (k + 0.5) * (len / nt) + rng:NextNumber(-2, 2)
-					local inX, inZ = cx, cz
-					if alongX then
-						inX += t
-						inZ -= out * 3
-					else
-						inZ += t
-						inX -= out * 3
+					if not (isDock and math.abs(t - STAIR_T) < 5) then
+						local p = at(t, -3, 0)
+						tree(p.X, p.Z, groundY)
 					end
-					tree(inX, inZ)
 				end
 			end
-			if not cfg.Estacas then
-				continue
-			end
-			local size = alongX and Vector3.new(len + 1, wallH, 1) or Vector3.new(1, wallH, len + 1)
-			part(folder, size, CFrame.new(cx, y0 + wallH / 2, cz), Enum.Material.WoodPlanks, wallColor)
-			local n = math.max(1, math.floor(len / spacing))
-			for k = 0, n do
-				local t = -len / 2 + k * (len / n)
-				local px, pz = cx, cz
-				if alongX then
-					px += t
-					pz += out * 0.4
+
+			-- Muro de tablas y palos (con hueco para la escalera del embarcadero)
+			if cfg.Estacas then
+				local pieces = {}
+				if isDock then
+					table.insert(pieces, { -len / 2 - 0.5, GAP0 })
+					table.insert(pieces, { GAP1, len / 2 + 0.5 })
 				else
-					pz += t
-					px += out * 0.4
+					table.insert(pieces, { -len / 2 - 0.5, len / 2 + 0.5 })
 				end
-				part(folder, Vector3.new(postH, d, d), CFrame.new(px, y0 + postH / 2, pz) * upright,
-					Enum.Material.Wood, postColor, Enum.PartType.Cylinder)
+				for _, pc in pieces do
+					local ta, tb = pc[1], pc[2]
+					if tb - ta > 0.2 then
+						part(stakes, sz(tb - ta, wallH, 1), CFrame.new(at((ta + tb) / 2, 0.5, y0 + wallH / 2)),
+							Enum.Material.WoodPlanks, wallColor)
+					end
+				end
+				local n = math.max(1, math.floor(len / spacing))
+				for k = 0, n do
+					local t = -len / 2 + k * (len / n)
+					if not (isDock and t > GAP0 and t < GAP1) then
+						part(stakes, Vector3.new(postH, d, d), CFrame.new(at(t, 0.9, y0 + postH / 2)) * UPRIGHT,
+							Enum.Material.Wood, postColor, Enum.PartType.Cylinder)
+					end
+				end
+			end
+
+			-- Embarcadero al ras del agua con escalera
+			if isDock then
+				local dock = Instance.new("Model")
+				dock.Name = "Embarcadero"
+				dock.Parent = docksM
+				local deck = part(dock, sz(DOCK_LEN, 1, DOCK_OUT - 1), CFrame.new(at(0, 1 + (DOCK_OUT - 1) / 2, dockTop - 0.5)),
+					Enum.Material.WoodPlanks, WOOD)
+				dock.PrimaryPart = deck
+				-- Pilotes en las esquinas de afuera
+				for _, t in { -DOCK_LEN / 2 + 0.6, DOCK_LEN / 2 - 0.6 } do
+					part(dock, Vector3.new(6, 1.1, 1.1), CFrame.new(at(t, DOCK_OUT - 0.6, dockTop - 2.5)) * UPRIGHT,
+						Enum.Material.Wood, WOOD_DARK, Enum.PartType.Cylinder)
+				end
+				-- Escalones del borde de la chinampa al muelle
+				local drop = (baseY + top) - dockTop
+				local rise = drop / (STEPS + 1)
+				for k = 1, STEPS do
+					local stepTop = baseY + top - k * rise
+					local h = stepTop - (dockTop - 1)
+					part(dock, sz(STAIR_W, h, 1), CFrame.new(at(STAIR_T, (k - 1) + 0.5, stepTop - h / 2)),
+						Enum.Material.WoodPlanks, WOOD_DARK)
+				end
 			end
 		end
 	end
@@ -401,39 +498,61 @@ return function(opciones)
 		folder.Name = "Puentes"
 		folder.Parent = root
 		local br = b64decode(BR_DATA)
-		local deckColor = Color3.fromRGB(120, 88, 56)
-		local deckTop = baseY + W + cfg.AlturaCalzadas
+		local roadTop = baseY + W + cfg.AlturaCalzadas
+		local lift = math.max(0, cfg.AlturaPuentes)
+		local deckTop = roadTop + lift
+		local RAMP = 6
 		for o = 0, buffer.len(br) - 10, 10 do
 			local axis = buffer.readu16(br, o)
-			local a0 = buffer.readu16(br, o + 2)
-			local a1 = buffer.readu16(br, o + 4) + 1
-			local c0 = buffer.readu16(br, o + 6)
-			local c1 = buffer.readu16(br, o + 8) + 1
-			local len = edgeStud(a1) - edgeStud(a0) + 2 * cs -- se apoya una celda en cada lado
-			local wid = edgeStud(c1) - edgeStud(c0)
-			local am, cm = (edgeStud(a0) + edgeStud(a1)) / 2, (edgeStud(c0) + edgeStud(c1)) / 2
+			local e0, e1 = edgeStud(buffer.readu16(br, o + 2)), edgeStud(buffer.readu16(br, o + 4) + 1)
+			local f0, f1 = edgeStud(buffer.readu16(br, o + 6)), edgeStud(buffer.readu16(br, o + 8) + 1)
+			local len = (e1 - e0) + 4 -- se apoya 2 studs en cada lado
+			local wid = f1 - f0
+			local am, cm = (e0 + e1) / 2, (f0 + f1) / 2
+			local A = axis == 0 and Vector3.new(0, 0, 1) or Vector3.new(1, 0, 0) -- a lo largo
+			local C = axis == 0 and Vector3.new(1, 0, 0) or Vector3.new(0, 0, 1) -- de lado
+			local center = Vector3.new(ox, 0, oz) + A * am + C * cm
+			local function sz(l, h, w)
+				return axis == 0 and Vector3.new(w, h, l) or Vector3.new(l, h, w)
+			end
 			local bridge = Instance.new("Model")
 			bridge.Name = "Puente"
 			bridge.Parent = folder
-			local cx, cz, sizeDeck, railOff
-			if axis == 0 then -- norte-sur: a = fila (z), c = columna (x)
-				cx, cz = ox + cm, oz + am
-				sizeDeck = Vector3.new(wid, 1.2, len)
-				railOff = Vector3.new(wid / 2 - 0.5, 0, 0)
-			else
-				cx, cz = ox + am, oz + cm
-				sizeDeck = Vector3.new(len, 1.2, wid)
-				railOff = Vector3.new(0, 0, wid / 2 - 0.5)
-			end
-			local deckCf = CFrame.new(cx, deckTop - 0.6, cz)
-			local deck = part(bridge, sizeDeck, deckCf, Enum.Material.WoodPlanks, deckColor)
+			local deckCf = CFrame.new(center + Vector3.new(0, deckTop - 0.6, 0))
+			local deck = part(bridge, sz(len, 1.2, wid), deckCf, Enum.Material.WoodPlanks, WOOD)
 			bridge.PrimaryPart = deck
-			local railSize = axis == 0 and Vector3.new(1, 3, len) or Vector3.new(len, 3, 1)
-			part(bridge, railSize, deckCf + railOff + Vector3.new(0, 2.1, 0), Enum.Material.Wood, deckColor)
-			part(bridge, railSize, deckCf - railOff + Vector3.new(0, 2.1, 0), Enum.Material.Wood, deckColor)
+			local railOff = C * (wid / 2 - 0.5)
+			part(bridge, sz(len, 3, 1), deckCf + railOff + Vector3.new(0, 2.1, 0), Enum.Material.Wood, WOOD)
+			part(bridge, sz(len, 3, 1), deckCf - railOff + Vector3.new(0, 2.1, 0), Enum.Material.Wood, WOOD)
+			-- Pilotes bajo el puente
+			for _, sgn in { -1, 1 } do
+				for _, side in { -1, 1 } do
+					local p = center + A * (sgn * (len / 2 - 2.5)) + C * (side * (wid / 2 - 1.5))
+					local h = deckTop - (baseY + W - 6)
+					part(bridge, Vector3.new(h, 1.4, 1.4), CFrame.new(p + Vector3.new(0, deckTop - 1.2 - h / 2, 0)) * UPRIGHT,
+						Enum.Material.Wood, WOOD_DARK, Enum.PartType.Cylinder)
+				end
+			end
+			-- Rampas de la calzada al puente
+			if lift > 0.05 then
+				for _, sgn in { -1, 1 } do
+					local towardDeck = -A * sgn
+					local rc = center + A * (sgn * (len / 2 + RAMP / 2)) + Vector3.new(0, roadTop + lift / 2, 0)
+					local w = Instance.new("WedgePart")
+					w.Anchored = true
+					w.Size = Vector3.new(wid, lift, RAMP)
+					-- La cara alta de la cuña queda en +Z: apuntamos +Z hacia el puente
+					w.CFrame = CFrame.lookAt(rc, rc - towardDeck)
+					w.Material = Enum.Material.WoodPlanks
+					w.Color = WOOD
+					w.CanTouch = false
+					w.Parent = bridge
+					made += 1
+				end
+			end
 		end
 	end
 
 	root.Parent = workspace
-	print(string.format("[Terreno] Detalles listos: %d partes", made))
+	print(string.format("[Terreno] Detalles listos: %d partes y %d árboles", made, planted))
 end
