@@ -1,13 +1,16 @@
 --!strict
 -- HudController (pieza E): todo lo que el jugador ve siempre en pantalla.
 --
---   arriba al centro    Alegría de los Dioses y Reputación del Imperio
---   arriba a la derecha cacao (en la franja de la barra de Roblox)
---   abajo a la izquierda retrato, vida, energía, rol, edad y necesidades
---   debajo de las barras los avisos del servidor
+--   pegado arriba al centro     Alegría de los Dioses y Reputación del Imperio
+--   arriba a la derecha         tabla de jugadores (Tab la oculta; en celular
+--                               se abre con el botón "Jugadores")
+--   pegado abajo a la izquierda retrato, vida, rol, edad, cacao y necesidades
+--   abajo al centro             barra de objetos (8 casillas; 6 en celular)
+--   debajo de las barras        los avisos del servidor
 --
--- En teléfono el panel del jugador sube a la esquina de arriba a la
--- izquierda, porque abajo van el joystick y el botón de salto.
+-- Max pidió las barras del imperio y el panel pegados a la orilla en todas
+-- las pantallas. En celular el panel se encoge para dejar sitio al joystick;
+-- el panel no atrapa toques, así que el joystick funciona encima de él.
 --
 -- Todo se crea por código y solo LEE estado:
 --   rol       -> player.Team (Config.Roles)
@@ -33,6 +36,8 @@ local Strings = require(Shared.Strings)
 local Assets = require(script.Parent.Parent.UI.Assets)
 local Kit = require(script.Parent.Parent.UI.Kit)
 local EmpireBars = require(script.Parent.Parent.UI.EmpireBars)
+local Hotbar = require(script.Parent.Parent.UI.Hotbar)
+local Leaderboard = require(script.Parent.Parent.UI.Leaderboard)
 local PlayerPanel = require(script.Parent.Parent.UI.PlayerPanel)
 local Theme = require(script.Parent.Parent.UI.Theme)
 
@@ -84,17 +89,19 @@ function HudController.Start()
 	local player = Players.LocalPlayer
 	local playerGui = player:WaitForChild("PlayerGui")
 
-	-- La barra de vida de Roblox sobra: la vida va en el panel del jugador.
-	pcall(function()
-		StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Health, false)
-	end)
+	-- Lo de Roblox que reemplaza este HUD: vida (panel del jugador),
+	-- mochila (barra de objetos) y lista de jugadores (tabla propia).
+	for _, coreGui in { Enum.CoreGuiType.Health, Enum.CoreGuiType.Backpack, Enum.CoreGuiType.PlayerList } do
+		pcall(function()
+			StarterGui:SetCoreGuiEnabled(coreGui, false)
+		end)
+	end
 
 	------------------------------------------------- barras del imperio
 
 	local empire = EmpireBars.new()
 	local topPanel = empire.Frame
 	local topScale = empire.Scale
-	topPanel.Position = UDim2.new(0.5, 0, 0, 10)
 
 	-------------------------------------------------------------- cacao
 
@@ -182,6 +189,70 @@ function HudController.Start()
 		collapseButton.Visible = false
 	end
 
+	-------------------------------------------------- barra de objetos
+
+	local hotbars = { [8] = Hotbar.new(8), [6] = Hotbar.new(6) }
+	for _, bar in hotbars do
+		bar.Frame.AnchorPoint = Vector2.new(0.5, 1)
+		bar.Frame.Visible = false
+	end
+	local hotbar = hotbars[8]
+
+	local numberKeys: { [Enum.KeyCode]: number } = {
+		[Enum.KeyCode.One] = 1, [Enum.KeyCode.Two] = 2, [Enum.KeyCode.Three] = 3, [Enum.KeyCode.Four] = 4,
+		[Enum.KeyCode.Five] = 5, [Enum.KeyCode.Six] = 6, [Enum.KeyCode.Seven] = 7, [Enum.KeyCode.Eight] = 8,
+	}
+
+	-------------------------------------------------- tabla de jugadores
+
+	local board = Leaderboard.new()
+	board.Frame.AnchorPoint = Vector2.new(1, 0)
+	local boardOpen = true -- en computadora empieza abierta; en celular cerrada
+	local boardUserSet = false
+
+	local boardButtonScale = make("UIScale", {})
+	local boardButton = Kit.panel({
+		Name = "PlayersButton",
+		AnchorPoint = Vector2.new(1, 0),
+		Size = UDim2.fromOffset(112, 32),
+		Visible = false,
+	})
+	boardButtonScale.Parent = boardButton
+	local boardButtonHit = make("TextButton", {
+		BackgroundTransparency = 1,
+		FontFace = Theme.Font,
+		Size = UDim2.fromScale(1, 1),
+		Text = Strings.Get("LEADERBOARD_TOGGLE"),
+		TextColor3 = Theme.Gold,
+		TextSize = 14,
+		ZIndex = 5,
+	})
+	boardButtonHit.Parent = boardButton
+
+
+	local function setBoardOpen(open: boolean)
+		boardOpen = open
+		boardUserSet = true
+		board.Frame.Visible = open
+	end
+	boardButtonHit.Activated:Connect(function()
+		setBoardOpen(not boardOpen)
+	end)
+
+	UserInputService.InputBegan:Connect(function(input, processed)
+		if processed then
+			return
+		end
+		if input.KeyCode == Enum.KeyCode.Tab then
+			setBoardOpen(not boardOpen)
+			return
+		end
+		local index = numberKeys[input.KeyCode]
+		if index and index <= hotbar.Count then
+			hotbar.Select(if hotbar.Selected() == index then nil else index)
+		end
+	end)
+
 	-------------------------------------------------------------- aviso
 
 	local toastScale = make("UIScale", {})
@@ -225,7 +296,7 @@ function HudController.Start()
 		IgnoreGuiInset = false, -- (0, 0) queda debajo de la barra de Roblox
 		ResetOnSpawn = false,
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
-	}, { topPanel, cacaoPanel, playerPanel, toast } :: { any })
+	}, { topPanel, cacaoPanel, playerPanel, hotbars[8].Frame, hotbars[6].Frame, board.Frame, boardButton, toast } :: { any })
 	if tab then
 		tab.Parent = gui
 	end
@@ -241,31 +312,67 @@ function HudController.Start()
 		local viewport = camera.ViewportSize
 		local scale = math.clamp(viewport.Y / 800, 0.62, 1.25)
 		local touch = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+		-- El ScreenGui empieza debajo de la barra de Roblox; -inset.Y es la
+		-- orilla de arriba de la pantalla.
+		local inset = GuiService:GetGuiInset()
 
-		-- Las barras del imperio no pasan de la mitad del ancho de la pantalla.
+		-- Barras del imperio: pegadas arriba, máximo la mitad del ancho.
 		local top = math.min(scale, viewport.X * 0.5 / empire.BaseSize.X)
 		topScale.Scale = top
+		topPanel.Position = UDim2.new(0.5, 0, 0, -inset.Y)
 		toastScale.Scale = scale
-		toast.Position = UDim2.new(0.5, 0, 0, 10 + empire.BaseSize.Y * top + 6)
+		toast.Position = UDim2.new(0.5, 0, 0, -inset.Y + empire.BaseSize.Y * top + 6)
 
 		-- El cacao va centrado en la franja de la barra de Roblox.
-		local inset = GuiService:GetGuiInset()
 		cacaoScale.Scale = math.min(scale, 1)
 		cacaoPanel.Position = UDim2.new(1, -14, 0, if inset.Y > 0 then -inset.Y / 2 else 24)
 
-		playerScale.Scale = if touch then math.min(scale, viewport.X * 0.3 / panel.BaseSize.X) else scale
-		if touch then
-			playerPanel.AnchorPoint = Vector2.new(0, 0)
-			playerPanel.Position = UDim2.fromOffset(16, 10)
-		else
-			playerPanel.AnchorPoint = Vector2.new(0, 1)
-			playerPanel.Position = UDim2.new(0, 18, 1, -14)
-		end
+		-- Panel del jugador: pegado a la esquina de abajo a la izquierda.
+		-- En celular ocupa menos para dejar sitio al joystick.
+		local panelShare = if touch then 0.28 else 0.36
+		playerScale.Scale = math.min(scale, viewport.X * panelShare / panel.BaseSize.X)
+		playerPanel.AnchorPoint = Vector2.new(0, 1)
+		playerPanel.Position = UDim2.fromScale(0, 1)
 		if tab then
 			(tab:FindFirstChild("Scale") :: UIScale).Scale = playerScale.Scale
-			tab.AnchorPoint = playerPanel.AnchorPoint
-			tab.Position = UDim2.new(0, 0, playerPanel.Position.Y.Scale, playerPanel.Position.Y.Offset)
+			tab.AnchorPoint = Vector2.new(0, 1)
+			tab.Position = UDim2.fromScale(0, 1)
 		end
+
+		-- Barra de objetos: abajo al centro; si choca con el panel (o en
+		-- celular con el botón de salto) se centra en el hueco que queda.
+		hotbar.Frame.Visible = false
+		hotbar = hotbars[if touch then 6 else 8]
+		hotbar.Frame.Visible = true
+		local gap = 8
+		local left = panel.BaseSize.X * playerScale.Scale + gap
+		local right = viewport.X - (if touch then viewport.X * 0.2 else 0) - gap
+		local halfRoom = math.min(viewport.X / 2 - left, right - viewport.X / 2)
+		local hotScale = math.min(scale, halfRoom * 2 / hotbar.BaseSize.X)
+		local centerX = viewport.X / 2
+		if hotScale < scale * 0.8 then -- muy apretada al centro: usa todo el hueco
+			hotScale = math.min(scale, (right - left) / hotbar.BaseSize.X)
+			centerX = (left + right) / 2
+		end
+		hotbar.Scale.Scale = hotScale
+		hotbar.Frame.Position = UDim2.new(0, centerX, 1, 0)
+
+		-- Tabla de jugadores: arriba a la derecha, fuera del espacio de las
+		-- barras del imperio (que ocupan hasta el 75% del ancho).
+		local boardScale = math.min(scale, (viewport.X * 0.25 - 12) / board.BaseSize.X)
+		if touch then
+			boardScale = math.min(boardScale, scale * 0.8)
+		end
+		board.Scale.Scale = boardScale
+		boardButton.Visible = touch
+		boardButtonScale.Scale = math.min(scale, 1)
+		boardButton.Position = UDim2.new(1, -8, 0, 6)
+		local boardY = if touch then 6 + 32 * boardButtonScale.Scale + 4 else 6
+		board.Frame.Position = UDim2.new(1, -6, 0, boardY)
+		if not boardUserSet then
+			boardOpen = not touch
+		end
+		board.Frame.Visible = boardOpen
 	end
 
 	local cameraConnection: RBXScriptConnection? = nil

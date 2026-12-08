@@ -45,6 +45,10 @@ local es: { [string]: string } = {
 	NEED_ENERGY = "Energía",
 	NEED_CLEANLINESS = "Limpieza",
 	NEED_WISDOM = "Sabiduría",
+
+	-- Tabla de jugadores
+	LEADERBOARD_TITLE = "JUGADORES ({count})",
+	LEADERBOARD_TOGGLE = "Jugadores",
 }
 
 local current = es

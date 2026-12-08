@@ -14,4 +14,11 @@ return {
 	-- Marco doble de Alegría de los Dioses y Reputación del Imperio.
 	-- Archivo: assets/ui/barras_imperio.png
 	EmpireBars = "rbxassetid://79286858769006",
+	-- Barra de objetos de 8 casillas (computadora) y de 6 (celular).
+	-- Archivos: assets/ui/barra_objetos_8.png y barra_objetos_6.png
+	Hotbar8 = "",
+	Hotbar6 = "",
+	-- Ventana de piedra con plumas solo del lado izquierdo: tabla de jugadores.
+	-- Archivo: assets/ui/ventana_plumas_izq.png
+	Leaderboard = "",
 }
