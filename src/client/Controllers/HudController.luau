@@ -50,6 +50,7 @@ local Hotbar = require(script.Parent.Parent.UI.Hotbar)
 local Leaderboard = require(script.Parent.Parent.UI.Leaderboard)
 local PlayerPanel = require(script.Parent.Parent.UI.PlayerPanel)
 local RightDock = require(script.Parent.Parent.UI.RightDock)
+local TopButtons = require(script.Parent.Parent.UI.TopButtons)
 local Remotes = require(Shared.Remotes)
 local Theme = require(script.Parent.Parent.UI.Theme)
 
@@ -293,7 +294,8 @@ function HudController.Start()
 		Role = "DOCK_ROLE", Settings = "DOCK_SETTINGS", Help = "DOCK_HELP",
 		Avatar = "DOCK_AVATAR", Rewards = "DOCK_REWARDS",
 	}
-	dock.OnButton(function(id)
+	local topButtons = TopButtons.new()
+	local function onIconButton(id: string)
 		if id == "Favorite" then
 			-- Ventana de Roblox para agregar el juego a favoritos.
 			local ok = pcall(function()
@@ -305,7 +307,9 @@ function HudController.Start()
 		end
 		local key = dockLabels[id] or "DOCK_FAVORITE"
 		HudController.ShowToast(Strings.Get("DOCK_SOON", { name = Strings.Get(key) }))
-	end)
+	end
+	dock.OnButton(onIconButton)
+	topButtons.OnButton(onIconButton)
 	dock.OnVote(function(direction)
 		Remotes.Get("ApprovalVote"):FireServer(direction)
 	end)
@@ -591,7 +595,7 @@ function HudController.Start()
 		IgnoreGuiInset = false, -- (0, 0) queda debajo de la barra de Roblox
 		ResetOnSpawn = false,
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
-	}, { topPanel, cacaoPanel, playerPanel, hotbars[8].Frame, hotbars[6].Frame, clock, dock.Frame, board.Frame, boardButton, toast } :: { any })
+	}, { topPanel, cacaoPanel, playerPanel, hotbars[8].Frame, hotbars[6].Frame, clock, dock.Frame, topButtons.Frame, board.Frame, boardButton, toast } :: { any })
 	if empireTab then
 		empireTab.Parent = gui
 	end
@@ -689,7 +693,21 @@ function HudController.Start()
 		-- Max pidió la tabla un poco más arriba: entra a media franja de la
 		-- barra de Roblox (a la derecha no hay botones de Roblox).
 		local boardTop = -inset.Y / 2
-		local boardY = if touch then 6 + 32 * boardButtonScale.Scale + 4 else boardTop
+		-- Max: Favorito, Ayuda, Ajustes y Mapa van en una fila arriba de la
+		-- tabla. En celular van a la izquierda del botón "Jugadores".
+		local sideRoom = (viewport.X - empire.BaseSize.X * top) / 2 - 16
+		local topButtonsY
+		if touch then
+			local playersWidth = 112 * boardButtonScale.Scale + 8
+			topButtons.Scale.Scale = math.min(scale, (sideRoom - playersWidth) / topButtons.BaseSize.X)
+			topButtons.Frame.Position = UDim2.new(1, -8 - playersWidth, 0, 2)
+			topButtonsY = math.max(6 + 32 * boardButtonScale.Scale, 2 + topButtons.BaseSize.Y * topButtons.Scale.Scale)
+		else
+			topButtons.Scale.Scale = math.min(scale, sideRoom / topButtons.BaseSize.X)
+			topButtons.Frame.Position = UDim2.new(1, -10, 0, boardTop)
+			topButtonsY = boardTop + topButtons.BaseSize.Y * topButtons.Scale.Scale
+		end
+		local boardY = topButtonsY + 4
 		board.Frame.Position = UDim2.new(1, -6, 0, boardY)
 		if not boardUserSet then
 			boardOpen = not touch

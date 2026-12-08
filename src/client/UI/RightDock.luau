@@ -5,8 +5,8 @@
 --     Salario e Inflación, y abajo la Aprobación del Emperador con su barra
 --     de - y +. La flecha de la izquierda pliega toda la columna hacia la
 --     derecha (queda la flecha para volver a abrirla).
---   * Botones con los iconos de Max: Casa, Tienda, Leyes, Mapa, Rol,
---     Avatar, Premios, Favorito, Ajustes y Ayuda.
+--   * Botones con los iconos de Max y su nombre debajo: Casa, Tienda,
+--     Leyes, Rol, Avatar y Premios (los demás van en UI/TopButtons).
 --
 -- Si falta una imagen (ID vacío en UI/Assets), esa parte se dibuja por
 -- código (UI/Kit) y el botón usa un emoji provisional.
@@ -19,6 +19,7 @@ local Strings = require(Shared.Strings)
 local Assets = require(script.Parent.Assets)
 local Kit = require(script.Parent.Kit)
 local Theme = require(script.Parent.Theme)
+local IconButton = require(script.Parent.IconButton)
 
 local make = Kit.make
 
@@ -48,21 +49,12 @@ export type RightDock = {
 local WIDTH = 300
 local GAP = 8
 
--- Botones: icono de Max (Assets.Icons[Id]) o emoji provisional.
-local BUTTONS: { { Id: ButtonId, Emoji: string, Key: string } } = {
-	{ Id = "House", Emoji = "🏠", Key = "DOCK_HOUSE" },
-	{ Id = "Shop", Emoji = "🛒", Key = "DOCK_SHOP" },
-	{ Id = "Laws", Emoji = "📜", Key = "DOCK_LAWS" },
-	{ Id = "Map", Emoji = "🗺️", Key = "DOCK_MAP" },
-	{ Id = "Role", Emoji = "🎭", Key = "DOCK_ROLE" },
-	{ Id = "Avatar", Emoji = "🧑", Key = "DOCK_AVATAR" },
-	{ Id = "Rewards", Emoji = "🏅", Key = "DOCK_REWARDS" },
-	{ Id = "Favorite", Emoji = "⭐", Key = "DOCK_FAVORITE" },
-	{ Id = "Settings", Emoji = "⚙️", Key = "DOCK_SETTINGS" },
-	{ Id = "Help", Emoji = "❓", Key = "DOCK_HELP" },
-}
-local COLUMNS = 5
-local CELL = 56
+-- Botones de la columna (Favorito, Ayuda, Ajustes y Mapa van arriba de la
+-- tabla de jugadores, en UI/TopButtons). Cada uno lleva su nombre debajo.
+local BUTTONS: { ButtonId } = { "House" :: ButtonId, "Shop", "Laws", "Role", "Avatar", "Rewards" }
+local COLUMNS = 6
+local CELL = 44
+local PAD = (WIDTH - COLUMNS * CELL) / (COLUMNS - 1)
 
 -- Medidas tomadas sobre las imágenes recortadas de Max.
 local FRAME_W, FRAME_H = 2085, 1700 -- marco del imperio
@@ -358,58 +350,13 @@ local function drawnCards(): Cards
 	}
 end
 
--------------------------------------------------------------- botones
-
-local function newButton(info: { Id: ButtonId, Emoji: string, Key: string }, index: number): GuiButton
-	local image = (Assets.Icons :: { [string]: string })[info.Id] or ""
-	if image ~= "" then
-		return make("ImageButton", {
-			Name = info.Id,
-			BackgroundTransparency = 1,
-			Image = image,
-			LayoutOrder = index,
-		})
-	end
-	return make("TextButton", {
-		Name = info.Id,
-		BackgroundColor3 = Theme.Stone,
-		BackgroundTransparency = Theme.PanelTransparency,
-		BorderSizePixel = 0,
-		LayoutOrder = index,
-		Text = "",
-	}, {
-		Kit.corner(8),
-		make("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = Theme.Gold, Thickness = 1.5 }),
-		Kit.label({
-			Name = "Icon",
-			Position = UDim2.fromOffset(0, 3),
-			Size = UDim2.new(1, 0, 0, 32),
-			Text = info.Emoji,
-			TextSize = 24,
-			TextStrokeTransparency = 1,
-			TextTruncate = Enum.TextTruncate.None,
-			TextXAlignment = Enum.TextXAlignment.Center,
-		}),
-		Kit.label({
-			Name = "Label",
-			AnchorPoint = Vector2.new(0, 1),
-			Position = UDim2.new(0, 2, 1, -2),
-			Size = UDim2.new(1, -4, 0, 13),
-			Text = Strings.Get(info.Key),
-			TextColor3 = Theme.Gold,
-			TextScaled = true,
-			TextXAlignment = Enum.TextXAlignment.Center,
-		}),
-	} :: { any })
-end
-
 local RightDock = {}
 
 function RightDock.new(): RightDock
 	local cards = if Assets.DockFrame ~= "" and Assets.ApprovalBar ~= "" then imageCards() else drawnCards()
 
 	local rows = math.ceil(#BUTTONS / COLUMNS)
-	local gridHeight = rows * CELL + (rows - 1) * 4
+	local gridHeight = rows * (CELL + IconButton.LABEL) + (rows - 1) * 4
 	local height = cards.Height + GAP + gridHeight
 
 	local scale = make("UIScale", {})
@@ -436,8 +383,8 @@ function RightDock.new(): RightDock
 		Size = UDim2.fromOffset(WIDTH, gridHeight),
 	}, {
 		make("UIGridLayout", {
-			CellPadding = UDim2.fromOffset(4, 4),
-			CellSize = UDim2.fromOffset(CELL, CELL),
+			CellPadding = UDim2.fromOffset(PAD, 4),
+			CellSize = UDim2.fromOffset(CELL, CELL + IconButton.LABEL),
 			HorizontalAlignment = Enum.HorizontalAlignment.Right,
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
@@ -445,14 +392,14 @@ function RightDock.new(): RightDock
 	grid.Parent = slide
 
 	local buttonCallbacks: { (ButtonId) -> () } = {}
-	for index, info in BUTTONS do
-		local button = newButton(info, index)
+	for index, id in BUTTONS do
+		local holder, button = IconButton.new(IconButton.INFO[id], CELL, index)
 		button.Activated:Connect(function()
 			for _, callback in buttonCallbacks do
-				callback(info.Id)
+				callback(id :: ButtonId)
 			end
 		end)
-		button.Parent = grid
+		holder.Parent = grid
 	end
 
 	-- Plegar: la columna se va a la derecha y deja ver solo la flecha.
