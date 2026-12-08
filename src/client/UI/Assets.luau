@@ -16,7 +16,7 @@ return {
 	EmpireBars = "rbxassetid://79286858769006",
 	-- Medallón con plumas que baja cuando se contraen las barras del imperio;
 	-- clic para reabrirlas. Archivo: assets/ui/barras_imperio_medallon.png
-	EmpireBarsTab = "",
+	EmpireBarsTab = "rbxassetid://122137938259393",
 	-- Barra de objetos de 8 casillas (computadora) y de 6 (celular).
 	-- Archivos: assets/ui/barra_objetos_8.png y barra_objetos_6.png
 	Hotbar8 = "rbxassetid://131756367064641",
@@ -29,20 +29,20 @@ return {
 	ActionPrompt = "rbxassetid://81363201111159",
 	-- Columna derecha: marco con Tributo/Salario/Inflación y Aprobación
 	-- (assets/ui/marco_imperio.png) y barra con - y + (barra_aprobacion.png).
-	DockFrame = "",
-	ApprovalBar = "",
+	DockFrame = "rbxassetid://90398613785817",
+	ApprovalBar = "rbxassetid://74395790637327",
 	-- Iconos de los botones de la columna derecha (assets/ui/iconos/).
-	-- Vacío = emoji provisional.
+	-- Vacío = emoji provisional. Subidos por Max el 2026-12-08.
 	Icons = {
-		House = "", -- icono_casa.png
-		Shop = "", -- icono_tienda.png
-		Laws = "", -- icono_leyes.png
-		Map = "", -- icono_mapa.png
-		Role = "", -- icono_rol.png
-		Avatar = "", -- icono_avatar.png
-		Rewards = "", -- icono_premios.png
-		Favorite = "", -- icono_favorito.png
-		Settings = "", -- icono_ajustes.png
-		Help = "", -- icono_ayuda.png
+		House = "rbxassetid://110423368236176", -- icono_casa.png
+		Shop = "rbxassetid://119467437806623", -- icono_tienda.png
+		Laws = "rbxassetid://134132457295990", -- icono_leyes.png
+		Map = "rbxassetid://93245939056914", -- icono_mapa.png
+		Role = "rbxassetid://123795743222290", -- icono_rol.png
+		Avatar = "rbxassetid://110896161153441", -- icono_avatar.png
+		Rewards = "rbxassetid://88259795849031", -- icono_premios.png
+		Favorite = "rbxassetid://96623207782983", -- icono_favorito.png
+		Settings = "rbxassetid://70446749920906", -- icono_ajustes.png
+		Help = "rbxassetid://139558373151020", -- icono_ayuda.png
 	},
 }
