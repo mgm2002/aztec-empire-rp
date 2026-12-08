@@ -14,5 +14,6 @@ return {
 	JobSpot = "JobSpot", -- lugar de una tarea (atributo Job)
 	ShopStall = "ShopStall", -- puesto del tianguis (atributo Stall)
 	House = "House", -- modelo de casa (atributo Tier = 1, 2 o 3) con Door, Sign y Petate
+	HouseDoor = "HouseDoor", -- Model "Puerta_Principal" dentro de una casa (lo pone tools/puertas/ColocarPuertas.luau)
 	Bath = "Bath", -- baño público abierto
 }
