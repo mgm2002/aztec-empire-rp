@@ -13,7 +13,8 @@
 --       Aviso            pieza invisible con el ProximityPrompt "Prompt" ([E])
 --       Vano             pieza invisible del tamaño de la puerta cerrada (para no encerrar a nadie)
 --   * Madera con tu MaterialVariant Madera_Vigas; Pintura con el material y color de la Pintura_* de la casa.
---   * Quita la cortina de esa entrada y la guarda en ServerStorage > CortinasRetiradas.
+--   * Las cortinas se quedan (decisión de Max). Para no atravesarlas, las hojas van del lado de
+--     la calle y abren HACIA AFUERA (ABRIR_HACIA_AFUERA). Con false abren hacia adentro.
 --   * Guarda las plantillas importadas en ServerStorage > PlantillasPuertas.
 -- La lógica de abrir/cerrar está en el juego (DoorService y DoorController, repositorio).
 
@@ -59,6 +60,8 @@ local TIPOS = {
 
 local HOLGURA = 0.05 -- espacio entre las 2 hojas y contra los lados
 local ABIERTA_AL_INICIO = true -- sin dueño la puerta arranca abierta (DoorService lo vuelve a aplicar)
+local ABRIR_HACIA_AFUERA = true -- las cortinas cuelgan del lado de adentro
+local QUITAR_CORTINAS = false -- true = guardar la cortina de la entrada en ServerStorage > CortinasRetiradas
 
 local COBRE = Color3.fromRGB(176, 98, 58)
 local CUERDA = Color3.fromRGB(150, 125, 88)
@@ -254,8 +257,11 @@ local ok, err = pcall(function()
 		local A = if p.eje == "X" then Vector3.zAxis else Vector3.xAxis -- ancho del vano
 		local I = N * p.interior -- hacia el interior
 		local ancho, alto = p.vano[2] - p.vano[1], p.techo - p.piso
-		local cara = if p.interior > 0 then p.muro[2] else p.muro[1] -- cara interior del muro
-		local nCerrada = cara - p.interior * (info.grosor / 2 + HOLGURA)
+		-- las hojas cerradas quedan dentro del vano, pegadas a la cara del lado hacia donde abren
+		local sentido = if ABRIR_HACIA_AFUERA then -p.interior else p.interior
+		local cara = if sentido > 0 then p.muro[2] else p.muro[1]
+		local nCerrada = cara - sentido * (info.grosor / 2 + HOLGURA)
+		local G = N * sentido -- hacia donde abren las hojas
 		local mitad = (p.vano[1] + p.vano[2]) / 2
 		local nCentro = (p.muro[1] + p.muro[2]) / 2
 		local function punto(a: number, n: number, y: number): Vector3
@@ -290,7 +296,7 @@ local ok, err = pcall(function()
 		for _, lado in { { "Hoja_I", p.vano[1] + HOLGURA, A }, { "Hoja_D", p.vano[2] - HOLGURA, -A } } do
 			local nombre, borde, haciaCentro = lado[1], lado[2], lado[3]
 			local cerrada = CFrame.fromMatrix(punto(borde, nCerrada, y0), haciaCentro, Vector3.yAxis)
-			local abierta = CFrame.fromMatrix(punto(borde, nCerrada, y0) + haciaCentro * (info.grosor / 2 + HOLGURA), I, Vector3.yAxis)
+			local abierta = CFrame.fromMatrix(punto(borde, nCerrada, y0) + haciaCentro * (info.grosor / 2 + HOLGURA), G, Vector3.yAxis)
 			local hoja = construirHoja(t, p.tipo, nombre, kx, ky, casa, cerrada)
 			hoja:SetAttribute("PivotCerrada", cerrada)
 			hoja:SetAttribute("PivotAbierta", abierta)
@@ -341,7 +347,7 @@ local ok, err = pcall(function()
 
 		-- cortina de esa entrada
 		local cortinas = casa:FindFirstChild("Cortinas")
-		if cortinas then
+		if cortinas and QUITAR_CORTINAS then
 			for _, m in cortinas:GetChildren() do
 				if m:IsA("Model") and string.match(m.Name, "Cortina_Puerta") then
 					local c = m:GetBoundingBox().Position
@@ -355,10 +361,17 @@ local ok, err = pcall(function()
 			end
 		end
 
-		-- avisar si algo del mobiliario estorba a las hojas abiertas
+		-- avisar si algo de la casa (muebles, cortinas, árboles, fuegos) estorba a las hojas abiertas
 		local params = OverlapParams.new()
 		params.FilterType = Enum.RaycastFilterType.Include
-		params.FilterDescendantsInstances = { casa:FindFirstChild("Mobiliario") or Instance.new("Folder") }
+		local revisar = {}
+		for _, nombre in { "Mobiliario", "Cortinas", "Arboles_y_Fuegos" } do
+			local f = casa:FindFirstChild(nombre)
+			if f then
+				table.insert(revisar, f)
+			end
+		end
+		params.FilterDescendantsInstances = revisar
 		for _, nombre in { "Hoja_I", "Hoja_D" } do
 			local hoja = puerta:FindFirstChild(nombre) :: Model
 			local abierta = hoja:GetAttribute("PivotAbierta") :: CFrame
