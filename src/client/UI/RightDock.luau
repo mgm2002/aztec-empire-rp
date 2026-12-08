@@ -1,15 +1,13 @@
 --!strict
--- Columna del lado derecho (pedido de Max), de arriba hacia abajo:
+-- Marco del lado derecho (pedido de Max):
 --
 --   * Marco del imperio (imagen de Max): tres casillas arriba con Tributo,
 --     Salario e Inflación, y abajo la Aprobación del Emperador con su barra
 --     de - y +. La flecha de la izquierda pliega toda la columna hacia la
 --     derecha (queda la flecha para volver a abrirla).
---   * Botones con los iconos de Max y su nombre debajo: Casa, Tienda,
---     Leyes, Rol, Avatar, Premios e Inventario (los demás van en UI/TopButtons).
 --
--- Si falta una imagen (ID vacío en UI/Assets), esa parte se dibuja por
--- código (UI/Kit) y el botón usa un emoji provisional.
+-- Los botones con iconos van aparte (UI/ButtonRow), abajo de este marco.
+-- Si falta una imagen (ID vacío en UI/Assets), se dibuja por código (UI/Kit).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
@@ -19,23 +17,8 @@ local Strings = require(Shared.Strings)
 local Assets = require(script.Parent.Assets)
 local Kit = require(script.Parent.Kit)
 local Theme = require(script.Parent.Theme)
-local IconButton = require(script.Parent.IconButton)
 
 local make = Kit.make
-
-export type ButtonId =
-	"House"
-	| "Shop"
-	| "Laws"
-	| "Map"
-	| "Role"
-	| "Avatar"
-	| "Rewards"
-	| "Favorite"
-	| "Settings"
-	| "Help"
-	| "Inventory"
-	| "Report"
 
 export type RightDock = {
 	Frame: Frame,
@@ -45,20 +28,11 @@ export type RightDock = {
 	-- average 0-100, myVote 0-100 (nil = no puede votar: es el Emperador)
 	SetApproval: (average: number, voters: number, myVote: number?) -> (),
 	OnVote: (callback: (direction: number) -> ()) -> (),
-	OnButton: (callback: (id: ButtonId) -> ()) -> (),
 }
 
 local WIDTH = 300
 local GAP = 8
 
--- Botones de la columna (Favorito, Ayuda, Ajustes y Mapa van arriba de la
--- tabla de jugadores, en UI/TopButtons). Cada uno lleva su nombre debajo.
--- Orden (Max pidió uno más natural): lo tuyo primero (inventario, casa,
--- tienda, avatar) y luego lo del imperio (rol, leyes, premios).
-local BUTTONS: { ButtonId } = { "Inventory" :: ButtonId, "House", "Shop", "Avatar", "Role", "Laws", "Rewards" }
-local COLUMNS = 4
-local CELL = IconButton.CELL
-local PAD = 8
 
 -- Medidas tomadas sobre las imágenes recortadas de Max.
 local FRAME_W, FRAME_H = 2085, 1700 -- marco del imperio
@@ -359,9 +333,7 @@ local RightDock = {}
 function RightDock.new(): RightDock
 	local cards = if Assets.DockFrame ~= "" and Assets.ApprovalBar ~= "" then imageCards() else drawnCards()
 
-	local rows = math.ceil(#BUTTONS / COLUMNS)
-	local gridHeight = rows * (CELL + IconButton.LABEL) + (rows - 1) * 4
-	local height = cards.Height + GAP + gridHeight
+	local height = cards.Height
 
 	local scale = make("UIScale", {})
 	local frame = make("Frame", {
@@ -379,32 +351,6 @@ function RightDock.new(): RightDock
 	})
 	slide.Parent = frame
 	cards.Frame.Parent = slide
-
-	local grid = make("Frame", {
-		Name = "Buttons",
-		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(0, cards.Height + GAP),
-		Size = UDim2.fromOffset(WIDTH, gridHeight),
-	}, {
-		make("UIGridLayout", {
-			CellPadding = UDim2.fromOffset(PAD, 4),
-			CellSize = UDim2.fromOffset(CELL, CELL + IconButton.LABEL),
-			HorizontalAlignment = Enum.HorizontalAlignment.Right,
-			SortOrder = Enum.SortOrder.LayoutOrder,
-		}),
-	})
-	grid.Parent = slide
-
-	local buttonCallbacks: { (ButtonId) -> () } = {}
-	for index, id in BUTTONS do
-		local holder, button = IconButton.new(IconButton.INFO[id], CELL, index)
-		button.Activated:Connect(function()
-			for _, callback in buttonCallbacks do
-				callback(id :: ButtonId)
-			end
-		end)
-		holder.Parent = grid
-	end
 
 	-- Plegar: la columna se va a la derecha y deja ver solo la flecha.
 	local arrow = cards.Arrow
@@ -457,9 +403,6 @@ function RightDock.new(): RightDock
 		end,
 		OnVote = function(callback: (number) -> ())
 			table.insert(voteCallbacks, callback)
-		end,
-		OnButton = function(callback: (ButtonId) -> ())
-			table.insert(buttonCallbacks, callback)
 		end,
 	}
 end

@@ -50,7 +50,7 @@ local Hotbar = require(script.Parent.Parent.UI.Hotbar)
 local Leaderboard = require(script.Parent.Parent.UI.Leaderboard)
 local PlayerPanel = require(script.Parent.Parent.UI.PlayerPanel)
 local RightDock = require(script.Parent.Parent.UI.RightDock)
-local TopButtons = require(script.Parent.Parent.UI.TopButtons)
+local ButtonRow = require(script.Parent.Parent.UI.ButtonRow)
 local Remotes = require(Shared.Remotes)
 local Theme = require(script.Parent.Parent.UI.Theme)
 
@@ -294,7 +294,12 @@ function HudController.Start()
 		Role = "DOCK_ROLE", Settings = "DOCK_SETTINGS", Help = "DOCK_HELP",
 		Avatar = "DOCK_AVATAR", Rewards = "DOCK_REWARDS", Report = "DOCK_REPORT",
 	}
-	local topButtons = TopButtons.new()
+	-- Botones con icono (Max): arriba de la tabla y abajo a la derecha.
+	-- Orden "natural": arriba lo general (mapa, favorito, reportar, ayuda,
+	-- ajustes al final); abajo lo tuyo y luego lo del imperio.
+	local topButtons = ButtonRow.new("TopButtons", { "Map", "Favorite", "Report", "Help", "Settings" }, 5)
+	local bottomButtons =
+		ButtonRow.new("BottomButtons", { "Inventory", "House", "Shop", "Avatar", "Role", "Laws", "Rewards" }, 4)
 	local function onIconButton(id: string)
 		if id == "Inventory" then -- lo mismo que la casilla "+" de la barra
 			HudController.ShowToast(Strings.Get("INVENTORY_SOON"))
@@ -312,7 +317,7 @@ function HudController.Start()
 		local key = dockLabels[id] or "DOCK_FAVORITE"
 		HudController.ShowToast(Strings.Get("DOCK_SOON", { name = Strings.Get(key) }))
 	end
-	dock.OnButton(onIconButton)
+	bottomButtons.OnButton(onIconButton)
 	topButtons.OnButton(onIconButton)
 	dock.OnVote(function(direction)
 		Remotes.Get("ApprovalVote"):FireServer(direction)
@@ -599,7 +604,7 @@ function HudController.Start()
 		IgnoreGuiInset = false, -- (0, 0) queda debajo de la barra de Roblox
 		ResetOnSpawn = false,
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
-	}, { topPanel, cacaoPanel, playerPanel, hotbars[8].Frame, hotbars[6].Frame, clock, dock.Frame, topButtons.Frame, board.Frame, boardButton, toast } :: { any })
+	}, { topPanel, cacaoPanel, playerPanel, hotbars[8].Frame, hotbars[6].Frame, clock, dock.Frame, topButtons.Frame, bottomButtons.Frame, board.Frame, boardButton, toast } :: { any })
 	if empireTab then
 		empireTab.Parent = gui
 	end
@@ -700,17 +705,21 @@ function HudController.Start()
 		-- Max: Favorito, Ayuda, Ajustes y Mapa van en una fila arriba de la
 		-- tabla. En celular van a la izquierda del botón "Jugadores".
 		local sideRoom = (viewport.X - empire.BaseSize.X * top) / 2 - 16
+		-- Todos los iconos con la misma escala (Max): la que quepa arriba.
+		local iconScale
 		local topButtonsY
 		if touch then
 			local playersWidth = 112 * boardButtonScale.Scale + 8
-			topButtons.Scale.Scale = math.min(scale, math.max(sideRoom - playersWidth, 60) / topButtons.BaseSize.X)
+			iconScale = math.min(scale, math.max(sideRoom - playersWidth, 60) / topButtons.BaseSize.X)
 			topButtons.Frame.Position = UDim2.new(1, -8 - playersWidth, 0, 2)
-			topButtonsY = math.max(6 + 32 * boardButtonScale.Scale, 2 + topButtons.BaseSize.Y * topButtons.Scale.Scale)
+			topButtonsY = math.max(6 + 32 * boardButtonScale.Scale, 2 + topButtons.BaseSize.Y * iconScale)
 		else
-			topButtons.Scale.Scale = math.min(scale, sideRoom / topButtons.BaseSize.X)
+			iconScale = math.min(scale, sideRoom / topButtons.BaseSize.X)
 			topButtons.Frame.Position = UDim2.new(1, -10, 0, boardTop)
-			topButtonsY = boardTop + topButtons.BaseSize.Y * topButtons.Scale.Scale
+			topButtonsY = boardTop + topButtons.BaseSize.Y * iconScale
 		end
+		topButtons.Scale.Scale = iconScale
+		bottomButtons.Scale.Scale = iconScale
 		local boardY = topButtonsY + 4
 		board.Frame.Position = UDim2.new(1, -6, 0, boardY)
 		if not boardUserSet then
@@ -718,30 +727,32 @@ function HudController.Start()
 		end
 		board.Frame.Visible = boardOpen
 
-		-- Columna derecha: abajo a la derecha, sin chocar con la tabla. En
-		-- celular va a media altura porque abajo está el botón de salto.
+		-- Lado derecho abajo: el marco del imperio y debajo los botones.
 		local dockHeight = dock.BaseSize.Y
+		local buttonsHeight = bottomButtons.BaseSize.Y * iconScale
+		dock.Frame.AnchorPoint = Vector2.new(1, 0)
+		bottomButtons.Frame.AnchorPoint = Vector2.new(1, 0)
 		if touch then
-			-- Con la tabla abierta la columna se esconde (comparten el lado derecho).
+			-- En celular van a media altura (abajo está el botón de salto) y
+			-- se esconden con la tabla abierta (comparten el lado derecho).
 			dock.Frame.Visible = not boardOpen
-			dock.Scale.Scale = math.min(scale, viewport.Y * 0.55 / dockHeight)
-			-- Max: todos los iconos del mismo tamaño (arriba y abajo).
-			local iconScale = math.min(dock.Scale.Scale, topButtons.Scale.Scale)
-			dock.Scale.Scale = iconScale
-			topButtons.Scale.Scale = iconScale
-			dock.Frame.AnchorPoint = Vector2.new(1, 0.5)
-			dock.Frame.Position = UDim2.new(1, -8, 0.45, 0)
+			bottomButtons.Frame.Visible = not boardOpen
+			local columnRoom = viewport.Y * 0.62 - buttonsHeight - 6
+			dock.Scale.Scale = math.clamp(columnRoom / dockHeight, 0.3, scale)
+			local total = dockHeight * dock.Scale.Scale + 6 + buttonsHeight
+			local columnTop = viewport.Y * 0.45 - inset.Y / 2 - total / 2
+			dock.Frame.Position = UDim2.new(1, -8, 0, columnTop)
+			bottomButtons.Frame.Position = UDim2.new(1, -8, 0, columnTop + dockHeight * dock.Scale.Scale + 6)
 		else
 			dock.Frame.Visible = true
+			bottomButtons.Frame.Visible = true
+			local bottom = viewport.Y - inset.Y - 10
+			local buttonsTop = bottom - buttonsHeight
+			bottomButtons.Frame.Position = UDim2.new(1, -12, 0, buttonsTop)
 			local boardBottom = if boardOpen then boardY + board.BaseSize.Y * boardScale else 0
-			local dockRoom = viewport.Y - inset.Y - boardBottom - 24
-			dock.Scale.Scale = math.clamp(dockRoom / dockHeight, 0.4, scale)
-			-- Max: todos los iconos del mismo tamaño (arriba y abajo).
-			local iconScale = math.min(dock.Scale.Scale, topButtons.Scale.Scale)
-			dock.Scale.Scale = iconScale
-			topButtons.Scale.Scale = iconScale
-			dock.Frame.AnchorPoint = Vector2.new(1, 1)
-			dock.Frame.Position = UDim2.new(1, -12, 1, -12)
+			local dockRoom = buttonsTop - 6 - boardBottom - 8
+			dock.Scale.Scale = math.clamp(dockRoom / dockHeight, 0.3, scale)
+			dock.Frame.Position = UDim2.new(1, -12, 0, buttonsTop - 6 - dockHeight * dock.Scale.Scale)
 		end
 	end
 

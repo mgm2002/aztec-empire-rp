@@ -1,47 +1,52 @@
 --!strict
--- Fila de botones arriba de la tabla de jugadores (pedido de Max):
--- Favorito, Ayuda, Ajustes, Mapa y Reportar (problema), cada uno con su nombre debajo.
+-- Grupo de botones con icono y nombre debajo (UI/IconButton), alineados a la
+-- derecha. Lo usa el HUD dos veces (pedido de Max):
+--   * arriba de la tabla de jugadores: Mapa, Favorito, Reportar, Ayuda, Ajustes
+--   * abajo a la derecha: Inventario, Casa, Tienda, Avatar, Rol, Leyes, Premios
+-- Todos los iconos miden lo mismo (IconButton.CELL); el HUD les pone la
+-- misma escala a los dos grupos.
 
 local Kit = require(script.Parent.Kit)
 local IconButton = require(script.Parent.IconButton)
 
 local make = Kit.make
 
--- Orden: Mapa, Favorito, Reportar, Ayuda y Ajustes al final.
-local ORDER = { "Map", "Favorite", "Report", "Help", "Settings" }
 local CELL = IconButton.CELL
 local PAD = 6
 
-export type TopButtons = {
+export type ButtonRow = {
 	Frame: Frame,
 	Scale: UIScale,
 	BaseSize: Vector2,
 	OnButton: (callback: (id: string) -> ()) -> (),
 }
 
-local TopButtons = {}
+local ButtonRow = {}
 
-function TopButtons.new(): TopButtons
-	local width = #ORDER * CELL + (#ORDER - 1) * PAD
-	local height = CELL + IconButton.LABEL
+function ButtonRow.new(name: string, order: { string }, columns: number): ButtonRow
+	local count = math.min(columns, #order)
+	local rows = math.ceil(#order / columns)
+	local width = count * CELL + (count - 1) * PAD
+	local height = rows * (CELL + IconButton.LABEL) + (rows - 1) * 4
 	local scale = make("UIScale", {})
 	local frame = make("Frame", {
-		Name = "TopButtons",
+		Name = name,
 		AnchorPoint = Vector2.new(1, 0),
 		BackgroundTransparency = 1,
 		Size = UDim2.fromOffset(width, height),
 	}, {
 		scale,
-		make("UIListLayout", {
-			FillDirection = Enum.FillDirection.Horizontal,
+		make("UIGridLayout", {
+			CellPadding = UDim2.fromOffset(PAD, 4),
+			CellSize = UDim2.fromOffset(CELL, CELL + IconButton.LABEL),
+			FillDirectionMaxCells = columns,
 			HorizontalAlignment = Enum.HorizontalAlignment.Right,
-			Padding = UDim.new(0, PAD),
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
 	} :: { any })
 
 	local callbacks: { (string) -> () } = {}
-	for index, id in ORDER do
+	for index, id in order do
 		local holder, button = IconButton.new(IconButton.INFO[id], CELL, index)
 		button.Activated:Connect(function()
 			for _, callback in callbacks do
@@ -61,4 +66,4 @@ function TopButtons.new(): TopButtons
 	}
 end
 
-return TopButtons
+return ButtonRow
