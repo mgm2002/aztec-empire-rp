@@ -11,3 +11,7 @@
 Thumbs.db
 .vscode/
 sourcemap.json
+
+# Python
+__pycache__/
+*.pyc
