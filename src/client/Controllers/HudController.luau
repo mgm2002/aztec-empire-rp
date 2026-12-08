@@ -367,6 +367,16 @@ function HudController.Start()
 		return prompt.KeyboardKeyCode.Name
 	end
 
+	-- Si el texto cambia con el aviso abierto (p. ej. un fuego que se apaga
+	-- pasa de "Apagar" a "Encender"), se actualiza en el momento.
+	local textConnections: { RBXScriptConnection } = {}
+	local function clearTextConnections()
+		for _, connection in textConnections do
+			connection:Disconnect()
+		end
+		table.clear(textConnections)
+	end
+
 	ProximityPromptService.PromptShown:Connect(function(prompt, inputType)
 		if prompt.Style ~= Enum.ProximityPromptStyle.Custom then
 			return
@@ -374,12 +384,19 @@ function HudController.Start()
 		currentPrompt = prompt
 		actionGui.Adornee = adorneeFor(prompt)
 		actionGui.Enabled = true
-		local text = Strings.Get("PROMPT_TEXT", { action = prompt.ActionText, object = prompt.ObjectText })
-		action.Show(keyName(prompt, inputType), (string.gsub(text, "^%s*(.-)%s*$", "%1")))
+		local function refresh()
+			local text = Strings.Get("PROMPT_TEXT", { action = prompt.ActionText, object = prompt.ObjectText })
+			action.Show(keyName(prompt, inputType), (string.gsub(text, "^%s*(.-)%s*$", "%1")))
+		end
+		clearTextConnections()
+		table.insert(textConnections, prompt:GetPropertyChangedSignal("ActionText"):Connect(refresh))
+		table.insert(textConnections, prompt:GetPropertyChangedSignal("ObjectText"):Connect(refresh))
+		refresh()
 	end)
 	ProximityPromptService.PromptHidden:Connect(function(prompt)
 		if prompt == currentPrompt then
 			currentPrompt = nil
+			clearTextConnections()
 			action.Hide()
 			actionGui.Enabled = false
 			actionGui.Adornee = nil
