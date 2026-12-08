@@ -176,10 +176,9 @@ local Lighting = {
 
 	-- Fuegos (FireService y FireFxController).
 	Fires = {
-		-- Se prenden solos al oscurecer y se apagan al amanecer (horas del juego).
+		-- Se prenden solos al oscurecer y se apagan al amanecer. Las horas
+		-- (18:40 y 6:20) están en Config.Time.LightsOnHour / LightsOffHour.
 		AutoCycle = true,
-		LightsOnHour = 18 + 40 / 60, -- 18:40
-		LightsOffHour = 6 + 20 / 60, -- 6:20
 		-- Un fuego con este atributo en true nunca se apaga solo (p. ej. el fuego del templo).
 		AlwaysOnAttribute = "SiempreEncendido",
 		ActionOn = "Encender fuego",

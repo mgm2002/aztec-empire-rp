@@ -4,7 +4,7 @@
 -- Al arrancar guarda en GameState.CycleOrigin el momento en que empezó el
 -- reloj; con eso el servidor y cada cliente calculan la misma hora
 -- (Shared.Clock). Los clientes mueven Lighting.ClockTime cada cuadro
--- (DayNightController); aquí se mueve una vez por segundo para los
+-- (SkyController); aquí se mueve una vez por segundo para los
 -- scripts del servidor.
 --
 -- Señales del servidor (Shared.Util.Signal):

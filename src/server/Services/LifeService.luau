@@ -251,15 +251,18 @@ end
 
 -- Agua del lago --------------------------------------------------------------
 
+-- Nadar = hay agua 2 studs abajo del HumanoidRootPart (a la altura de la
+-- cintura; nadando, el torso queda casi a ras del agua). Así no cuenta
+-- caminar por un puente o un embarcadero ni ir en canoa sobre el lago.
 local function isInWater(root: BasePart): boolean
-	local position = root.Position
-	local region = Region3.new(position - Vector3.new(1, 1, 1), position + Vector3.new(1, 1, 1)):ExpandToGrid(4)
-	local materials = Workspace.Terrain:ReadVoxels(region, 4)
+	local position = root.Position - Vector3.new(0, 2, 0)
+	local region = Region3.new(position - Vector3.new(0.1, 0.1, 0.1), position + Vector3.new(0.1, 0.1, 0.1)):ExpandToGrid(4)
+	local materials, occupancies = Workspace.Terrain:ReadVoxels(region, 4)
 	local size = materials.Size
 	for x = 1, size.X do
 		for y = 1, size.Y do
 			for z = 1, size.Z do
-				if materials[x][y][z] == Enum.Material.Water then
+				if materials[x][y][z] == Enum.Material.Water and occupancies[x][y][z] >= 0.5 then
 					return true
 				end
 			end

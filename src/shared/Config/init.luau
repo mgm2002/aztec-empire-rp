@@ -6,6 +6,7 @@
 --   Config.Needs    necesidades, edad y enfermedad
 --   Config.Time     reloj del día y la noche, calendario azteca
 --   Config.Weather  clima del Valle de México
+--   Config.Lighting luz por hora del día, agua del lago y fuegos
 -- Cambiar números aquí no requiere tocar el código de los sistemas.
 
 local Config = {
@@ -48,6 +49,7 @@ local Config = {
 	Needs = require(script.Needs),
 	Time = require(script.Time),
 	Weather = require(script.Weather),
+	Lighting = require(script.Lighting),
 }
 
 return Config

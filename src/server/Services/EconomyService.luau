@@ -132,9 +132,14 @@ function EconomyService.PayWages()
 	end
 end
 
--- Sin Emperador, salario y tributo vuelven a sus valores normales.
+-- Publica quién es el Emperador (GameState.EmperorUserId: ApprovalService
+-- borra los votos cuando cambia). Sin Emperador, salario y tributo vuelven
+-- a sus valores normales. Cuando exista la sucesión (pieza C) será ella
+-- quien escriba EmperorUserId.
 local function checkEmperor(leaving: Player?)
-	if not EconomyService.GetEmperor(leaving) then
+	local emperor = EconomyService.GetEmperor(leaving)
+	GameState.Set("EmperorUserId", if emperor then emperor.UserId else 0)
+	if not emperor then
 		GameState.Set("Wage", Economy.Wage.Default)
 		GameState.Set("Tax", Economy.Tax.Default)
 	end

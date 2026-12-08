@@ -3,9 +3,8 @@
 --
 --   * La hora sale de Shared.Clock (la misma para todos, sin saltos) y se
 --     pone en Lighting.ClockTime. El HUD lee ClockTime para el reloj.
---   * La luz de cada momento del día sale de Config.Lighting (la define el
---     trabajo de iluminación). Mientras ese módulo no exista se usan los
---     10 momentos que tenía el script CicloDia del lugar.
+--   * La luz de cada momento del día sale de Config.Lighting.Moments
+--     (basada en los 10 momentos del script CicloDia del lugar).
 --   * El clima (GameState.Weather, Config.Weather.Looks) se suma encima:
 --     nubes, bruma, brillo, saturación y viento, con transición suave.
 --
@@ -49,55 +48,7 @@ local GROUP_CLASSES: { [string]: string } = {
 	SunRays = "SunRaysEffect",
 }
 
--- Respaldo: los momentos del script CicloDia del lugar (luz dorada de Kole).
-local C = Color3.fromRGB
-local function moment(
-	h: number,
-	brightness: number,
-	exposure: number,
-	ambient: Color3,
-	outdoor: Color3,
-	top: Color3,
-	bottom: Color3,
-	atmColor: Color3,
-	atmDecay: Color3,
-	density: number,
-	offset: number,
-	glare: number,
-	haze: number,
-	saturation: number,
-	tint: Color3
-): Moment
-	return {
-		Hour = h,
-		Lighting = {
-			Brightness = brightness,
-			ExposureCompensation = exposure,
-			Ambient = ambient,
-			OutdoorAmbient = outdoor,
-			ColorShift_Top = top,
-			ColorShift_Bottom = bottom,
-		},
-		Atmosphere = { Color = atmColor, Decay = atmDecay, Density = density, Offset = offset, Glare = glare, Haze = haze },
-		ColorCorrection = { Saturation = saturation, TintColor = tint },
-	}
-end
-
-local NIGHT = { 0.4, 0.0, C(16, 18, 28), C(58, 66, 96), C(110, 125, 170), C(10, 10, 16), C(26, 30, 44), C(10, 12, 20), 0.34, 0.1, 0, 0.5, -0.3, C(205, 215, 255) }
-local DEFAULT_MOMENTS: { Moment } = {
-	moment(0.0, table.unpack(NIGHT)),
-	moment(4.8, table.unpack(NIGHT)),
-	moment(5.6, 0.6, 0.0, C(24, 24, 34), C(72, 72, 98), C(150, 140, 180), C(20, 20, 28), C(70, 66, 84), C(26, 24, 34), 0.42, 0.2, 0, 1.4, -0.15, C(235, 230, 255)),
-	moment(6.4, 1.8, 0.05, C(62, 50, 40), C(122, 98, 78), C(255, 188, 116), C(60, 48, 40), C(228, 188, 128), C(150, 110, 78), 0.5, 0.3, 1.0, 2.6, -0.04, C(255, 236, 220)),
-	moment(8.5, 2.6, 0.05, C(64, 56, 48), C(124, 112, 98), C(255, 226, 184), C(66, 58, 50), C(206, 184, 150), C(128, 120, 106), 0.36, 0.22, 0.5, 1.6, -0.04, C(255, 236, 220)),
-	moment(12.5, 3.0, 0.0, C(68, 64, 60), C(128, 124, 118), C(255, 244, 228), C(70, 66, 60), C(192, 190, 180), C(108, 118, 126), 0.28, 0.18, 0.2, 1.0, -0.04, C(255, 240, 228)),
-	moment(16.9, 2.7, 0.08, C(64, 54, 46), C(132, 112, 98), C(255, 212, 158), C(72, 56, 46), C(222, 190, 142), C(156, 132, 112), 0.32, 0.2, 0.75, 2.0, -0.04, C(255, 236, 220)),
-	moment(18.4, 1.6, 0.1, C(52, 40, 36), C(110, 84, 72), C(255, 158, 90), C(50, 38, 34), C(214, 146, 92), C(90, 64, 62), 0.4, 0.24, 1.2, 2.2, -0.04, C(255, 232, 214)),
-	moment(19.6, 0.8, 0.0, C(32, 28, 36), C(72, 62, 82), C(170, 120, 130), C(26, 22, 28), C(86, 70, 80), C(34, 28, 38), 0.38, 0.16, 0.3, 1.2, -0.1, C(245, 230, 240)),
-	moment(20.6, table.unpack(NIGHT)),
-}
-
-local moments: { Moment } = DEFAULT_MOMENTS
+local moments: { Moment } = Config.Lighting.Moments :: any
 local weights: { [string]: number } = {}
 local flashUntil = 0
 local warnedProps: { [string]: boolean } = {}
@@ -275,16 +226,6 @@ end
 -- Ciclo de vida -------------------------------------------------------------
 
 function SkyController.Init()
-	local lightingModule = Shared.Config:FindFirstChild("Lighting")
-	if lightingModule and lightingModule:IsA("ModuleScript") then
-		local ok, result = pcall(require, lightingModule)
-		if ok and type(result) == "table" and type((result :: any).Moments) == "table" and #(result :: any).Moments > 0 then
-			moments = (result :: any).Moments
-		else
-			warn("[SkyController] Config.Lighting no tiene Moments; uso los momentos de respaldo")
-		end
-	end
-
 	-- El script viejo del lugar movía la hora por su cuenta: se apaga aquí.
 	local playerScripts = Players.LocalPlayer:FindFirstChild("PlayerScripts")
 	local old = playerScripts and playerScripts:FindFirstChild("CicloDiaCliente")

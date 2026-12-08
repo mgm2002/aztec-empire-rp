@@ -13,9 +13,9 @@ return {
 	-- Hora con la que arranca un servidor nuevo.
 	ServerStartHour = 8,
 
-	-- Antorchas automáticas: se prenden cuando ya se siente oscuro y se
-	-- apagan al amanecer (ver TimeService.LightsChanged).
-	LightsOnHour = 18 + 40 / 60, -- 18:40 (igual que Config.Lighting.Fires)
+	-- Fuegos y antorchas automáticos: se prenden cuando ya se siente oscuro
+	-- y se apagan al amanecer (TimeService.LightsChanged → FireService).
+	LightsOnHour = 18 + 40 / 60, -- 18:40
 	LightsOffHour = 6 + 20 / 60, -- 6:20
 
 	-- Calendario azteca: un año pasa cada SecondsPerYear y cada año
