@@ -31,4 +31,6 @@ return {
 
 	Font = Font.fromEnum(Enum.Font.GothamBold),
 	FontRegular = Font.fromEnum(Enum.Font.GothamMedium),
+	-- Letra "histórica" solo para títulos como el rol sobre el panel.
+	FontTitle = Font.new("rbxasset://fonts/families/Fondamento.json", Enum.FontWeight.Bold),
 }

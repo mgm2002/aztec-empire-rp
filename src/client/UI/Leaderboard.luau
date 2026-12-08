@@ -40,10 +40,22 @@ for _, role in Config.Roles.List do
 	roleByTeam[role.Team] = role
 end
 
--- "Gran General (Tlacochcálcatl)" -> "Gran General": la tabla es angosta.
+-- Mayúsculas con acentos ("Guerreros Águila" -> "GUERREROS ÁGUILA");
+-- string.upper no toca las letras acentuadas.
+local ACCENTS: { [string]: string } = { ["á"] = "Á", ["é"] = "É", ["í"] = "Í", ["ó"] = "Ó", ["ú"] = "Ú", ["ü"] = "Ü", ["ñ"] = "Ñ" }
+local function upper(text: string): string
+	local result = string.upper(text)
+	for lower, capital in ACCENTS do
+		result = string.gsub(result, lower, capital)
+	end
+	return result
+end
+
+-- Nombre del rol en mayúsculas (Max: "EMPERADOR AZTECA"); si trae algo
+-- entre paréntesis se quita porque la tabla es angosta.
 local function shortRole(key: string): string
 	local name = Strings.Get(key)
-	return string.match(name, "^(.-)%s*%(") or name
+	return upper(string.match(name, "^(.-)%s*%(") or name)
 end
 
 local function roleOf(player: Player): any

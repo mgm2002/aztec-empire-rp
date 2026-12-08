@@ -238,15 +238,17 @@ local function newImagePanel(): PlayerPanel
 	local ageLabel = field("Age", AGE_FIELD, Theme.Text)
 	local cacaoLabel = field("Cacao", CACAO_FIELD, Theme.Gold)
 
-	-- El rol va escrito encima del panel, a la derecha de las plumas.
+	-- El rol va encima del panel, separado del marco y centrado sobre las
+	-- barras, con letra histórica (pedido de Max).
 	local roleLabel = Kit.label({
 		Name = "Role",
-		AnchorPoint = Vector2.new(1, 1),
-		Position = UDim2.fromScale(0.975, 0.03),
-		Size = UDim2.fromScale(0.62, 0.1),
+		AnchorPoint = Vector2.new(0.5, 1),
+		FontFace = Theme.FontTitle,
+		Position = UDim2.fromScale((BAR_X0 + BAR_X1) / 2 / IMAGE_W, -0.02),
+		Size = UDim2.fromScale(0.6, 0.13),
 		TextScaled = true,
 		TextStrokeTransparency = 0,
-		TextXAlignment = Enum.TextXAlignment.Right,
+		TextXAlignment = Enum.TextXAlignment.Center,
 		ZIndex = 2,
 	})
 	roleLabel.Parent = frame

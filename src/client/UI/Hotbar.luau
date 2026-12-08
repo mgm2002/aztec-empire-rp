@@ -38,29 +38,33 @@ type Layout = {
 	Columns: { { number } }, -- x de inicio y fin de cada hueco
 }
 
--- Medidas tomadas sobre las imágenes recortadas de Max.
+-- Medidas tomadas sobre las imágenes recortadas de Max: las casillas
+-- están a distancia fija (First = x de la primera, Step = de una a otra).
+local function columns(count: number, first: number, step: number, width: number): { { number } }
+	local list = {}
+	for index = 1, count do
+		local x0 = first + (index - 1) * step
+		list[index] = { x0, x0 + width }
+	end
+	return list
+end
+
 local LAYOUTS: { [number]: Layout } = {
 	[8] = {
 		Image = Assets.Hotbar8,
 		Width = 2900,
 		Height = 713,
-		Top = 280,
-		Bottom = 560,
-		Columns = {
-			{ 290, 540 }, { 580, 830 }, { 870, 1120 }, { 1160, 1410 },
-			{ 1450, 1700 }, { 1745, 1995 }, { 2035, 2285 }, { 2325, 2575 },
-		},
+		Top = 284,
+		Bottom = 580,
+		Columns = columns(8, 280, 296, 270),
 	},
 	[6] = {
 		Image = Assets.Hotbar6,
 		Width = 2899,
 		Height = 775,
 		Top = 280,
-		Bottom = 620,
-		Columns = {
-			{ 290, 620 }, { 680, 1010 }, { 1070, 1400 },
-			{ 1465, 1795 }, { 1855, 2185 }, { 2250, 2580 },
-		},
+		Bottom = 640,
+		Columns = columns(6, 280, 395, 364),
 	},
 }
 

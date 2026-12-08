@@ -25,6 +25,11 @@ export type EmpireBars = {
 	-- value de 0 a 1
 	SetGods: (value: number) -> (),
 	SetReputation: (value: number) -> (),
+	-- Botón invisible sobre el medallón de abajo (flecha) para contraer las
+	-- barras; nil en la versión dibujada.
+	CollapseButton: GuiButton?,
+	-- Parte del alto que sube al contraer (queda visible el medallón).
+	CollapseShift: number,
 }
 
 local FILL_TWEEN = TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
@@ -39,9 +44,11 @@ end
 local IMAGE_W, IMAGE_H = 2565, 494
 local GODS_SLOT = { 425, 112, 1140, 232 }
 local REP_SLOT = { 1670, 112, 2365, 232 }
+local MEDALLION = { 1165, 255, 1400, 494 } -- medallón con flecha, abajo al centro
+local COLLAPSE_SHIFT = 0.5 -- al contraer sube hasta dejar solo el medallón
 
 local function newImageBars(): EmpireBars
-	local base = Vector2.new(760, math.floor(760 * IMAGE_H / IMAGE_W + 0.5))
+	local base = Vector2.new(684, math.floor(684 * IMAGE_H / IMAGE_W + 0.5))
 	local scale = make("UIScale", {})
 	local frame = make("ImageLabel", {
 		Name = "Empire",
@@ -123,6 +130,16 @@ local function newImageBars(): EmpireBars
 		BaseSize = base,
 		SetGods = setter(godsFill, godsText, GODS_SLOT, "HUD_GODS"),
 		SetReputation = setter(repFill, repText, REP_SLOT, "HUD_REPUTATION"),
+		CollapseButton = make("TextButton", {
+			Name = "Collapse",
+			BackgroundTransparency = 1,
+			Parent = frame,
+			Position = UDim2.fromScale(MEDALLION[1] / IMAGE_W, MEDALLION[2] / IMAGE_H),
+			Size = UDim2.fromScale((MEDALLION[3] - MEDALLION[1]) / IMAGE_W, (MEDALLION[4] - MEDALLION[2]) / IMAGE_H),
+			Text = "",
+			ZIndex = 4,
+		}),
+		CollapseShift = COLLAPSE_SHIFT,
 	}
 end
 
@@ -211,6 +228,8 @@ local function newDrawnBars(): EmpireBars
 		BaseSize = base,
 		SetGods = setter(godsBar),
 		SetReputation = setter(repBar),
+		CollapseButton = nil,
+		CollapseShift = 0,
 	}
 end
 

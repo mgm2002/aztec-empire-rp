@@ -31,7 +31,7 @@ local es: { [string]: string } = {
 	DATA_SESSION_ENDED = "Tu partida se abrió en otro servidor.",
 
 	-- HUD
-	HUD_GODS = "ALEGRÍA DE LOS DIOSES",
+	HUD_GODS = "FELICIDAD DE LOS DIOSES",
 	HUD_REPUTATION = "REPUTACIÓN DEL IMPERIO",
 	HUD_PERCENT = "{value}%",
 	HUD_CACAO = "Cacao: {amount}",

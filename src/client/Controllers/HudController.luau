@@ -6,7 +6,7 @@
 --                               se abre con el botón "Jugadores")
 --   pegado abajo a la izquierda retrato, vida, rol, edad, cacao y necesidades
 --   abajo al centro             barra de objetos (8 casillas; 6 en celular)
---   encima de la barra          aviso de interacción "[E] Hablar con ..."
+--   junto al objeto             aviso de interacción "[E] Hablar con ..."
 --                               (todos los ProximityPrompt usan este estilo)
 --   debajo de las barras        los avisos del servidor
 --
@@ -107,6 +107,22 @@ function HudController.Start()
 	local empire = EmpireBars.new()
 	local topPanel = empire.Frame
 	local topScale = empire.Scale
+	-- Contraer: se deslizan hacia arriba y queda el medallón para reabrirlas.
+	local empireCollapsed = false
+	local empireTopY = 0 -- lo calcula layout()
+	local function empireY(): number
+		local shift = if empireCollapsed then empire.CollapseShift * empire.BaseSize.Y * topScale.Scale else 0
+		return empireTopY - shift
+	end
+	local empireButton = empire.CollapseButton
+	if empireButton then
+		empireButton.Activated:Connect(function()
+			empireCollapsed = not empireCollapsed
+			TweenService:Create(topPanel, TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+				Position = UDim2.new(0.5, 0, 0, empireY()),
+			}):Play()
+		end)
+	end
 
 	-------------------------------------------------------------- cacao
 
@@ -265,8 +281,36 @@ function HudController.Start()
 
 	---------------------------------------------- aviso de interacción
 
+	-- Max: el aviso va junto al objeto (no fijo en la pantalla), un poco
+	-- transparente y por debajo del objeto para no taparlo.
 	local action = ActionPrompt.new()
+	action.Frame.AnchorPoint = Vector2.new(0.5, 0.5)
+	action.Frame.Position = UDim2.fromScale(0.5, 0.5)
+	action.SetTransparency(0.2)
+	local actionGui = make("BillboardGui", {
+		Name = "ActionPrompt",
+		Active = true,
+		AlwaysOnTop = true,
+		ClipsDescendants = false,
+		Enabled = false,
+		ExtentsOffsetWorldSpace = Vector3.new(0, -0.5, 0), -- media altura por debajo del centro
+		LightInfluence = 0,
+		MaxDistance = 100,
+		ResetOnSpawn = false,
+		Size = UDim2.fromOffset(action.BaseSize.X, action.BaseSize.Y),
+		StudsOffsetWorldSpace = Vector3.new(0, -0.5, 0),
+	}, { action.Frame })
+	actionGui.Parent = playerGui
 	local currentPrompt: ProximityPrompt? = nil
+
+	-- Pieza a la que se pega el aviso: la del prompt, o la principal del modelo.
+	local function adorneeFor(prompt: ProximityPrompt): Instance?
+		local parent = prompt.Parent
+		if parent and parent:IsA("Model") then
+			return parent.PrimaryPart or parent:FindFirstChildWhichIsA("BasePart", true)
+		end
+		return parent
+	end
 
 	-- Todos los ProximityPrompt del lugar se dibujan con la barra de Max
 	-- (el cambio a Custom es solo en este cliente).
@@ -294,6 +338,8 @@ function HudController.Start()
 			return
 		end
 		currentPrompt = prompt
+		actionGui.Adornee = adorneeFor(prompt)
+		actionGui.Enabled = true
 		local text = Strings.Get("PROMPT_TEXT", { action = prompt.ActionText, object = prompt.ObjectText })
 		action.Show(keyName(prompt, inputType), (string.gsub(text, "^%s*(.-)%s*$", "%1")))
 	end)
@@ -301,6 +347,8 @@ function HudController.Start()
 		if prompt == currentPrompt then
 			currentPrompt = nil
 			action.Hide()
+			actionGui.Enabled = false
+			actionGui.Adornee = nil
 		end
 	end)
 	ProximityPromptService.PromptButtonHoldBegan:Connect(function(prompt)
@@ -375,7 +423,7 @@ function HudController.Start()
 		IgnoreGuiInset = false, -- (0, 0) queda debajo de la barra de Roblox
 		ResetOnSpawn = false,
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
-	}, { topPanel, cacaoPanel, playerPanel, hotbars[8].Frame, hotbars[6].Frame, action.Frame, board.Frame, boardButton, toast } :: { any })
+	}, { topPanel, cacaoPanel, playerPanel, hotbars[8].Frame, hotbars[6].Frame, board.Frame, boardButton, toast } :: { any })
 	if tab then
 		tab.Parent = gui
 	end
@@ -398,7 +446,8 @@ function HudController.Start()
 		-- Barras del imperio: pegadas arriba, máximo 56% del ancho.
 		local top = math.min(scale, viewport.X * EMPIRE_SHARE / empire.BaseSize.X)
 		topScale.Scale = top
-		topPanel.Position = UDim2.new(0.5, 0, 0, -inset.Y)
+		empireTopY = -inset.Y
+		topPanel.Position = UDim2.new(0.5, 0, 0, empireY())
 		toastScale.Scale = scale
 		toast.Position = UDim2.new(0.5, 0, 0, -inset.Y + empire.BaseSize.Y * top + 6)
 
@@ -429,16 +478,16 @@ function HudController.Start()
 		local left = panel.BaseSize.X * playerScale.Scale + gap
 		local right = viewport.X - (if touch then viewport.X * 0.2 else 0) - gap
 		local halfRoom = math.min(viewport.X / 2 - left, right - viewport.X / 2)
-		local hotScale = math.max(0.3, math.min(scale * 0.85, halfRoom * 2 / hotbar.BaseSize.X))
+		local hotScale = math.max(0.3, math.min(scale * (if touch then 0.85 else 0.95), halfRoom * 2 / hotbar.BaseSize.X))
 		local centerX = viewport.X / 2
 		hotbar.Scale.Scale = hotScale
 		hotbar.Frame.Position = UDim2.new(0, centerX, 1, 0)
-		action.Scale.Scale = hotScale
-		action.Frame.Position = UDim2.new(0.5, 0, 1, -(hotbar.BaseSize.Y * hotScale + 6))
+		action.Scale.Scale = scale * 0.7
+		actionGui.Size = UDim2.fromOffset(action.BaseSize.X * scale * 0.7, action.BaseSize.Y * scale * 0.7)
 
 		-- Tabla de jugadores: arriba a la derecha, fuera del espacio de las
 		-- barras del imperio.
-		local boardScale = math.min(scale, (viewport.X * (1 - EMPIRE_SHARE) / 2 - 12) / board.BaseSize.X)
+		local boardScale = math.min(scale * 1.1, (viewport.X * (1 - EMPIRE_SHARE) / 2 - 12) / board.BaseSize.X)
 		if touch then
 			boardScale = math.min(boardScale, scale * 0.8)
 		end

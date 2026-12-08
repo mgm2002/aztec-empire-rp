@@ -31,6 +31,8 @@ export type ActionPrompt = {
 	-- Llena la barra en `seconds` (mantener presionado); 0 = vaciar.
 	StartHold: (seconds: number) -> (),
 	StopHold: () -> (),
+	-- 0 = opaco, 1 = invisible (el texto queda un poco más visible).
+	SetTransparency: (value: number) -> (),
 }
 
 -- Medidas tomadas sobre la imagen recortada de Max (2583 x 414).
@@ -142,6 +144,11 @@ function ActionPrompt.new(): ActionPrompt
 			end
 		end,
 		StopHold = stopHold,
+		SetTransparency = function(value: number)
+			frame.ImageTransparency = value
+			label.TextTransparency = value * 0.5
+			label.TextStrokeTransparency = 0.3 + value * 0.5
+		end,
 	}
 end
 
