@@ -22,6 +22,7 @@ PlayerState.Defaults = {
 	Energy = Config.Needs.Max,
 	Cleanliness = Config.Needs.Max,
 	Wisdom = 0, -- empieza vacía y sube con el tiempo
+	ApprovalVote = 50, -- mi aprobación del Emperador (0-100), la escribe ApprovalService
 }
 
 function PlayerState.Get(player: Player, name: string): number

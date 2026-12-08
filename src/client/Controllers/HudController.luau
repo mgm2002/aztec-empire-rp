@@ -6,6 +6,9 @@
 --                               se abre con el botón "Jugadores")
 --   pegado abajo a la izquierda retrato, vida, rol, edad, cacao y necesidades
 --   abajo al centro             barra de objetos (8 casillas; 6 en celular)
+--   abajo a la derecha          Imperio (tributo, salario, inflación),
+--                               aprobación del Emperador (- y +) y botones
+--                               provisionales (casa, tienda, leyes, mapa...)
 --   entre panel y barra         la hora del juego (Lighting.ClockTime)
 --   junto al objeto             aviso de interacción "[E] Hablar con ..."
 --                               (todos los ProximityPrompt usan este estilo)
@@ -23,6 +26,7 @@
 -- Mientras los servicios no existan se muestran los valores iniciales;
 -- cuando lleguen, el HUD se actualiza solo.
 
+local AvatarEditorService = game:GetService("AvatarEditorService")
 local GuiService = game:GetService("GuiService")
 local Lighting = game:GetService("Lighting")
 local ProximityPromptService = game:GetService("ProximityPromptService")
@@ -45,6 +49,8 @@ local EmpireBars = require(script.Parent.Parent.UI.EmpireBars)
 local Hotbar = require(script.Parent.Parent.UI.Hotbar)
 local Leaderboard = require(script.Parent.Parent.UI.Leaderboard)
 local PlayerPanel = require(script.Parent.Parent.UI.PlayerPanel)
+local RightDock = require(script.Parent.Parent.UI.RightDock)
+local Remotes = require(Shared.Remotes)
 local Theme = require(script.Parent.Parent.UI.Theme)
 
 local make = Kit.make
@@ -231,6 +237,56 @@ function HudController.Start()
 		end)
 	end
 
+	------------------------------------------------- columna derecha
+
+	local dock = RightDock.new()
+	local dockLabels: { [string]: string } = {
+		House = "DOCK_HOUSE", Shop = "DOCK_SHOP", Laws = "DOCK_LAWS", Map = "DOCK_MAP",
+		Role = "DOCK_ROLE", Settings = "DOCK_SETTINGS", Help = "DOCK_HELP",
+	}
+	dock.OnButton(function(id)
+		if id == "Favorite" then
+			-- Ventana de Roblox para agregar el juego a favoritos.
+			local ok = pcall(function()
+				AvatarEditorService:PromptSetFavorite(game.PlaceId, Enum.AvatarItemType.Asset, true)
+			end)
+			if ok then
+				return
+			end
+		end
+		local key = dockLabels[id] or "DOCK_FAVORITE"
+		HudController.ShowToast(Strings.Get("DOCK_SOON", { name = Strings.Get(key) }))
+	end)
+	dock.OnVote(function(direction)
+		Remotes.Get("ApprovalVote"):FireServer(direction)
+	end)
+
+	local function updateEconomy()
+		dock.SetEconomy(GameState.Get("Tax") or 0, GameState.Get("Wage") or 0, GameState.Get("PriceIndex") or 1)
+	end
+	local function updateApproval()
+		local emperorId = GameState.Get("EmperorUserId")
+		local isEmperor = (emperorId ~= 0 and player.UserId == emperorId)
+			or (player.Team ~= nil and player.Team.Name == Config.Roles.ById.Emperor.Team)
+		dock.SetApproval(
+			GameState.Get("Approval") or 50,
+			GameState.Get("ApprovalVoters") or 0,
+			if isEmperor then nil else PlayerState.Get(player, "ApprovalVote")
+		)
+	end
+	task.spawn(function() -- GameState espera a que el servidor cree su carpeta
+		for _, name in { "Tax", "Wage", "PriceIndex" } do
+			GameState.Changed(name):Connect(updateEconomy)
+		end
+		for _, name in { "Approval", "ApprovalVoters", "EmperorUserId" } do
+			GameState.Changed(name):Connect(updateApproval)
+		end
+		PlayerState.Changed(player, "ApprovalVote"):Connect(updateApproval)
+		player:GetPropertyChangedSignal("Team"):Connect(updateApproval)
+		updateEconomy()
+		updateApproval()
+	end)
+
 	------------------------------------------------------------- hora
 
 	-- Hora del juego con letra antigua, entre el panel y la barra (Max).
@@ -288,10 +344,16 @@ function HudController.Start()
 	boardButtonHit.Parent = boardButton
 
 
+	local relayout: (() -> ())? = nil
 	local function setBoardOpen(open: boolean)
 		boardOpen = open
 		boardUserSet = true
 		board.Frame.Visible = open
+		task.defer(function()
+			if relayout then
+				relayout()
+			end
+		end)
 	end
 	boardButtonHit.Activated:Connect(function()
 		setBoardOpen(not boardOpen)
@@ -474,7 +536,7 @@ function HudController.Start()
 		IgnoreGuiInset = false, -- (0, 0) queda debajo de la barra de Roblox
 		ResetOnSpawn = false,
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
-	}, { topPanel, cacaoPanel, playerPanel, hotbars[8].Frame, hotbars[6].Frame, clock, board.Frame, boardButton, toast } :: { any })
+	}, { topPanel, cacaoPanel, playerPanel, hotbars[8].Frame, hotbars[6].Frame, clock, dock.Frame, board.Frame, boardButton, toast } :: { any })
 	if tab then
 		tab.Parent = gui
 	end
@@ -563,8 +625,24 @@ function HudController.Start()
 			boardOpen = not touch
 		end
 		board.Frame.Visible = boardOpen
+
+		-- Columna derecha: abajo a la derecha, sin chocar con la tabla. En
+		-- celular va a media altura porque abajo está el botón de salto.
+		local dockHeight = dock.BaseSize.Y
+		if touch then
+			dock.Scale.Scale = math.min(scale, viewport.Y * 0.55 / dockHeight)
+			dock.Frame.AnchorPoint = Vector2.new(1, 0.5)
+			dock.Frame.Position = UDim2.new(1, -8, 0.45, 0)
+		else
+			local boardBottom = if boardOpen then boardY + board.BaseSize.Y * boardScale else 0
+			local dockRoom = viewport.Y - inset.Y - boardBottom - 24
+			dock.Scale.Scale = math.clamp(dockRoom / dockHeight, 0.4, scale)
+			dock.Frame.AnchorPoint = Vector2.new(1, 1)
+			dock.Frame.Position = UDim2.new(1, -12, 1, -12)
+		end
 	end
 
+	relayout = layout
 	local cameraConnection: RBXScriptConnection? = nil
 	local function onCameraChanged()
 		if cameraConnection then

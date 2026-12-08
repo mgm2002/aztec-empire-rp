@@ -55,6 +55,26 @@ local es: { [string]: string } = {
 	HUD_CLOCK = "{hour}:{minute}",
 	INVENTORY_SOON = "El inventario completo llegará pronto",
 
+	-- Columna derecha
+	DOCK_EMPIRE = "Imperio",
+	DOCK_TAX = "Tributo",
+	DOCK_WAGE = "Salario",
+	DOCK_WAGE_VALUE = "{amount} cacao",
+	DOCK_INFLATION = "Inflación",
+	DOCK_INFLATION_VALUE = "+{value}%",
+	DOCK_APPROVAL = "Aprobación del Emperador",
+	DOCK_APPROVAL_NOTE = "Tu voto: {vote}% · votos: {voters}",
+	DOCK_APPROVAL_EMPEROR = "Tu pueblo opina · votos: {voters}",
+	DOCK_HOUSE = "Casa",
+	DOCK_SHOP = "Tienda",
+	DOCK_LAWS = "Leyes",
+	DOCK_MAP = "Mapa",
+	DOCK_ROLE = "Rol",
+	DOCK_FAVORITE = "Favorito",
+	DOCK_SETTINGS = "Ajustes",
+	DOCK_HELP = "Ayuda",
+	DOCK_SOON = "{name}: próximamente",
+
 	-- Aviso de interacción (ProximityPrompt)
 	PROMPT_KEY = "[{key}]",
 	PROMPT_TEXT = "{action} {object}",
