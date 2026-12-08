@@ -557,7 +557,12 @@ function HudController.Start()
 		local inset = GuiService:GetGuiInset()
 
 		-- Barras del imperio: pegadas arriba, máximo 56% del ancho.
-		local top = math.min(scale, viewport.X * EMPIRE_SHARE / empire.BaseSize.X)
+		-- Tampoco puede chocar con los botones de Roblox de arriba a la
+		-- izquierda (menú, chat, micrófono): GuiService.TopbarInset dice
+		-- dónde termina esa zona. En celular eso las hace más chicas.
+		local robloxButtonsRight = GuiService.TopbarInset.Min.X
+		local maxEmpireWidth = math.min(viewport.X * EMPIRE_SHARE, viewport.X - 2 * (robloxButtonsRight + 8))
+		local top = math.min(scale, math.max(maxEmpireWidth, 120) / empire.BaseSize.X)
 		topScale.Scale = top
 		empireTopY = -inset.Y
 		topPanel.Position = UDim2.new(0.5, 0, 0, empireY())
@@ -571,7 +576,9 @@ function HudController.Start()
 		-- Panel del jugador: pegado a la esquina de abajo a la izquierda.
 		-- En celular ocupa menos para dejar sitio al joystick.
 		-- Max: el panel se veía muy grande; va al 70% del tamaño general.
-		local panelShare = if touch then 0.28 else 0.3
+		-- Celular (pantalla baja) más compacto; iPad y compu al 30% del ancho.
+		local phone = touch and viewport.Y < 600
+		local panelShare = if phone then 0.24 else 0.3
 		playerScale.Scale = math.min(scale * 0.7, viewport.X * panelShare / panel.BaseSize.X)
 		playerPanel.AnchorPoint = Vector2.new(0, 1)
 		playerPanel.Position = UDim2.fromScale(0, 1)
@@ -610,7 +617,8 @@ function HudController.Start()
 		-- barras del imperio.
 		local boardScale = math.min(scale * 1.2, ((viewport.X - empire.BaseSize.X * top) / 2 - 12) / board.BaseSize.X)
 		if touch then
-			boardScale = math.min(boardScale, scale * 0.8)
+			-- En pantallas táctiles se ve más grande para que se lea.
+			boardScale = math.min(scale * 1.2, ((viewport.X - empire.BaseSize.X * top) / 2 - 12) / board.BaseSize.X)
 		end
 		board.Scale.Scale = boardScale
 		boardButton.Visible = touch
@@ -630,10 +638,13 @@ function HudController.Start()
 		-- celular va a media altura porque abajo está el botón de salto.
 		local dockHeight = dock.BaseSize.Y
 		if touch then
+			-- Con la tabla abierta la columna se esconde (comparten el lado derecho).
+			dock.Frame.Visible = not boardOpen
 			dock.Scale.Scale = math.min(scale, viewport.Y * 0.55 / dockHeight)
 			dock.Frame.AnchorPoint = Vector2.new(1, 0.5)
 			dock.Frame.Position = UDim2.new(1, -8, 0.45, 0)
 		else
+			dock.Frame.Visible = true
 			local boardBottom = if boardOpen then boardY + board.BaseSize.Y * boardScale else 0
 			local dockRoom = viewport.Y - inset.Y - boardBottom - 24
 			dock.Scale.Scale = math.clamp(dockRoom / dockHeight, 0.4, scale)
@@ -658,6 +669,7 @@ function HudController.Start()
 	Workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(onCameraChanged)
 	UserInputService:GetPropertyChangedSignal("TouchEnabled"):Connect(layout)
 	UserInputService:GetPropertyChangedSignal("KeyboardEnabled"):Connect(layout)
+	GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(layout)
 	onCameraChanged()
 
 	------------------------------------------------------------ imperio
