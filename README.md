@@ -80,6 +80,14 @@ Reglas:
 3. En el chat escribe `/cacao 100`: el cacao del leaderboard sube a 100. `/cacao -30` lo baja a 70. `/estado` imprime el estado.
 4. Para que el cacao se guarde entre pruebas, activa **Archivo > Configuración del juego > Seguridad > Permitir acceso de Studio a los servicios de API**. Sin eso, ProfileStore avisa que no guarda y todo empieza en 0. Studio usa una tienda de datos aparte de la del juego publicado.
 
+## Herramientas (`tools/`)
+
+Rojo no sincroniza esta carpeta; nada de aquí entra al juego por sí solo.
+
+- `tools/terrain/`: generador del terreno de Tenochtitlan (heightmap y colormap a un ModuleScript que se corre una vez desde la barra de comandos de Studio). Sirve para rehacer o ajustar el terreno; los pasos están en su README.
+
+Los edificios, casas y árboles se modelan en Blender y se acomodan a mano en el lugar de Studio (`MALLAS.rbxl`), no se generan por código.
+
 ## Diseño del juego
 
 El documento maestro con todas las mecánicas está en Claude (enlace privado del proyecto).
