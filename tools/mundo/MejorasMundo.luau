@@ -1,0 +1,666 @@
+--!nocheck
+-- MejorasMundo: cambios al mapa de MALLAS (agua, luz, fuegos, árboles, orilla,
+-- antorchas y CASA_A..N). Va en ServerStorage como ModuleScript, con el hijo
+-- DatosAntorchas. Cada paso se corre por separado desde la barra de comandos:
+--
+--   local M = require(game.ServerStorage.MejorasMundo)
+--   M.Agua()          agua turbia verde-café
+--   M.Luz()           sombras suaves, desenfoque lejano leve (lo de la hora lo hace el ciclo)
+--   M.Fuegos()        llamas con partículas en vez del cono amarillo y el Fire de Roblox
+--   M.AjustarLlamas() sube las llamas a la boca de fogones y braseros (Fuegos ya lo llama)
+--   M.Arboles()       quita árboles que flotan y acerca a la orilla los de la isla
+--   M.Orilla()        orilla de la isla: piedra gris-café + franja de lodo en el agua
+--   M.Antorchas()     antorchas de pared en las 14 casas (según los planos)
+--   M.Casas()         renombra las casas a CASA_A..CASA_N y las junta en Workspace.Casas
+--
+-- Todo lo que se quita o se cambia se guarda antes en ServerStorage._Respaldo_Mundo
+-- y cada paso imprime un resumen en la Salida. Nada se guarda en el archivo hasta
+-- que Max guarde el lugar.
+
+local CollectionService = game:GetService("CollectionService")
+local Lighting = game:GetService("Lighting")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
+local ChangeHistoryService = game:GetService("ChangeHistoryService")
+
+local M = {}
+
+local C = Color3.fromRGB
+
+-- Valores por defecto (si el repo ya está sincronizado, se usan los de Config.Lighting)
+local function config()
+	local shared = ReplicatedStorage:FindFirstChild("Shared")
+	local cfg = shared and shared:FindFirstChild("Config")
+	local mod = cfg and cfg:FindFirstChild("Lighting")
+	if mod then
+		local ok, t = pcall(require, mod)
+		if ok then
+			return t
+		end
+	end
+	return {
+		Water = { WaterColor = C(52, 66, 48), WaterTransparency = 0.15, WaterReflectance = 0.6, WaterWaveSize = 0.06, WaterWaveSpeed = 4 },
+		Static = {
+			GlobalShadows = true,
+			ShadowSoftness = 0.2,
+			EnvironmentDiffuseScale = 1,
+			EnvironmentSpecularScale = 0.7,
+			DepthOfField = { FarIntensity = 0.04, FocusDistance = 120, InFocusRadius = 260, NearIntensity = 0 },
+		},
+	}
+end
+
+local function respaldo(nombre: string): Folder
+	local root = ServerStorage:FindFirstChild("_Respaldo_Mundo")
+	if not root then
+		root = Instance.new("Folder")
+		root.Name = "_Respaldo_Mundo"
+		root.Parent = ServerStorage
+	end
+	local f = root:FindFirstChild(nombre)
+	if not f then
+		f = Instance.new("Folder")
+		f.Name = nombre
+		f.Parent = root
+	end
+	return f
+end
+
+local function grabar(nombre: string, fn: () -> ())
+	local rec = ChangeHistoryService:TryBeginRecording("MejorasMundo." .. nombre)
+	local ok, err = pcall(fn)
+	if rec then
+		ChangeHistoryService:FinishRecording(rec, if ok then Enum.FinishRecordingOperation.Commit else Enum.FinishRecordingOperation.Cancel)
+	end
+	if not ok then
+		warn("[MejorasMundo." .. nombre .. "] error: " .. tostring(err))
+	end
+end
+
+------------------------------------------------------------------------------
+-- 1. Agua
+------------------------------------------------------------------------------
+function M.Agua()
+	grabar("Agua", function()
+		local t = workspace.Terrain
+		local r = respaldo("Agua")
+		r:SetAttribute("WaterColor", t.WaterColor)
+		r:SetAttribute("WaterTransparency", t.WaterTransparency)
+		r:SetAttribute("WaterReflectance", t.WaterReflectance)
+		r:SetAttribute("WaterWaveSize", t.WaterWaveSize)
+		r:SetAttribute("WaterWaveSpeed", t.WaterWaveSpeed)
+		for k, v in config().Water do
+			t[k] = v
+		end
+		print("[MejorasMundo] Agua lista (antes guardada en _Respaldo_Mundo/Agua)")
+	end)
+end
+
+------------------------------------------------------------------------------
+-- 2. Luz fija (lo que cambia por hora lo aplica el ciclo día-noche)
+------------------------------------------------------------------------------
+function M.Luz()
+	grabar("Luz", function()
+		local s = config().Static
+		local r = respaldo("Luz")
+		r:SetAttribute("ShadowSoftness", Lighting.ShadowSoftness)
+		r:SetAttribute("EnvironmentSpecularScale", Lighting.EnvironmentSpecularScale)
+		Lighting.GlobalShadows = s.GlobalShadows
+		Lighting.ShadowSoftness = s.ShadowSoftness
+		Lighting.EnvironmentDiffuseScale = s.EnvironmentDiffuseScale
+		Lighting.EnvironmentSpecularScale = s.EnvironmentSpecularScale
+		local dof = Lighting:FindFirstChildOfClass("DepthOfFieldEffect")
+		if dof and s.DepthOfField then
+			r:SetAttribute("DoF_FarIntensity", dof.FarIntensity)
+			r:SetAttribute("DoF_InFocusRadius", dof.InFocusRadius)
+			for k, v in s.DepthOfField do
+				dof[k] = v
+			end
+		end
+		print("[MejorasMundo] Luz fija lista")
+	end)
+end
+
+------------------------------------------------------------------------------
+-- 3. Fuegos: partículas en vez del cono y el Fire de Roblox
+------------------------------------------------------------------------------
+local TEX_FUEGO = "rbxasset://textures/particles/fire_main.dds"
+local TEX_CHISPA = "rbxasset://textures/particles/sparkles_main.dds"
+local TEX_HUMO = "rbxasset://textures/particles/smoke_main.dds"
+local LUZ_COLOR = C(255, 178, 112) -- ámbar, menos naranja que antes (255,150,70)
+
+local function ns(points)
+	local k = {}
+	for _, p in points do
+		table.insert(k, NumberSequenceKeypoint.new(p[1], p[2]))
+	end
+	return NumberSequence.new(k)
+end
+
+local function emisores(padre: Instance, S: number)
+	-- S = tamaño del fuego (Fire.Size): antorcha ~2, brasero ~4, pebetero ~6
+	local llama = Instance.new("ParticleEmitter")
+	llama.Name = "Llama"
+	llama.Texture = TEX_FUEGO
+	llama.LightEmission = 1
+	llama.LightInfluence = 0
+	llama.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, C(255, 214, 140)),
+		ColorSequenceKeypoint.new(0.35, C(255, 150, 60)),
+		ColorSequenceKeypoint.new(1, C(190, 60, 25)),
+	})
+	llama.Size = ns({ { 0, 0.30 * S }, { 0.4, 0.26 * S }, { 1, 0.04 * S } })
+	llama.Transparency = ns({ { 0, 1 }, { 0.12, 0.2 }, { 0.65, 0.45 }, { 1, 1 } })
+	llama.Lifetime = NumberRange.new(0.35, 0.65)
+	llama.Rate = 26
+	llama.Speed = NumberRange.new(0.5 * S, 0.9 * S)
+	llama.Acceleration = Vector3.new(0, 0.8 * S, 0)
+	llama.Drag = 1.5
+	llama.SpreadAngle = Vector2.new(9, 9)
+	llama.Rotation = NumberRange.new(0, 360)
+	llama.RotSpeed = NumberRange.new(-70, 70)
+	llama.EmissionDirection = Enum.NormalId.Top
+	llama.ZOffset = 0.1
+	llama.Parent = padre
+
+	local nucleo = llama:Clone()
+	nucleo.Name = "Nucleo"
+	nucleo.Color = ColorSequence.new(C(255, 236, 190), C(255, 170, 80))
+	nucleo.Size = ns({ { 0, 0.16 * S }, { 1, 0.03 * S } })
+	nucleo.Lifetime = NumberRange.new(0.25, 0.4)
+	nucleo.Rate = 18
+	nucleo.Speed = NumberRange.new(0.3 * S, 0.5 * S)
+	nucleo.ZOffset = 0.2
+	nucleo.Parent = padre
+
+	local chispas = Instance.new("ParticleEmitter")
+	chispas.Name = "Chispas"
+	chispas.Texture = TEX_CHISPA
+	chispas.LightEmission = 1
+	chispas.LightInfluence = 0
+	chispas.Color = ColorSequence.new(C(255, 200, 110), C(255, 110, 40))
+	chispas.Size = ns({ { 0, 0.05 * S }, { 1, 0 } })
+	chispas.Transparency = ns({ { 0, 0 }, { 1, 1 } })
+	chispas.Lifetime = NumberRange.new(0.8, 1.6)
+	chispas.Rate = 2.5
+	chispas.Speed = NumberRange.new(0.8 * S, 1.6 * S)
+	chispas.Acceleration = Vector3.new(0, 0.4 * S, 0)
+	chispas.Drag = 2
+	chispas.SpreadAngle = Vector2.new(25, 25)
+	chispas.EmissionDirection = Enum.NormalId.Top
+	chispas.Parent = padre
+
+	local humo = Instance.new("ParticleEmitter")
+	humo.Name = "Humo"
+	humo.Texture = TEX_HUMO
+	humo.LightInfluence = 1
+	humo.Color = ColorSequence.new(C(70, 64, 58), C(110, 104, 98))
+	humo.Size = ns({ { 0, 0.3 * S }, { 1, 1.4 * S } })
+	humo.Transparency = ns({ { 0, 1 }, { 0.15, 0.86 }, { 1, 1 } })
+	humo.Lifetime = NumberRange.new(3, 5)
+	humo.Rate = 2
+	humo.Speed = NumberRange.new(0.6 * S, 1 * S)
+	humo.Drag = 0.6
+	humo.SpreadAngle = Vector2.new(8, 8)
+	humo.Rotation = NumberRange.new(0, 360)
+	humo.RotSpeed = NumberRange.new(-15, 15)
+	humo.EmissionDirection = Enum.NormalId.Top
+	humo.Parent = padre
+end
+
+-- Sube las llamas a la boca del fogón/brasero: el Fire de Roblox subía varios studs,
+-- las partículas no, y quedaban escondidas dentro de la pieza. Busca con un rayo hacia
+-- abajo la superficie visible más alta del mueble justo encima del punto del fuego y
+-- pone ahí un Attachment "LlamaFX" con los emisores. Se puede correr varias veces.
+local NOMBRES_FX = { Llama = true, Nucleo = true, Chispas = true, Humo = true }
+
+local function ajustarLlamas(opciones)
+	opciones = opciones or {}
+	local maxSubida = opciones.MaxSubida or 5
+	local n, subidas = 0, 0
+	for _, llama in workspace:GetDescendants() do
+		if llama:IsA("ParticleEmitter") and llama.Name == "Llama" then
+			local att = llama.Parent
+			if att:IsA("Attachment") and att.Name ~= "LlamaFX" and att.Parent:IsA("BasePart") then
+				n += 1
+				local mueble = att:FindFirstAncestorOfClass("Model")
+				local visibles = {}
+				if mueble then
+					for _, p in mueble:GetDescendants() do
+						if p:IsA("BasePart") and p.Transparency < 0.95 and string.sub(p.Name, 1, 5) ~= "Fuego" then
+							table.insert(visibles, p)
+						end
+					end
+				end
+				local base = att.WorldPosition
+				local y = base.Y
+				if #visibles > 0 then
+					local rp = RaycastParams.new()
+					rp.FilterType = Enum.RaycastFilterType.Include
+					rp.FilterDescendantsInstances = visibles
+					local hit = workspace:Raycast(base + Vector3.new(0, maxSubida + 0.5, 0), Vector3.new(0, -(maxSubida + 1), 0), rp)
+					if hit and hit.Position.Y > y then
+						y = hit.Position.Y + 0.05
+					end
+				end
+				local fx = Instance.new("Attachment")
+				fx.Name = "LlamaFX"
+				fx.Parent = att.Parent
+				fx.WorldPosition = Vector3.new(base.X, y, base.Z)
+				for _, e in att:GetChildren() do
+					if e:IsA("ParticleEmitter") and NOMBRES_FX[e.Name] then
+						e.Parent = fx
+					end
+				end
+				if y > base.Y + 0.1 then
+					subidas += 1
+				end
+			end
+		end
+	end
+	print(string.format("[MejorasMundo] Llamas: %d revisadas, %d subidas a la boca del mueble", n, subidas))
+end
+
+function M.AjustarLlamas(opciones)
+	grabar("Llamas", function()
+		ajustarLlamas(opciones)
+	end)
+end
+
+function M.Fuegos(opciones)
+	opciones = opciones or {}
+	local sombrasDesde = opciones.SombrasDesde or 5 -- solo fuegos grandes (Size >= 5) dan sombra
+	grabar("Fuegos", function()
+		local r = respaldo("Fuegos")
+		local n, conos, luces = 0, 0, 0
+		for _, fire in workspace:GetDescendants() do
+			if fire:IsA("Fire") then
+				local padre = fire.Parent
+				local S = math.clamp(fire.Size, 1.5, 8)
+				local mueble = fire:FindFirstAncestorOfClass("Model")
+				-- respaldo del Fire y el Smoke (con su ruta)
+				local copia = fire:Clone()
+				copia:SetAttribute("Ruta", fire:GetFullName())
+				copia.Parent = r
+				local smoke = padre:FindFirstChildOfClass("Smoke")
+				if smoke then
+					smoke:Destroy()
+				end
+				if not padre:FindFirstChild("Llama") then
+					emisores(padre, S)
+				end
+				local encendido = fire.Enabled
+				for _, e in padre:GetChildren() do
+					if e:IsA("ParticleEmitter") then
+						e.Enabled = encendido
+					end
+				end
+				fire:Destroy()
+				n += 1
+				-- el cono amarillo: invisible para siempre
+				if mueble then
+					for _, p in mueble:GetDescendants() do
+						if p:IsA("BasePart") and string.sub(p.Name, 1, 5) == "Fuego" then
+							p:SetAttribute("TranspOrig", 1)
+							p.Transparency = 1
+							conos += 1
+						end
+					end
+				end
+				-- la luz: ámbar suave, menos alcance, sin sombra salvo fuegos grandes
+				for _, l in padre:GetChildren() do
+					if l:IsA("PointLight") then
+						if l:GetAttribute("BrilloOrig") == nil then
+							l:SetAttribute("BrilloOrig", l.Brightness)
+							l:SetAttribute("RangoOrig", l.Range)
+						end
+						local base = (l:GetAttribute("BrilloBase") or l.Brightness) * 0.7
+						l.Color = LUZ_COLOR
+						l.Brightness = base
+						l:SetAttribute("BrilloBase", base)
+						l.Range = math.max(10, l.Range * 0.75)
+						l.Shadows = S >= sombrasDesde
+						luces += 1
+					end
+				end
+			end
+		end
+		ajustarLlamas()
+		print(string.format("[MejorasMundo] Fuegos: %d con partículas nuevas, %d conos ocultos, %d luces ajustadas", n, conos, luces))
+	end)
+end
+
+-- Quita la sombra a todas las luces de fuego (más FPS). M.SombrasFuego(false)
+function M.SombrasFuego(activar: boolean)
+	local n = 0
+	for _, l in CollectionService:GetTagged("LuzFuego") do
+		if l:IsA("Light") then
+			l.Shadows = activar
+			n += 1
+		end
+	end
+	print("[MejorasMundo] Sombras de fuego " .. (if activar then "activadas" else "quitadas") .. " en " .. n .. " luces")
+end
+
+------------------------------------------------------------------------------
+-- 4. Árboles
+------------------------------------------------------------------------------
+local function arboles(): { Model }
+	local lista = {}
+	local det = workspace:FindFirstChild("TenochtitlanDetalles")
+	if not det then
+		return lista
+	end
+	for _, g in det:GetChildren() do
+		if string.sub(g.Name, 1, 7) == "Arboles" then
+			for _, a in g:GetChildren() do
+				if a:IsA("Model") then
+					table.insert(lista, a)
+				end
+			end
+		end
+	end
+	return lista
+end
+
+local function suelo(x: number, z: number, desdeY: number, ignorar: { Instance }): RaycastResult?
+	local p = RaycastParams.new()
+	p.FilterType = Enum.RaycastFilterType.Exclude
+	p.FilterDescendantsInstances = ignorar
+	p.IgnoreWater = false
+	return workspace:Raycast(Vector3.new(x, desdeY, z), Vector3.new(0, -200, 0), p)
+end
+
+function M.Arboles(opciones)
+	opciones = opciones or {}
+	local margen = opciones.Margen or 5 -- studs entre el árbol y el agua
+	grabar("Arboles", function()
+		local r = respaldo("ArbolesQuitados")
+		local todos = arboles()
+		local det = workspace.TenochtitlanDetalles
+		local ignorar = { det:FindFirstChild("Arboles"), det:FindFirstChild("ArbolesCalzadas"), det:FindFirstChild("ArbolesPlaza"), det:FindFirstChild("Hojas") }
+		-- a) flotantes: debajo del tronco hay agua o un hueco de más de 3 studs
+		local quitados = 0
+		for _, a in todos do
+			local cf, size = a:GetBoundingBox()
+			local base = cf.Position.Y - size.Y / 2
+			local hit = suelo(cf.Position.X, cf.Position.Z, base + size.Y * 0.4, ignorar)
+			local flota = (hit == nil) or hit.Material == Enum.Material.Water or (base - hit.Position.Y) > 3
+			if flota then
+				a:SetAttribute("Ruta", a:GetFullName())
+				a.Parent = r
+				quitados += 1
+			end
+		end
+		-- b) isla del recinto: cada árbol de ArbolesPlaza camina hacia el agua y se queda a "margen" studs
+		local movidos = 0
+		local plaza = det:FindFirstChild("ArbolesPlaza")
+		if plaza then
+			local minX, maxX, minZ, maxZ = math.huge, -math.huge, math.huge, -math.huge
+			for _, a in plaza:GetChildren() do
+				local p = a:GetPivot().Position
+				minX, maxX = math.min(minX, p.X), math.max(maxX, p.X)
+				minZ, maxZ = math.min(minZ, p.Z), math.max(maxZ, p.Z)
+			end
+			for _, a in plaza:GetChildren() do
+				if a:IsA("Model") then
+					local cf, size = a:GetBoundingBox()
+					local p = cf.Position
+					-- lado más cercano de la hilera = hacia dónde está el agua
+					local d = { { p.X - minX, Vector3.new(-1, 0, 0) }, { maxX - p.X, Vector3.new(1, 0, 0) }, { p.Z - minZ, Vector3.new(0, 0, -1) }, { maxZ - p.Z, Vector3.new(0, 0, 1) } }
+					table.sort(d, function(u, v) return u[1] < v[1] end)
+					local dir = d[1][2]
+					local base = p.Y - size.Y / 2
+					local h0 = suelo(p.X, p.Z, base + 10, ignorar)
+					if h0 and h0.Material ~= Enum.Material.Water then
+						local y0 = h0.Position.Y
+						local paso, borde = 1, nil
+						for t = 1, 60, paso do
+							local q = p + dir * t
+							local h = suelo(q.X, q.Z, y0 + 10, ignorar)
+							if not h or h.Material == Enum.Material.Water or h.Material == Enum.Material.Mud or (y0 - h.Position.Y) > 1.5 then
+								borde = t
+								break
+							end
+						end
+						if borde and borde - margen > 0.5 then
+							a:PivotTo(a:GetPivot() + dir * (borde - margen))
+							movidos += 1
+						end
+					end
+				end
+			end
+		end
+		print(string.format("[MejorasMundo] Árboles: %d flotantes quitados (en _Respaldo_Mundo/ArbolesQuitados), %d de la isla acercados a la orilla", quitados, movidos))
+	end)
+end
+
+------------------------------------------------------------------------------
+-- 5. Orilla de la isla del recinto
+------------------------------------------------------------------------------
+function M.Orilla(opciones)
+	opciones = opciones or {}
+	local color = opciones.Color or C(122, 110, 96) -- gris-café
+	local t = workspace.Terrain
+	-- caja de la isla a partir de las hileras de árboles (están ~13 studs adentro de la orilla)
+	local plaza = workspace.TenochtitlanDetalles:FindFirstChild("ArbolesPlaza")
+	local minX, maxX, minZ, maxZ = 448, 2016, -224, 1356
+	if plaza then
+		minX, maxX, minZ, maxZ = math.huge, -math.huge, math.huge, -math.huge
+		for _, a in plaza:GetChildren() do
+			local p = a:GetPivot().Position
+			minX, maxX = math.min(minX, p.X), math.max(maxX, p.X)
+			minZ, maxZ = math.min(minZ, p.Z), math.max(maxZ, p.Z)
+		end
+	end
+	local pad = 48
+	local function al4(v) return math.floor(v / 4) * 4 end
+	-- nivel del agua: rayo en el lago, fuera de la isla
+	local rp = RaycastParams.new()
+	rp.FilterType = Enum.RaycastFilterType.Include
+	rp.FilterDescendantsInstances = { t }
+	rp.IgnoreWater = false
+	local aguaY = 48
+	local hitAgua = workspace:Raycast(Vector3.new(minX - 150, 400, (minZ + maxZ) / 2), Vector3.new(0, -600, 0), rp)
+	if hitAgua and hitAgua.Material == Enum.Material.Water then
+		aguaY = hitAgua.Position.Y
+	end
+	local y0, y1 = al4(aguaY - 40), al4(aguaY + 24)
+	local x0, x1 = al4(minX - pad), al4(maxX + pad) + 4
+	local z0, z1 = al4(minZ - pad), al4(maxZ + pad) + 4
+	local banda = opciones.Banda or 14 -- studs alrededor de la caja de árboles donde se busca la orilla
+	local bx0, bx1, bz0, bz1 = minX - banda, maxX + banda, minZ - banda, maxZ + banda
+	grabar("Orilla", function()
+		local r = respaldo("Orilla")
+		r:SetAttribute("AguaY", aguaY)
+		t:SetMaterialColor(Enum.Material.Cobblestone, color)
+		local piedra, lodo, columnas = 0, 0, 0
+		local TILE = 128
+		local function esAgua(m) return m == Enum.Material.Water or m == Enum.Material.Air end
+		for tx = x0, x1 - 1, TILE do
+			for tz = z0, z1 - 1, TILE do
+				-- un vóxel extra por lado para ver a los vecinos
+				local ax, az = tx - 4, tz - 4
+				local reg = Region3.new(Vector3.new(ax, y0, az), Vector3.new(math.min(tx + TILE, x1) + 4, y1, math.min(tz + TILE, z1) + 4))
+				local mats, occ = t:ReadVoxels(reg, 4)
+				local sx, sy, sz = mats.Size.X, mats.Size.Y, mats.Size.Z
+				-- altura del suelo (índice del vóxel sólido más alto) por columna
+				local top = {}
+				for x = 1, sx do
+					top[x] = {}
+					for z = 1, sz do
+						local h = 0
+						for y = sy, 1, -1 do
+							if occ[x][y][z] > 0.05 and not esAgua(mats[x][y][z]) then
+								h = y
+								break
+							end
+						end
+						top[x][z] = h
+					end
+				end
+				local function cy(y) return y0 + (y - 0.5) * 4 end
+				local function tierra(x, z) return top[x][z] > 0 and cy(top[x][z]) > aguaY + 2 end
+				local cambio = false
+				for x = 2, sx - 1 do
+					local wx = ax + (x - 0.5) * 4
+					for z = 2, sz - 1 do
+						local wz = az + (z - 0.5) * 4
+						local enBanda = wx >= bx0 and wx <= bx1 and wz >= bz0 and wz <= bz1
+						if enBanda and tierra(x, z) then
+							local orilla = false
+							for dx = -1, 1 do
+								for dz = -1, 1 do
+									if not tierra(x + dx, z + dz) then
+										orilla = true
+									end
+								end
+							end
+							if orilla then
+								columnas += 1
+								for y = 1, top[x][z] do
+									local m = mats[x][y][z]
+									if occ[x][y][z] > 0.05 and not esAgua(m) then
+										if cy(y) <= aguaY + 1 then
+											if m ~= Enum.Material.Mud then mats[x][y][z] = Enum.Material.Mud; lodo += 1 end
+										elseif m ~= Enum.Material.Cobblestone then
+											mats[x][y][z] = Enum.Material.Cobblestone
+											piedra += 1
+										end
+										cambio = true
+									end
+								end
+							end
+						end
+					end
+				end
+				if cambio then
+					t:WriteVoxels(reg, 4, mats, occ)
+				end
+			end
+		end
+		print(string.format("[MejorasMundo] Orilla: %d columnas de orilla, %d vóxeles a piedra gris-café y %d a lodo (agua en Y %.1f)", columnas, piedra, lodo, aguaY))
+	end)
+end
+
+------------------------------------------------------------------------------
+-- 6. Antorchas de pared (datos: DatosAntorchas, de los planos)
+------------------------------------------------------------------------------
+local function buscarRuta(ruta: string): Instance?
+	local cur: Instance? = workspace
+	for parte in string.gmatch(ruta, "[^/]+") do
+		cur = cur and cur:FindFirstChild(parte)
+	end
+	return cur
+end
+
+function M.Antorchas(opciones)
+	opciones = opciones or {}
+	local alto = opciones.Alto or 6.5 -- studs sobre el piso
+	local rango = opciones.Rango or 14
+	local brillo = opciones.Brillo or 0.75
+	local sombras = opciones.Sombras == true
+	local soloLetra = opciones.Letra -- p. ej. "N" para probar en una sola casa
+	local aprobados = ServerStorage:FindFirstChild("MUEBLES APROBADOS")
+	local plantilla = aprobados and aprobados:FindFirstChild("Mueble_Antorcha_Pared")
+	if not plantilla then
+		warn("[MejorasMundo] Falta ServerStorage/MUEBLES APROBADOS/Mueble_Antorcha_Pared")
+		return
+	end
+	local datos = require(script.DatosAntorchas)
+	grabar("Antorchas", function()
+		local total, avisos = 0, 0
+		for _, casa in datos do
+			if soloLetra and casa.letra ~= soloLetra then
+				continue
+			end
+			local modelo = workspace:FindFirstChild("Casas") and workspace.Casas:FindFirstChild("CASA_" .. casa.letra) or buscarRuta(casa.ruta)
+			if not modelo then
+				warn("[MejorasMundo] No encontré la casa " .. casa.ruta)
+				continue
+			end
+			local carpeta = modelo:FindFirstChild("Antorchas")
+			if carpeta then
+				carpeta:Destroy() -- se vuelven a poner (así se puede correr de nuevo tras ajustar)
+			end
+			carpeta = Instance.new("Folder")
+			carpeta.Name = "Antorchas"
+			carpeta.Parent = modelo
+			for _, a in casa.antorchas do
+				local n = Vector3.new(a.nx, 0, a.nz)
+				local pos = Vector3.new(a.x, a.y, a.z)
+				-- piso real: rayo hacia abajo un poco adentro del cuarto
+				local p = RaycastParams.new()
+				p.FilterType = Enum.RaycastFilterType.Exclude
+				p.FilterDescendantsInstances = { carpeta }
+				local desde = pos + n * 1.5 + Vector3.new(0, 2, 0)
+				local hit = workspace:Raycast(desde, Vector3.new(0, -14, 0), p)
+				if hit then
+					pos = Vector3.new(pos.X, hit.Position.Y + alto, pos.Z)
+				else
+					avisos += 1
+					warn(string.format("[MejorasMundo] CASA_%s antorcha %s %d: no encontré piso, queda a la altura del plano", casa.letra, a.tipo, a.n))
+				end
+				local t = plantilla:Clone()
+				t.Name = string.format("Antorcha_%s_%d", if a.tipo == "puerta" then "Puerta" else "Dentro", a.n)
+				local tex = t:FindFirstChild("Antorcha_Pared_Tex") or t.PrimaryPart
+				local quiero = CFrame.lookAt(pos, pos + n)
+				t:PivotTo(quiero * tex.CFrame:ToObjectSpace(t:GetPivot()))
+				for _, d in t:GetDescendants() do
+					if d:IsA("PointLight") then
+						d.Color = LUZ_COLOR
+						d.Range = rango
+						d.Brightness = brillo
+						d:SetAttribute("BrilloBase", brillo)
+						d.Shadows = sombras
+					elseif d:IsA("BasePart") then
+						d.CastShadow = false
+					end
+				end
+				t.Parent = carpeta
+				total += 1
+			end
+		end
+		print(string.format("[MejorasMundo] Antorchas: %d puestas (%d avisos). Corre M.Fuegos() después para darles llama de partículas.", total, avisos))
+	end)
+end
+
+------------------------------------------------------------------------------
+-- 7. CASA_A .. CASA_N
+------------------------------------------------------------------------------
+function M.Casas()
+	local datos = require(script.DatosAntorchas)
+	grabar("Casas", function()
+		local destino = workspace:FindFirstChild("Casas")
+		if not destino then
+			destino = Instance.new("Folder")
+			destino.Name = "Casas"
+			destino.Parent = workspace
+		end
+		local carpetasViejas = {}
+		for _, casa in datos do
+			local modelo = buscarRuta(casa.ruta)
+			if modelo then
+				local padre = modelo.Parent
+				modelo:SetAttribute("NombreOriginal", modelo.Name)
+				modelo:SetAttribute("Letra", casa.letra)
+				modelo.Name = "CASA_" .. casa.letra
+				modelo.Parent = destino
+				CollectionService:AddTag(modelo, "House")
+				if padre ~= workspace then
+					carpetasViejas[padre] = true
+				end
+			elseif not destino:FindFirstChild("CASA_" .. casa.letra) then
+				warn("[MejorasMundo] No encontré " .. casa.ruta)
+			end
+		end
+		for carpeta in carpetasViejas do
+			if #carpeta:GetChildren() == 0 then
+				carpeta:Destroy()
+			end
+		end
+		print("[MejorasMundo] Casas renombradas CASA_A..CASA_N en Workspace.Casas (atributo NombreOriginal con el nombre de antes)")
+	end)
+end
+
+return M
