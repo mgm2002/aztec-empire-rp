@@ -407,32 +407,68 @@ function M.Orilla(opciones)
 	local y0, y1 = al4(aguaY - 40), al4(aguaY + 24)
 	local x0, x1 = al4(minX - pad), al4(maxX + pad) + 4
 	local z0, z1 = al4(minZ - pad), al4(maxZ + pad) + 4
+	local banda = opciones.Banda or 14 -- studs alrededor de la caja de árboles donde se busca la orilla
+	local bx0, bx1, bz0, bz1 = minX - banda, maxX + banda, minZ - banda, maxZ + banda
 	grabar("Orilla", function()
 		local r = respaldo("Orilla")
 		r:SetAttribute("AguaY", aguaY)
 		t:SetMaterialColor(Enum.Material.Cobblestone, color)
-		local piedra, lodo = 0, 0
+		local piedra, lodo, columnas = 0, 0, 0
 		local TILE = 128
+		local function esAgua(m) return m == Enum.Material.Water or m == Enum.Material.Air end
 		for tx = x0, x1 - 1, TILE do
 			for tz = z0, z1 - 1, TILE do
-				local reg = Region3.new(Vector3.new(tx, y0, tz), Vector3.new(math.min(tx + TILE, x1), y1, math.min(tz + TILE, z1)))
+				-- un vóxel extra por lado para ver a los vecinos
+				local ax, az = tx - 4, tz - 4
+				local reg = Region3.new(Vector3.new(ax, y0, az), Vector3.new(math.min(tx + TILE, x1) + 4, y1, math.min(tz + TILE, z1) + 4))
 				local mats, occ = t:ReadVoxels(reg, 4)
 				local sx, sy, sz = mats.Size.X, mats.Size.Y, mats.Size.Z
-				local cambio = false
+				-- altura del suelo (índice del vóxel sólido más alto) por columna
+				local top = {}
 				for x = 1, sx do
-					for y = 1, sy do
-						-- centro del vóxel en Y
-						local cy = y0 + (y - 0.5) * 4
-						for z = 1, sz do
-							if mats[x][y][z] == Enum.Material.Basalt then
-								if cy <= aguaY + 1 then
-									mats[x][y][z] = Enum.Material.Mud
-									lodo += 1
-								else
-									mats[x][y][z] = Enum.Material.Cobblestone
-									piedra += 1
+					top[x] = {}
+					for z = 1, sz do
+						local h = 0
+						for y = sy, 1, -1 do
+							if occ[x][y][z] > 0.05 and not esAgua(mats[x][y][z]) then
+								h = y
+								break
+							end
+						end
+						top[x][z] = h
+					end
+				end
+				local function cy(y) return y0 + (y - 0.5) * 4 end
+				local function tierra(x, z) return top[x][z] > 0 and cy(top[x][z]) > aguaY + 2 end
+				local cambio = false
+				for x = 2, sx - 1 do
+					local wx = ax + (x - 0.5) * 4
+					for z = 2, sz - 1 do
+						local wz = az + (z - 0.5) * 4
+						local enBanda = wx >= bx0 and wx <= bx1 and wz >= bz0 and wz <= bz1
+						if enBanda and tierra(x, z) then
+							local orilla = false
+							for dx = -1, 1 do
+								for dz = -1, 1 do
+									if not tierra(x + dx, z + dz) then
+										orilla = true
+									end
 								end
-								cambio = true
+							end
+							if orilla then
+								columnas += 1
+								for y = 1, top[x][z] do
+									local m = mats[x][y][z]
+									if occ[x][y][z] > 0.05 and not esAgua(m) then
+										if cy(y) <= aguaY + 1 then
+											if m ~= Enum.Material.Mud then mats[x][y][z] = Enum.Material.Mud; lodo += 1 end
+										elseif m ~= Enum.Material.Cobblestone then
+											mats[x][y][z] = Enum.Material.Cobblestone
+											piedra += 1
+										end
+										cambio = true
+									end
+								end
 							end
 						end
 					end
@@ -442,7 +478,7 @@ function M.Orilla(opciones)
 				end
 			end
 		end
-		print(string.format("[MejorasMundo] Orilla: %d vóxeles de basalto -> piedra gris-café y %d -> lodo (agua en Y %.1f)", piedra, lodo, aguaY))
+		print(string.format("[MejorasMundo] Orilla: %d columnas de orilla, %d vóxeles a piedra gris-café y %d a lodo (agua en Y %.1f)", columnas, piedra, lodo, aguaY))
 	end)
 end
 
