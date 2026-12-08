@@ -52,6 +52,9 @@ local es: { [string]: string } = {
 	LEADERBOARD_AGE = "Edad",
 	LEADERBOARD_CACAO = "Cacao",
 
+	HUD_CLOCK = "{hour}:{minute}",
+	INVENTORY_SOON = "El inventario completo llegará pronto",
+
 	-- Aviso de interacción (ProximityPrompt)
 	PROMPT_KEY = "[{key}]",
 	PROMPT_TEXT = "{action} {object}",

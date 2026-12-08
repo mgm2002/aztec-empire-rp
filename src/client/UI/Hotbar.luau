@@ -22,6 +22,8 @@ export type Hotbar = {
 	BaseSize: Vector2,
 	Count: number,
 	Slots: { GuiButton },
+	-- La última casilla es un "+" que abre el inventario completo (Max).
+	InventoryButton: GuiButton,
 	-- Imagen del objeto en la casilla ("" la deja vacía).
 	SetItem: (index: number, image: string) -> (),
 	-- Marca la casilla elegida (nil = ninguna).
@@ -165,8 +167,42 @@ function Hotbar.new(count: number): Hotbar
 		strokes[index] = stroke
 	end
 
+	-- Última casilla: "+" grande para abrir el inventario (Max). Se tapa el
+	-- número grabado en la imagen con el color de su placa de piedra.
+	local inventoryButton = slots[count]
+	icons[count].Visible = false
+	local plus = Kit.label({
+		Name = "Plus",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.55),
+		Size = UDim2.fromScale(0.8, 0.8),
+		Text = "+",
+		TextColor3 = Theme.Gold,
+		TextScaled = true,
+		TextStrokeTransparency = 0.2,
+		TextTruncate = Enum.TextTruncate.None,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		ZIndex = 4,
+	})
+	plus.Parent = inventoryButton
+	if useImage then
+		make("Frame", {
+			Name = "HideNumber",
+			BackgroundColor3 = Color3.fromRGB(100, 88, 72),
+			BorderSizePixel = 0,
+			Position = UDim2.fromScale(0.07, 0.04),
+			Size = UDim2.fromScale(0.21, 0.2),
+			ZIndex = 3,
+		}, { Kit.corner(3) }).Parent = inventoryButton
+	else
+		(inventoryButton:FindFirstChild("Number") :: TextLabel).Visible = false
+	end
+
 	local selected: number? = nil
 	local function select(index: number?)
+		if index == count then -- el "+" no se selecciona
+			return
+		end
 		selected = index
 		for i, stroke in strokes do
 			stroke.Enabled = i == index
@@ -174,6 +210,9 @@ function Hotbar.new(count: number): Hotbar
 		end
 	end
 	for index, button in slots do
+		if index == count then
+			continue
+		end
 		button.Activated:Connect(function()
 			select(if selected == index then nil else index)
 		end)
@@ -185,6 +224,7 @@ function Hotbar.new(count: number): Hotbar
 		BaseSize = base,
 		Count = count,
 		Slots = slots,
+		InventoryButton = inventoryButton,
 		SetItem = function(index: number, image: string)
 			local icon = icons[index]
 			if icon then

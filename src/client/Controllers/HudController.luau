@@ -6,6 +6,7 @@
 --                               se abre con el botón "Jugadores")
 --   pegado abajo a la izquierda retrato, vida, rol, edad, cacao y necesidades
 --   abajo al centro             barra de objetos (8 casillas; 6 en celular)
+--   entre panel y barra         la hora del juego (Lighting.ClockTime)
 --   junto al objeto             aviso de interacción "[E] Hablar con ..."
 --                               (todos los ProximityPrompt usan este estilo)
 --   debajo de las barras        los avisos del servidor
@@ -23,6 +24,7 @@
 -- cuando lleguen, el HUD se actualiza solo.
 
 local GuiService = game:GetService("GuiService")
+local Lighting = game:GetService("Lighting")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -223,6 +225,36 @@ function HudController.Start()
 		bar.Frame.Visible = false
 	end
 	local hotbar = hotbars[8]
+	for _, bar in hotbars do
+		bar.InventoryButton.Activated:Connect(function()
+			HudController.ShowToast(Strings.Get("INVENTORY_SOON"))
+		end)
+	end
+
+	------------------------------------------------------------- hora
+
+	-- Hora del juego con letra antigua, entre el panel y la barra (Max).
+	local clockScale = make("UIScale", {})
+	local clock = Kit.label({
+		Name = "Clock",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		FontFace = Theme.FontTitle,
+		Size = UDim2.fromOffset(120, 44),
+		TextColor3 = Theme.Gold,
+		TextScaled = true,
+		TextStrokeTransparency = 0.1,
+		TextTruncate = Enum.TextTruncate.None,
+		TextXAlignment = Enum.TextXAlignment.Center,
+	})
+	clockScale.Parent = clock
+	local function updateClock()
+		local time = Lighting.ClockTime
+		local hour = math.floor(time)
+		local minute = math.floor((time - hour) * 60)
+		clock.Text = Strings.Get("HUD_CLOCK", { hour = hour, minute = string.format("%02d", minute) })
+	end
+	Lighting:GetPropertyChangedSignal("ClockTime"):Connect(updateClock)
+	updateClock()
 
 	local numberKeys: { [Enum.KeyCode]: number } = {
 		[Enum.KeyCode.One] = 1, [Enum.KeyCode.Two] = 2, [Enum.KeyCode.Three] = 3, [Enum.KeyCode.Four] = 4,
@@ -274,7 +306,9 @@ function HudController.Start()
 			return
 		end
 		local index = numberKeys[input.KeyCode]
-		if index and index <= hotbar.Count then
+		if index == hotbar.Count then -- la última tecla abre el inventario
+			HudController.ShowToast(Strings.Get("INVENTORY_SOON"))
+		elseif index and index < hotbar.Count then
 			hotbar.Select(if hotbar.Selected() == index then nil else index)
 		end
 	end)
@@ -423,7 +457,7 @@ function HudController.Start()
 		IgnoreGuiInset = false, -- (0, 0) queda debajo de la barra de Roblox
 		ResetOnSpawn = false,
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
-	}, { topPanel, cacaoPanel, playerPanel, hotbars[8].Frame, hotbars[6].Frame, board.Frame, boardButton, toast } :: { any })
+	}, { topPanel, cacaoPanel, playerPanel, hotbars[8].Frame, hotbars[6].Frame, clock, board.Frame, boardButton, toast } :: { any })
 	if tab then
 		tab.Parent = gui
 	end
@@ -478,16 +512,24 @@ function HudController.Start()
 		local left = panel.BaseSize.X * playerScale.Scale + gap
 		local right = viewport.X - (if touch then viewport.X * 0.2 else 0) - gap
 		local halfRoom = math.min(viewport.X / 2 - left, right - viewport.X / 2)
-		local hotScale = math.max(0.3, math.min(scale * (if touch then 0.85 else 0.95), halfRoom * 2 / hotbar.BaseSize.X))
+		local hotScale = math.max(0.3, math.min(scale * (if touch then 0.95 else 1.05), halfRoom * 2 / hotbar.BaseSize.X))
 		local centerX = viewport.X / 2
 		hotbar.Scale.Scale = hotScale
 		hotbar.Frame.Position = UDim2.new(0, centerX, 1, 0)
+
+		-- Hora: centrada en el hueco entre el panel y la barra, a media
+		-- altura de la barra. Si el hueco es muy angosto se esconde.
+		local hotLeft = centerX - hotbar.BaseSize.X * hotScale / 2
+		local room = hotLeft - left
+		clockScale.Scale = math.min(scale, room / 130)
+		clock.Visible = clockScale.Scale >= 0.45
+		clock.Position = UDim2.new(0, (left + hotLeft) / 2, 1, -hotbar.BaseSize.Y * hotScale / 2)
 		action.Scale.Scale = scale * 0.7
 		actionGui.Size = UDim2.fromOffset(action.BaseSize.X * scale * 0.7, action.BaseSize.Y * scale * 0.7)
 
 		-- Tabla de jugadores: arriba a la derecha, fuera del espacio de las
 		-- barras del imperio.
-		local boardScale = math.min(scale * 1.1, (viewport.X * (1 - EMPIRE_SHARE) / 2 - 12) / board.BaseSize.X)
+		local boardScale = math.min(scale * 1.2, ((viewport.X - empire.BaseSize.X * top) / 2 - 12) / board.BaseSize.X)
 		if touch then
 			boardScale = math.min(boardScale, scale * 0.8)
 		end
