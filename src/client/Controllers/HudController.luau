@@ -292,10 +292,14 @@ function HudController.Start()
 	local dockLabels: { [string]: string } = {
 		House = "DOCK_HOUSE", Shop = "DOCK_SHOP", Laws = "DOCK_LAWS", Map = "DOCK_MAP",
 		Role = "DOCK_ROLE", Settings = "DOCK_SETTINGS", Help = "DOCK_HELP",
-		Avatar = "DOCK_AVATAR", Rewards = "DOCK_REWARDS",
+		Avatar = "DOCK_AVATAR", Rewards = "DOCK_REWARDS", Report = "DOCK_REPORT",
 	}
 	local topButtons = TopButtons.new()
 	local function onIconButton(id: string)
+		if id == "Inventory" then -- lo mismo que la casilla "+" de la barra
+			HudController.ShowToast(Strings.Get("INVENTORY_SOON"))
+			return
+		end
 		if id == "Favorite" then
 			-- Ventana de Roblox para agregar el juego a favoritos.
 			local ok = pcall(function()

@@ -158,6 +158,8 @@ local es: { [string]: string } = {
 	DOCK_FAVORITE = "Favorito",
 	DOCK_SETTINGS = "Ajustes",
 	DOCK_HELP = "Ayuda",
+	DOCK_INVENTORY = "Inventario",
+	DOCK_REPORT = "Reportar",
 	DOCK_SOON = "{name}: próximamente",
 
 	-- Aviso de interacción (ProximityPrompt)

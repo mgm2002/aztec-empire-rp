@@ -32,6 +32,8 @@ IconButton.INFO = {
 	Favorite = { Id = "Favorite", Emoji = "⭐", Key = "DOCK_FAVORITE" },
 	Settings = { Id = "Settings", Emoji = "⚙️", Key = "DOCK_SETTINGS" },
 	Help = { Id = "Help", Emoji = "❓", Key = "DOCK_HELP" },
+	Inventory = { Id = "Inventory", Emoji = "🧺", Key = "DOCK_INVENTORY" },
+	Report = { Id = "Report", Emoji = "⚠️", Key = "DOCK_REPORT" },
 } :: { [string]: Info }
 
 -- Devuelve el contenedor (Frame) y el botón que recibe los clics.

@@ -6,7 +6,7 @@
 --     de - y +. La flecha de la izquierda pliega toda la columna hacia la
 --     derecha (queda la flecha para volver a abrirla).
 --   * Botones con los iconos de Max y su nombre debajo: Casa, Tienda,
---     Leyes, Rol, Avatar y Premios (los demás van en UI/TopButtons).
+--     Leyes, Rol, Avatar, Premios e Inventario (los demás van en UI/TopButtons).
 --
 -- Si falta una imagen (ID vacío en UI/Assets), esa parte se dibuja por
 -- código (UI/Kit) y el botón usa un emoji provisional.
@@ -34,6 +34,8 @@ export type ButtonId =
 	| "Favorite"
 	| "Settings"
 	| "Help"
+	| "Inventory"
+	| "Report"
 
 export type RightDock = {
 	Frame: Frame,
@@ -51,9 +53,9 @@ local GAP = 8
 
 -- Botones de la columna (Favorito, Ayuda, Ajustes y Mapa van arriba de la
 -- tabla de jugadores, en UI/TopButtons). Cada uno lleva su nombre debajo.
-local BUTTONS: { ButtonId } = { "House" :: ButtonId, "Shop", "Laws", "Role", "Avatar", "Rewards" }
-local COLUMNS = 6
-local CELL = 44
+local BUTTONS: { ButtonId } = { "House" :: ButtonId, "Shop", "Laws", "Role", "Avatar", "Rewards", "Inventory" }
+local COLUMNS = 7
+local CELL = 40
 local PAD = (WIDTH - COLUMNS * CELL) / (COLUMNS - 1)
 
 -- Medidas tomadas sobre las imágenes recortadas de Max.

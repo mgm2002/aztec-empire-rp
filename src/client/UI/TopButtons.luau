@@ -1,13 +1,13 @@
 --!strict
 -- Fila de botones arriba de la tabla de jugadores (pedido de Max):
--- Favorito, Ayuda, Ajustes y Mapa, cada uno con su nombre debajo.
+-- Favorito, Ayuda, Ajustes, Mapa y Reportar (problema), cada uno con su nombre debajo.
 
 local Kit = require(script.Parent.Kit)
 local IconButton = require(script.Parent.IconButton)
 
 local make = Kit.make
 
-local ORDER = { "Favorite", "Help", "Settings", "Map" }
+local ORDER = { "Favorite", "Help", "Settings", "Map", "Report" }
 local CELL = 44
 local PAD = 6
 

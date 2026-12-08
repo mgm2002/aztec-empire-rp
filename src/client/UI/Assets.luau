@@ -44,5 +44,7 @@ return {
 		Favorite = "rbxassetid://96623207782983", -- icono_favorito.png
 		Settings = "rbxassetid://70446749920906", -- icono_ajustes.png
 		Help = "rbxassetid://139558373151020", -- icono_ayuda.png
+		Inventory = "", -- icono_inventario.png
+		Report = "", -- icono_problema.png
 	},
 }
