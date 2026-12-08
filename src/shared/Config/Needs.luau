@@ -5,6 +5,8 @@
 
 return {
 	Max = 100,
+	-- Por debajo de este valor el HUD pinta la barra de rojo.
+	WarnBelow = 25,
 	Bars = {
 		Hunger = { Every = 10, Amount = -1, DamageBelow = 5 },
 		Thirst = { Every = 8, Amount = -1, DamageBelow = 10 },

@@ -16,6 +16,7 @@ Remotes.Names = {
 	RequestAction = "cliente → servidor: pedir una acción con nombre y objetivo (comprar, trabajo, casa, dormir)",
 	Interact = "cliente → servidor: acción de la rueda hacia otro jugador",
 	RespondRequest = "cliente → servidor: aceptar o rechazar una solicitud",
+	ApprovalVote = "cliente → servidor: subir (+1) o bajar (-1) mi aprobación del Emperador",
 	EmperorCommand = "cliente → servidor: salario, tributo, nombrar, decreto (solo el Emperador)",
 	Notify = "servidor → cliente: aviso o decreto en pantalla",
 	PromptRequest = "servidor → cliente: mostrar una solicitud con Aceptar y Rechazar",
