@@ -40,7 +40,7 @@ local GODS_SLOT = { 425, 112, 1140, 232 }
 local REP_SLOT = { 1670, 112, 2365, 232 }
 
 local function newImageBars(): EmpireBars
-	local base = Vector2.new(560, math.floor(560 * IMAGE_H / IMAGE_W + 0.5))
+	local base = Vector2.new(760, math.floor(760 * IMAGE_H / IMAGE_W + 0.5))
 	local scale = make("UIScale", {})
 	local frame = make("ImageLabel", {
 		Name = "Empire",
@@ -73,10 +73,10 @@ local function newImageBars(): EmpireBars
 			ZIndex = 3,
 		})
 		make("UIPadding", {
-			PaddingBottom = UDim.new(0.2, 0),
+			PaddingBottom = UDim.new(0.1, 0),
 			PaddingLeft = UDim.new(0, 6),
 			PaddingRight = UDim.new(0, 6),
-			PaddingTop = UDim.new(0.2, 0),
+			PaddingTop = UDim.new(0.1, 0),
 		}).Parent = text
 		local track = make("Frame", {
 			Name = titleKey,

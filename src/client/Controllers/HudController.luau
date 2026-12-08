@@ -47,6 +47,7 @@ local HudController = {}
 
 local EMPIRE_MAX = 100
 local TOAST_SECONDS = 4
+local EMPIRE_SHARE = 0.56 -- parte del ancho que pueden ocupar las barras del imperio
 
 local roleByTeam: { [string]: any } = {}
 for _, role in Config.Roles.List do
@@ -316,8 +317,8 @@ function HudController.Start()
 		-- orilla de arriba de la pantalla.
 		local inset = GuiService:GetGuiInset()
 
-		-- Barras del imperio: pegadas arriba, máximo la mitad del ancho.
-		local top = math.min(scale, viewport.X * 0.5 / empire.BaseSize.X)
+		-- Barras del imperio: pegadas arriba, máximo 56% del ancho.
+		local top = math.min(scale, viewport.X * EMPIRE_SHARE / empire.BaseSize.X)
 		topScale.Scale = top
 		topPanel.Position = UDim2.new(0.5, 0, 0, -inset.Y)
 		toastScale.Scale = scale
@@ -358,8 +359,8 @@ function HudController.Start()
 		hotbar.Frame.Position = UDim2.new(0, centerX, 1, 0)
 
 		-- Tabla de jugadores: arriba a la derecha, fuera del espacio de las
-		-- barras del imperio (que ocupan hasta el 75% del ancho).
-		local boardScale = math.min(scale, (viewport.X * 0.25 - 12) / board.BaseSize.X)
+		-- barras del imperio.
+		local boardScale = math.min(scale, (viewport.X * (1 - EMPIRE_SHARE) / 2 - 12) / board.BaseSize.X)
 		if touch then
 			boardScale = math.min(boardScale, scale * 0.8)
 		end
