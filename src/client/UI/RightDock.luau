@@ -53,10 +53,12 @@ local GAP = 8
 
 -- Botones de la columna (Favorito, Ayuda, Ajustes y Mapa van arriba de la
 -- tabla de jugadores, en UI/TopButtons). Cada uno lleva su nombre debajo.
-local BUTTONS: { ButtonId } = { "House" :: ButtonId, "Shop", "Laws", "Role", "Avatar", "Rewards", "Inventory" }
-local COLUMNS = 7
-local CELL = 40
-local PAD = (WIDTH - COLUMNS * CELL) / (COLUMNS - 1)
+-- Orden (Max pidió uno más natural): lo tuyo primero (inventario, casa,
+-- tienda, avatar) y luego lo del imperio (rol, leyes, premios).
+local BUTTONS: { ButtonId } = { "Inventory" :: ButtonId, "House", "Shop", "Avatar", "Role", "Laws", "Rewards" }
+local COLUMNS = 4
+local CELL = IconButton.CELL
+local PAD = 8
 
 -- Medidas tomadas sobre las imágenes recortadas de Max.
 local FRAME_W, FRAME_H = 2085, 1700 -- marco del imperio

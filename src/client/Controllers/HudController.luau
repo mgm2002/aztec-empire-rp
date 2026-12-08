@@ -703,7 +703,7 @@ function HudController.Start()
 		local topButtonsY
 		if touch then
 			local playersWidth = 112 * boardButtonScale.Scale + 8
-			topButtons.Scale.Scale = math.min(scale, (sideRoom - playersWidth) / topButtons.BaseSize.X)
+			topButtons.Scale.Scale = math.min(scale, math.max(sideRoom - playersWidth, 60) / topButtons.BaseSize.X)
 			topButtons.Frame.Position = UDim2.new(1, -8 - playersWidth, 0, 2)
 			topButtonsY = math.max(6 + 32 * boardButtonScale.Scale, 2 + topButtons.BaseSize.Y * topButtons.Scale.Scale)
 		else
@@ -725,6 +725,10 @@ function HudController.Start()
 			-- Con la tabla abierta la columna se esconde (comparten el lado derecho).
 			dock.Frame.Visible = not boardOpen
 			dock.Scale.Scale = math.min(scale, viewport.Y * 0.55 / dockHeight)
+			-- Max: todos los iconos del mismo tamaño (arriba y abajo).
+			local iconScale = math.min(dock.Scale.Scale, topButtons.Scale.Scale)
+			dock.Scale.Scale = iconScale
+			topButtons.Scale.Scale = iconScale
 			dock.Frame.AnchorPoint = Vector2.new(1, 0.5)
 			dock.Frame.Position = UDim2.new(1, -8, 0.45, 0)
 		else
@@ -732,6 +736,10 @@ function HudController.Start()
 			local boardBottom = if boardOpen then boardY + board.BaseSize.Y * boardScale else 0
 			local dockRoom = viewport.Y - inset.Y - boardBottom - 24
 			dock.Scale.Scale = math.clamp(dockRoom / dockHeight, 0.4, scale)
+			-- Max: todos los iconos del mismo tamaño (arriba y abajo).
+			local iconScale = math.min(dock.Scale.Scale, topButtons.Scale.Scale)
+			dock.Scale.Scale = iconScale
+			topButtons.Scale.Scale = iconScale
 			dock.Frame.AnchorPoint = Vector2.new(1, 1)
 			dock.Frame.Position = UDim2.new(1, -12, 1, -12)
 		end

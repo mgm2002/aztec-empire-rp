@@ -19,6 +19,8 @@ export type Info = { Id: string, Emoji: string, Key: string }
 local IconButton = {}
 
 IconButton.LABEL = 15 -- alto del texto debajo del icono
+-- Mismo tamaño para todos los iconos del HUD (Max: +10%, antes 44).
+IconButton.CELL = 48
 
 -- Todos los botones de iconos del HUD.
 IconButton.INFO = {

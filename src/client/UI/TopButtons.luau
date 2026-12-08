@@ -7,8 +7,9 @@ local IconButton = require(script.Parent.IconButton)
 
 local make = Kit.make
 
-local ORDER = { "Favorite", "Help", "Settings", "Map", "Report" }
-local CELL = 44
+-- Orden: Mapa, Favorito, Reportar, Ayuda y Ajustes al final.
+local ORDER = { "Map", "Favorite", "Report", "Help", "Settings" }
+local CELL = IconButton.CELL
 local PAD = 6
 
 export type TopButtons = {
