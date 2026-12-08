@@ -31,19 +31,12 @@ local GameState = require(Shared.GameState)
 local PlayerState = require(Shared.PlayerState)
 local Strings = require(Shared.Strings)
 local Kit = require(script.Parent.Parent.UI.Kit)
+local PlayerPanel = require(script.Parent.Parent.UI.PlayerPanel)
 local Theme = require(script.Parent.Parent.UI.Theme)
 
 local make = Kit.make
 
 local HudController = {}
-
--- Necesidades chicas del panel del jugador (la energía tiene su barra grande).
-local SMALL_NEEDS = {
-	{ Id = "Hunger", Icon = "🌽" },
-	{ Id = "Thirst", Icon = "💧" },
-	{ Id = "Cleanliness", Icon = "🛁" },
-	{ Id = "Wisdom", Icon = "📜" },
-}
 
 local EMPIRE_MAX = 100
 local TOAST_SECONDS = 4
@@ -215,114 +208,15 @@ function HudController.Start()
 
 	------------------------------------------------- panel del jugador
 
-	local portrait = make("ImageLabel", {
-		Name = "Face",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		BackgroundColor3 = Theme.TurquoiseDark,
-		BorderSizePixel = 0,
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.new(1, -10, 1, -10),
-		ZIndex = 4,
-	}, { make("UICorner", { CornerRadius = UDim.new(1, 0) }) })
-	local medallion = make("Frame", {
-		Name = "Portrait",
-		AnchorPoint = Vector2.new(0, 0.5),
-		BackgroundColor3 = Theme.Gold,
-		BorderSizePixel = 0,
-		Position = UDim2.new(0, -8, 0.5, 0),
-		Size = UDim2.fromOffset(104, 104),
-		ZIndex = 3,
-	}, {
-		make("UICorner", { CornerRadius = UDim.new(1, 0) }),
-		make("UIStroke", { Color = Theme.StoneEdge, Thickness = 2.5 }),
-		make("UIGradient", {
-			Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(170, 130, 70)),
-			Rotation = 90,
-		}),
-		portrait,
-	})
-
-	local healthBar = Kit.bar(Theme.Health, 14)
-	healthBar.Track.Position = UDim2.fromOffset(106, 14)
-	healthBar.Track.Size = UDim2.new(1, -122, 0, 24)
-
-	local energyBar = Kit.bar(Theme.Needs.Energy, 13)
-	energyBar.Track.Position = UDim2.fromOffset(106, 43)
-	energyBar.Track.Size = UDim2.new(1, -150, 0, 20)
-
-	local roleDot = make("Frame", {
-		Name = "Dot",
-		AnchorPoint = Vector2.new(0, 0.5),
-		BackgroundColor3 = Theme.TextDim,
-		BorderSizePixel = 0,
-		Position = UDim2.new(0, 108, 0, 78),
-		Size = UDim2.fromOffset(10, 10),
-		ZIndex = 2,
-	}, { Kit.corner(5), make("UIStroke", { Color = Theme.StoneEdge, Thickness = 1 }) })
-	local roleLabel = Kit.label({
-		Name = "Role",
-		Position = UDim2.fromOffset(124, 68),
-		Size = UDim2.new(1, -140, 0, 20),
-		TextScaled = true,
-		ZIndex = 2,
-	})
-	make("UITextSizeConstraint", { MaxTextSize = 15, MinTextSize = 9 }).Parent = roleLabel
-
-	local needsRow = make("Frame", {
-		Name = "Needs",
-		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(106, 94),
-		Size = UDim2.new(1, -122, 0, 22),
-		ZIndex = 2,
-	}, {
-		make("UIListLayout", {
-			FillDirection = Enum.FillDirection.Horizontal,
-			HorizontalFlex = Enum.UIFlexAlignment.Fill,
-			Padding = UDim.new(0, 8),
-			SortOrder = Enum.SortOrder.LayoutOrder,
-		}),
-	})
-	local needBars: { [string]: Kit.Bar } = { Energy = energyBar }
-	for index, need in SMALL_NEEDS do
-		local bar = Kit.bar(Theme.Needs[need.Id], 10)
-		bar.Track.AnchorPoint = Vector2.new(0, 0.5)
-		bar.Track.Position = UDim2.new(0, 22, 0.5, 0)
-		bar.Track.Size = UDim2.new(1, -22, 0, 9)
-		make("Frame", {
-			Name = need.Id,
-			BackgroundTransparency = 1,
-			LayoutOrder = index,
-			Size = UDim2.new(0, 40, 1, 0),
-			ZIndex = 2,
-		}, {
-			Kit.label({
-				Name = "Icon",
-				Size = UDim2.new(0, 20, 1, 0),
-				Text = need.Icon,
-				TextSize = 16,
-				TextStrokeTransparency = 1,
-				TextTruncate = Enum.TextTruncate.None,
-				TextXAlignment = Enum.TextXAlignment.Center,
-				ZIndex = 2,
-			}),
-			bar.Track,
-		} :: { any }).Parent = needsRow
-		needBars[need.Id] = bar
-	end
-
-	local playerGreca = Kit.greca(9)
-	playerGreca.AnchorPoint = Vector2.new(0.5, 0.5)
-	playerGreca.Position = UDim2.new(0.5, 44, 0, 0)
-
-	local playerScale = make("UIScale", {})
-	local playerPanel = Kit.panel({
-		Name = "Player",
-		Size = UDim2.fromOffset(372, 126),
-	})
-	for _, child in
-		{ playerScale, medallion, healthBar.Track, energyBar.Track, roleDot, roleLabel, needsRow, playerGreca } :: { any }
-	do
-		child.Parent = playerPanel
+	local panel = PlayerPanel.new()
+	local playerPanel = panel.Frame
+	local playerScale = panel.Scale
+	-- Si el panel ya trae su casilla de cacao, sobra el de arriba a la derecha.
+	cacaoPanel.Visible = not panel.HasCacao
+	if panel.HasCacao then
+		cacaoDelta.AnchorPoint = Vector2.new(1, 1)
+		cacaoDelta.Position = UDim2.new(0.77, 0, 1, 8)
+		cacaoDelta.Parent = playerPanel
 	end
 
 	-------------------------------------------------------------- aviso
@@ -393,7 +287,7 @@ function HudController.Start()
 		cacaoScale.Scale = math.min(scale, 1)
 		cacaoPanel.Position = UDim2.new(1, -14, 0, if inset.Y > 0 then -inset.Y / 2 else 24)
 
-		playerScale.Scale = if touch then math.min(scale, viewport.X * 0.3 / 372) else scale
+		playerScale.Scale = if touch then math.min(scale, viewport.X * 0.3 / panel.BaseSize.X) else scale
 		if touch then
 			playerPanel.AnchorPoint = Vector2.new(0, 0)
 			playerPanel.Position = UDim2.fromOffset(16, 10)
@@ -443,11 +337,7 @@ function HudController.Start()
 		local team = player.Team
 		local role = if team then roleByTeam[team.Name] else nil
 		role = role or Config.Roles.ById[Config.Roles.StartingRole]
-		roleLabel.Text = Strings.Get("HUD_ROLE_AGE", {
-			role = Strings.Get(role.Name),
-			age = math.floor(PlayerState.Get(player, "Age")),
-		})
-		roleDot.BackgroundColor3 = role.Color
+		panel.SetRole(Strings.Get(role.Name), math.floor(PlayerState.Get(player, "Age")), role.Color)
 	end
 	player:GetPropertyChangedSignal("Team"):Connect(updateRole)
 	PlayerState.Changed(player, "Age"):Connect(updateRole)
@@ -460,6 +350,7 @@ function HudController.Start()
 	local function updateCacao()
 		local now = PlayerState.Get(player, "Cacao")
 		cacaoLabel.Text = Strings.Get("HUD_CACAO", { amount = formatNumber(now) })
+		panel.SetCacao(formatNumber(now))
 		if now ~= lastCacao then
 			local delta = now - lastCacao
 			local key = if delta > 0 then "CACAO_GAINED" else "CACAO_SPENT"
@@ -485,18 +376,11 @@ function HudController.Start()
 
 	-------------------------------------------------------- necesidades
 
-	for id, bar in needBars do
-		local info = (Config.Needs.Bars :: { [string]: any })[id]
+	for id, info in Config.Needs.Bars :: { [string]: any } do
 		local drains = info.Amount < 0 -- Wisdom sube, no avisa cuando está baja
 		local function update()
 			local value = PlayerState.Get(player, id)
-			Kit.setFill(bar, value / Config.Needs.Max)
-			local low = drains and value <= Config.Needs.WarnBelow
-			bar.Fill.BackgroundColor3 = if low then Theme.Bad else Theme.Needs[id]
-			if id == "Energy" then
-				local percent = math.floor(value / Config.Needs.Max * 100 + 0.5)
-				bar.Text.Text = Strings.Get("HUD_ENERGY", { value = percent })
-			end
+			panel.SetNeed(id, value, Config.Needs.Max, drains and value <= Config.Needs.WarnBelow)
 		end
 		PlayerState.Changed(player, id):Connect(update)
 		update()
@@ -517,16 +401,13 @@ function HudController.Start()
 		end
 		local function update()
 			local max = math.max(humanoid.MaxHealth, 1)
-			local health = math.clamp(humanoid.Health, 0, max)
-			Kit.setFill(healthBar, health / max)
-			healthBar.Fill.BackgroundColor3 = if health / max <= 0.25 then Theme.Bad else Theme.Health
-			healthBar.Text.Text = Strings.Get("HUD_HEALTH", { health = math.ceil(health), max = math.ceil(max) })
+			panel.SetHealth(math.clamp(humanoid.Health, 0, max), max)
 		end
 		table.insert(healthConnections, humanoid.HealthChanged:Connect(update))
 		table.insert(healthConnections, humanoid:GetPropertyChangedSignal("MaxHealth"):Connect(update))
 		update()
 	end
-	healthBar.Text.Text = Strings.Get("HUD_HEALTH", { health = 100, max = 100 })
+	panel.SetHealth(100, 100)
 	player.CharacterAdded:Connect(bindCharacter)
 
 	-- Retrato: la cara del avatar del jugador.
@@ -539,7 +420,7 @@ function HudController.Start()
 			)
 		end)
 		if ok and type(image) == "string" then
-			portrait.Image = image
+			panel.Portrait.Image = image
 		end
 	end)
 

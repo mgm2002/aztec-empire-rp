@@ -37,6 +37,7 @@ local es: { [string]: string } = {
 	HUD_HEALTH = "VIDA: {health}/{max}",
 	HUD_ENERGY = "ENERGÍA: {value}%",
 	HUD_ROLE_AGE = "{role} | {age} años",
+	HUD_AGE = "{age} años",
 }
 
 local current = es

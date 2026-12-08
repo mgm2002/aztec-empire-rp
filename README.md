@@ -67,6 +67,9 @@ src/client/            StarterPlayer > StarterPlayerScripts > Client
   Controllers/         un ModuleScript por pantalla o control (HudController, ...)
   UI/Theme.luau        colores y letra de todas las interfaces
   UI/Kit.luau          piezas de interfaz (panel de piedra, grecas, barras)
+  UI/PlayerPanel.luau  panel del jugador (con la imagen de Max o dibujado)
+  UI/Assets.luau       IDs de las imágenes subidas a Roblox
+assets/ui/             imágenes originales de la interfaz (se suben a Roblox a mano)
 ```
 
 Reglas:
