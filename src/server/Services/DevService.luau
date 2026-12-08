@@ -6,18 +6,89 @@
 --   /cacao 100    suma 100 cacao
 --   /cacao -30    gasta 30 cacao (falla si no alcanza)
 --   /estado       imprime en la consola tu cacao y el estado del servidor
+--
+-- Para probar el HUD mientras no existan los servicios de vida, edad,
+-- necesidades y roles (cuando existan, ellos mandan):
+--   /set Hunger 20   pone un atributo: Age, Hunger, Thirst, Energy, Cleanliness, Wisdom
+--   /vida 40         pone tu vida en 40
+--   /rol Noble       te pasa a un Team por su Id de Config.Roles (Emperor, Noble, Eagle...)
+--   /aviso           muestra un aviso de prueba arriba en la pantalla
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local Teams = game:GetService("Teams")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared.Config)
 local GameState = require(Shared.GameState)
+local PlayerState = require(Shared.PlayerState)
+local Net = require(script.Parent.Parent.Util.Net)
 local DataService = require(script.Parent.DataService)
 
 local DevService = {}
 
+-- Solo para pruebas: usa el Team del rol y lo crea si todavía no existe.
+local function setRole(player: Player, roleId: string): boolean
+	local role = Config.Roles.ById[roleId]
+	if not role then
+		return false
+	end
+	local team = Teams:FindFirstChild(role.Team)
+	if not team or not team:IsA("Team") then
+		local newTeam = Instance.new("Team")
+		newTeam.Name = role.Team
+		newTeam.TeamColor = BrickColor.new(role.Color)
+		newTeam.AutoAssignable = false
+		newTeam.Parent = Teams
+		team = newTeam
+	end
+	player.Team = team :: Team
+	return true
+end
+
+local function onHudCommand(player: Player, message: string): boolean
+	local name, valueText = string.match(message, "^/set%s+(%a+)%s+(%-?%d+)$")
+	if name and valueText then
+		if name ~= "Cacao" and (PlayerState.Defaults :: { [string]: number })[name] ~= nil then
+			player:SetAttribute(name, tonumber(valueText))
+			print(`[Dev] {player.Name}: {name} = {valueText}`)
+		else
+			print(`[Dev] /set no conoce "{name}". Usa Age, Hunger, Thirst, Energy, Cleanliness o Wisdom`)
+		end
+		return true
+	end
+
+	local healthText = string.match(message, "^/vida%s+(%d+)$")
+	if healthText then
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if humanoid then
+			humanoid.Health = math.clamp(tonumber(healthText) :: number, 1, humanoid.MaxHealth)
+			print(`[Dev] {player.Name}: vida = {humanoid.Health}`)
+		end
+		return true
+	end
+
+	local roleId = string.match(message, "^/rol%s+(%a+)$")
+	if roleId then
+		print(`[Dev] /rol {roleId} para {player.Name}: {if setRole(player, roleId) then "ok" else "ese rol no existe"}`)
+		return true
+	end
+
+	if message == "/aviso" then
+		Net.Fire(player, "Notify", "NOT_ENOUGH_CACAO")
+		return true
+	end
+
+	return false
+end
+
 local function onChatted(player: Player, message: string)
+	if onHudCommand(player, message) then
+		return
+	end
+
 	local amountText = string.match(message, "^/cacao%s+(%-?%d+)$")
 	if amountText then
 		local amount = tonumber(amountText) :: number
@@ -50,7 +121,7 @@ function DevService.Start()
 	for _, player in Players:GetPlayers() do
 		hook(player)
 	end
-	print("[Dev] Comandos de prueba activos: /cacao <n>, /estado")
+	print("[Dev] Comandos de prueba activos: /cacao <n>, /estado, /set <atributo> <n>, /vida <n>, /rol <Id>, /aviso")
 end
 
 return DevService

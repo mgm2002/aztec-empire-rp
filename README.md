@@ -53,6 +53,7 @@ src/shared/            ReplicatedStorage > Shared
   Config/              números del juego (roles, economía, necesidades, mundo)
   Remotes.luau         lista única de RemoteEvents
   GameState.luau       estado global (salario, tributo, precios, emperador)
+  PlayerState.luau     estado de cada jugador (atributos: cacao, edad, necesidades)
   Tags.luau            etiquetas que se ponen a las piezas del mapa
   Strings.luau         textos visibles por clave (para traducir después)
   Util/Signal.luau
@@ -63,7 +64,8 @@ src/server/            ServerScriptService > Server
   Util/Net.luau        escuchar RemoteEvents con límite de frecuencia
 src/client/            StarterPlayer > StarterPlayerScripts > Client
   init.client.luau     carga los controladores
-  Controllers/         un ModuleScript por pantalla o control
+  Controllers/         un ModuleScript por pantalla o control (HudController, ...)
+  UI/Theme.luau        colores y letra de todas las interfaces
 ```
 
 Reglas:
@@ -76,8 +78,9 @@ Reglas:
 ## Cómo probar en Studio
 
 1. Conecta Rojo (arriba) y pulsa **Prueba > Jugar**.
-2. En la ventana **Salida** deben salir: `Servidor listo con 2 servicios: DataService, DevService` y `Cliente listo con 1 controladores`.
+2. En la ventana **Salida** deben salir: `Servidor listo con 2 servicios: DataService, DevService` y `Cliente listo con 2 controladores`.
 3. En el chat escribe `/cacao 100`: el cacao del leaderboard sube a 100. `/cacao -30` lo baja a 70. `/estado` imprime el estado.
+4. Arriba a la izquierda aparece el HUD (rol, cacao, edad, vida y necesidades). Para moverlo a mano: `/set Hunger 20`, `/set Age 40`, `/vida 40`, `/rol Noble`, `/aviso`.
 4. Para que el cacao se guarde entre pruebas, activa **Archivo > Configuración del juego > Seguridad > Permitir acceso de Studio a los servicios de API**. Sin eso, ProfileStore avisa que no guarda y todo empieza en 0. Studio usa una tienda de datos aparte de la del juego publicado.
 
 ## Herramientas (`tools/`)
