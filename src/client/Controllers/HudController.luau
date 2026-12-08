@@ -243,6 +243,7 @@ function HudController.Start()
 	local dockLabels: { [string]: string } = {
 		House = "DOCK_HOUSE", Shop = "DOCK_SHOP", Laws = "DOCK_LAWS", Map = "DOCK_MAP",
 		Role = "DOCK_ROLE", Settings = "DOCK_SETTINGS", Help = "DOCK_HELP",
+		Avatar = "DOCK_AVATAR", Rewards = "DOCK_REWARDS",
 	}
 	dock.OnButton(function(id)
 		if id == "Favorite" then

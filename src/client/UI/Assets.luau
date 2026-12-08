@@ -24,4 +24,22 @@ return {
 	-- Barra angosta con esquinas turquesa y plumas: aviso de interacción
 	-- "[E] Hablar con el Sacerdote". Archivo: assets/ui/rotulo.png
 	ActionPrompt = "rbxassetid://81363201111159",
+	-- Columna derecha: marco con Tributo/Salario/Inflación y Aprobación
+	-- (assets/ui/marco_imperio.png) y barra con - y + (barra_aprobacion.png).
+	DockFrame = "",
+	ApprovalBar = "",
+	-- Iconos de los botones de la columna derecha (assets/ui/iconos/).
+	-- Vacío = emoji provisional.
+	Icons = {
+		House = "", -- icono_casa.png
+		Shop = "", -- icono_tienda.png
+		Laws = "", -- icono_leyes.png
+		Map = "", -- icono_mapa.png
+		Role = "", -- icono_rol.png
+		Avatar = "", -- icono_avatar.png
+		Rewards = "", -- icono_premios.png
+		Favorite = "", -- icono_favorito.png
+		Settings = "", -- icono_ajustes.png
+		Help = "", -- icono_ayuda.png
+	},
 }
