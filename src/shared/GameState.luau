@@ -19,6 +19,10 @@ GameState.Defaults = {
 	EmperorUserId = 0, -- 0 = nadie en el trono
 	GodsJoy = 80, -- Alegría de los Dioses, de 0 a 100
 	Reputation = 80, -- Reputación del Imperio, de 0 a 100
+	CycleOrigin = 0, -- hora del servidor (GetServerTimeNow) en que empezó el reloj; ver Shared.Clock
+	Weather = "Despejado", -- clima actual (Config.Weather.Looks)
+	WeatherDay = "Despejado", -- tipo de día que eligió el servidor al amanecer
+	Quake = false, -- true mientras tiembla
 }
 
 local FOLDER_NAME = "GameState"

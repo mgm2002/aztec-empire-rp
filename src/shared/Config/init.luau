@@ -3,7 +3,9 @@
 -- Los valores de cada sistema viven en los módulos hijos:
 --   Config.Roles    Teams, orden de sucesión, cupos y colores
 --   Config.Economy  salario, tributo, inflación y precios grandes
---   Config.Needs    necesidades y edad
+--   Config.Needs    necesidades, edad y enfermedad
+--   Config.Time     reloj del día y la noche, calendario azteca
+--   Config.Weather  clima del Valle de México
 -- Cambiar números aquí no requiere tocar el código de los sistemas.
 
 local Config = {
@@ -38,6 +40,8 @@ local Config = {
 	Roles = require(script.Roles),
 	Economy = require(script.Economy),
 	Needs = require(script.Needs),
+	Time = require(script.Time),
+	Weather = require(script.Weather),
 }
 
 return Config

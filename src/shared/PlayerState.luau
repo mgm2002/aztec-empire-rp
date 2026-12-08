@@ -21,7 +21,8 @@ PlayerState.Defaults = {
 	Thirst = Config.Needs.Max,
 	Energy = Config.Needs.Max,
 	Cleanliness = Config.Needs.Max,
-	Wisdom = 0, -- empieza vacía y sube con el tiempo
+	Wisdom = Config.Needs.Bars.Wisdom.Start, -- sube cada año y al estudiar
+	Sick = 0, -- 1 = enfermo (lo cura un Sumo Sacerdote)
 }
 
 function PlayerState.Get(player: Player, name: string): number

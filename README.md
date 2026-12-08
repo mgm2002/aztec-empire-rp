@@ -50,7 +50,9 @@ Este repositorio guarda el **código** del juego. El **mapa** (Terrain, edificio
 
 ```
 src/shared/            ReplicatedStorage > Shared
-  Config/              números del juego (roles, economía, necesidades, mundo)
+  Config/              números del juego (roles, economía, necesidades, mundo, reloj, clima)
+  Clock.luau           hora del mundo (día 7 min, noche 3 min), igual para todos
+  Calendar.luau        nombres aztecas del día y del año ("4 Ehécatl · Año 2 Ácatl")
   Remotes.luau         lista única de RemoteEvents
   GameState.luau       estado global (salario, tributo, precios, emperador)
   PlayerState.luau     estado de cada jugador (atributos: cacao, edad, necesidades)
@@ -59,12 +61,16 @@ src/shared/            ReplicatedStorage > Shared
   Util/Signal.luau
 src/server/            ServerScriptService > Server
   init.server.luau     carga los servicios (Init de todos, luego Start)
-  Services/            un ModuleScript por sistema (DataService, ...)
+  Services/            un ModuleScript por sistema:
+                         DataService (cacao y sabiduría guardados), TimeService (reloj y años),
+                         WeatherService (clima), LifeService (edad, necesidades, enfermedad),
+                         EconomyService (salario, tributo, inflación), DevService y DevWorldService (pruebas)
   Packages/            ProfileStore (guardado de datos, de loleris)
   Util/Net.luau        escuchar RemoteEvents con límite de frecuencia
 src/client/            StarterPlayer > StarterPlayerScripts > Client
   init.client.luau     carga los controladores
-  Controllers/         un ModuleScript por pantalla o control (HudController, ...)
+  Controllers/         un ModuleScript por pantalla o control (HudController, SkyController
+                         para la luz del día y el clima, WeatherController para lluvia y temblores, ...)
   UI/Theme.luau        colores y letra de todas las interfaces
   UI/Kit.luau          piezas de interfaz (panel de piedra, grecas, barras)
   UI/PlayerPanel.luau  panel del jugador (con la imagen de Max o dibujado)
@@ -85,7 +91,8 @@ Reglas:
 2. En la ventana **Salida** deben salir: `Servidor listo con 2 servicios: DataService, DevService` y `Cliente listo con 2 controladores`.
 3. En el chat escribe `/cacao 100`: el cacao del leaderboard sube a 100. `/cacao -30` lo baja a 70. `/estado` imprime el estado.
 4. Aparece el HUD: barras del imperio arriba al centro, cacao arriba a la derecha y el panel del jugador abajo a la izquierda. Para moverlo a mano: `/set Hunger 20`, `/set Age 40`, `/vida 40`, `/rol Noble`, `/aviso`, `/dioses 40`, `/reputacion 40`.
-4. Para que el cacao se guarde entre pruebas, activa **Archivo > Configuración del juego > Seguridad > Permitir acceso de Studio a los servicios de API**. Sin eso, ProfileStore avisa que no guarda y todo empieza en 0. Studio usa una tienda de datos aparte de la del juego publicado.
+5. Reloj, clima y vida: `/hora 18`, `/fecha`, `/año` (todos cumplen un año), `/clima Lluvia` (o Tormenta, Neblina, Granizo, Nieve, Tolvanera, Sequia, Inundacion, Eclipse, Terremoto), `/temblor`, `/enfermar`, `/curar`, `/salario 5`, `/tributo 20`, `/pagar`. Las barras bajan solas; comer, beber, lavarse y dormir en los muebles del lugar las rellenan.
+6. Para que el cacao se guarde entre pruebas, activa **Archivo > Configuración del juego > Seguridad > Permitir acceso de Studio a los servicios de API**. Sin eso, ProfileStore avisa que no guarda y todo empieza en 0. Studio usa una tienda de datos aparte de la del juego publicado.
 
 ## Herramientas (`tools/`)
 

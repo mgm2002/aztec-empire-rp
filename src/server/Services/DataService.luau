@@ -2,12 +2,14 @@
 -- DataService: guarda el cacao de cada jugador con ProfileStore.
 --
 -- Al morir solo se conserva el cacao (decisión de Max), así que el perfil
--- es pequeño. Todo cambio de cacao del juego pasa por aquí:
+-- es pequeño. Al salir y volver se empieza una vida nueva, pero la
+-- sabiduría se conserva (Max, 2026-12-08). Todo cambio de cacao del juego pasa por aquí:
 --   DataService.GetCacao(player)                         --> número
 --   DataService.AddCacao(player, 50, "Trabajo")          --> true/false
 --   DataService.SpendCacao(player, 50, "Ciudadania")     --> true si alcanzó
 --   DataService.TransferCacao(de, a, 3, "Salario")       --> true si alcanzó
 --   DataService.IncrementStat(player, "Deaths", 1)
+--   DataService.GetSaved(player, "Wisdom") / SetSaved(player, "Wisdom", 30)
 -- Señales: ProfileLoaded(player), CacaoChanged(player, nuevo, cambio, motivo)
 --
 -- El cacao también se muestra como atributo "Cacao" del Player y en el
@@ -31,6 +33,7 @@ local DataService = {
 
 local TEMPLATE = {
 	Cacao = Config.Economy.StartingCacao,
+	Wisdom = Config.Needs.Bars.Wisdom.Start, -- se conserva al salir (no al morir)
 	Passes = {} :: { [string]: boolean },
 	Stats = {
 		Playtime = 0, -- segundos jugados en total
@@ -194,6 +197,24 @@ function DataService.IncrementStat(player: Player, statName: string, amount: num
 	local profile = profiles[player]
 	if profile and type(profile.Data.Stats[statName]) == "number" then
 		profile.Data.Stats[statName] += amount
+	end
+end
+
+-- Valores simples del perfil que otros servicios guardan (no el cacao).
+local SAVED_KEYS = { Wisdom = true }
+
+function DataService.GetSaved(player: Player, key: string): number?
+	assert(SAVED_KEYS[key], `DataService: {key} no se puede leer con GetSaved`)
+	local profile = profiles[player]
+	local value = profile and profile.Data[key]
+	return if type(value) == "number" then value else nil
+end
+
+function DataService.SetSaved(player: Player, key: string, value: number)
+	assert(SAVED_KEYS[key], `DataService: {key} no se puede guardar con SetSaved`)
+	local profile = profiles[player]
+	if profile and type(value) == "number" and value == value then
+		profile.Data[key] = value
 	end
 end
 
