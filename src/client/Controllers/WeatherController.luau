@@ -70,10 +70,12 @@ local function buildEmitters()
 	local seq = NumberSequence.new
 	makeEmitter("Rain", {
 		Texture = texture("Rain", DEFAULT_TEXTURE),
-		Color = ColorSequence.new(Color3.fromRGB(190, 200, 210)),
-		Transparency = seq(0.45),
-		Size = seq(0.12),
-		Squash = seq(2.5),
+		Color = ColorSequence.new(Color3.fromRGB(220, 228, 236)),
+		Transparency = seq(0.35),
+		Size = seq(0.18),
+		-- Squash negativo = gota alargada en la dirección en que cae (con
+		-- VelocityParallel); positivo la dejaba como mancha horizontal.
+		Squash = seq(-3),
 		Orientation = Enum.ParticleOrientation.VelocityParallel,
 		Lifetime = NumberRange.new(0.9, 1.1),
 		Speed = NumberRange.new(55, 65),
@@ -83,10 +85,10 @@ local function buildEmitters()
 	}, 450)
 	makeEmitter("Heavy", {
 		Texture = texture("Rain", DEFAULT_TEXTURE),
-		Color = ColorSequence.new(Color3.fromRGB(175, 185, 195)),
-		Transparency = seq(0.35),
-		Size = seq(0.15),
-		Squash = seq(3),
+		Color = ColorSequence.new(Color3.fromRGB(205, 214, 224)),
+		Transparency = seq(0.3),
+		Size = seq(0.22),
+		Squash = seq(-3.5),
 		Orientation = Enum.ParticleOrientation.VelocityParallel,
 		Lifetime = NumberRange.new(0.7, 0.9),
 		Speed = NumberRange.new(75, 85),
@@ -168,17 +170,59 @@ local function playOnce(name: string, volume: number)
 	sound:Play()
 end
 
-local function isUnderRoof(camera: Camera): boolean
-	local params = RaycastParams.new()
-	local ignore: { Instance } = { box }
-	local character = Players.LocalPlayer.Character
-	if character then
-		table.insert(ignore, character)
+-- ¿Hay techo? Se mira hacia arriba desde la cabeza del personaje (no desde
+-- la cámara: la cámara suele quedar junto a un muro o bajo una cornisa
+-- aunque el jugador esté al aire libre).
+local seeThrough: { Instance } = {}
+
+-- No es techo: una pieza invisible, o una malla cuya colisión es solo su
+-- caja (Box/Hull). Ej.: el friso del Coatepantli rodea toda la plaza y su
+-- caja la cubre entera, aunque encima de ti no haya nada.
+local function isSeeThrough(part: Instance): boolean
+	if not part:IsA("BasePart") then
+		return false
 	end
-	params.FilterDescendantsInstances = ignore
+	if part.Transparency >= 0.95 then
+		return true
+	end
+	if part:IsA("MeshPart") then
+		local fidelity = part.CollisionFidelity
+		return fidelity == Enum.CollisionFidelity.Box or fidelity == Enum.CollisionFidelity.Hull
+	end
+	return false
+end
+
+local function isUnderRoof(camera: Camera): boolean
+	local character = Players.LocalPlayer.Character
+	local head = character and character:FindFirstChild("Head")
+	local origin = if head and head:IsA("BasePart") then head.Position else camera.CFrame.Position
+	if #seeThrough > 200 then
+		table.clear(seeThrough)
+	end
+	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.IgnoreWater = true
-	return Workspace:Raycast(camera.CFrame.Position, Vector3.new(0, ROOF_CHECK, 0), params) ~= nil
+	for _ = 1, 8 do
+		local ignore: { Instance } = { box }
+		if character then
+			table.insert(ignore, character)
+		end
+		for _, part in seeThrough do
+			table.insert(ignore, part)
+		end
+		params.FilterDescendantsInstances = ignore
+		local hit = Workspace:Raycast(origin, Vector3.new(0, ROOF_CHECK, 0), params)
+		if not hit then
+			return false
+		end
+		local part = hit.Instance
+		if isSeeThrough(part) then
+			table.insert(seeThrough, part)
+		else
+			return true
+		end
+	end
+	return false -- solo piezas invisibles encima: al aire libre
 end
 
 local function setShaking(on: boolean)
