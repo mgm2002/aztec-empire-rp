@@ -1,6 +1,9 @@
 --!strict
--- HudController (pieza E): la tarjeta de arriba a la izquierda con el rol,
--- el cacao, la edad, la vida y las 5 necesidades, más los avisos de arriba.
+-- HudController (pieza E): la tarjeta de arriba al centro con el rol, el
+-- cacao, la edad, la vida y las 5 necesidades, y los avisos debajo de ella.
+-- Va al centro porque arriba a la izquierda se abre el chat de Roblox,
+-- arriba a la derecha está la lista de jugadores y abajo están el joystick
+-- y el botón de salto en teléfonos.
 --
 -- Todo se crea por código y solo LEE estado:
 --   rol      -> player.Team (Config.Roles)
@@ -256,11 +259,12 @@ function HudController.Start()
 	local scale = make("UIScale", {})
 	local card = make("Frame", {
 		Name = "Card",
+		AnchorPoint = Vector2.new(0.5, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundColor3 = Theme.Panel,
 		BackgroundTransparency = Theme.PanelTransparency,
 		BorderSizePixel = 0,
-		Position = UDim2.fromOffset(8, 4),
+		Position = UDim2.new(0.5, 0, 0, 4),
 		Size = UDim2.fromOffset(CARD_WIDTH, 0),
 	}, {
 		scale,
@@ -355,6 +359,13 @@ function HudController.Start()
 	end
 	Workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(onCameraChanged)
 	onCameraChanged()
+
+	-- El aviso va justo debajo de la tarjeta, mida lo que mida.
+	local function placeToast()
+		toast.Position = UDim2.new(0.5, 0, 0, card.AbsoluteSize.Y + 12)
+	end
+	card:GetPropertyChangedSignal("AbsoluteSize"):Connect(placeToast)
+	placeToast()
 
 	------------------------------------------------------------------- rol
 

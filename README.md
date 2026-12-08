@@ -80,7 +80,7 @@ Reglas:
 1. Conecta Rojo (arriba) y pulsa **Prueba > Jugar**.
 2. En la ventana **Salida** deben salir: `Servidor listo con 2 servicios: DataService, DevService` y `Cliente listo con 2 controladores`.
 3. En el chat escribe `/cacao 100`: el cacao del leaderboard sube a 100. `/cacao -30` lo baja a 70. `/estado` imprime el estado.
-4. Arriba a la izquierda aparece el HUD (rol, cacao, edad, vida y necesidades). Para moverlo a mano: `/set Hunger 20`, `/set Age 40`, `/vida 40`, `/rol Noble`, `/aviso`.
+4. Arriba al centro aparece el HUD (rol, cacao, edad, vida y necesidades). Para moverlo a mano: `/set Hunger 20`, `/set Age 40`, `/vida 40`, `/rol Noble`, `/aviso`.
 4. Para que el cacao se guarde entre pruebas, activa **Archivo > Configuración del juego > Seguridad > Permitir acceso de Studio a los servicios de API**. Sin eso, ProfileStore avisa que no guarda y todo empieza en 0. Studio usa una tienda de datos aparte de la del juego publicado.
 
 ## Herramientas (`tools/`)
