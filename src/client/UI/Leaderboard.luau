@@ -32,7 +32,7 @@ local IMAGE_W, IMAGE_H = 1755, 1906
 local INNER = { 270, 270, 1650, 1620 } -- piedra lisa dentro de las grecas
 local BASE_WIDTH = 300
 local ROW_HEIGHT = 22
-local ROLE_HEIGHT = 18
+local ROLE_HEIGHT = 16
 local HEADER_HEIGHT = 20
 
 local roleByTeam: { [string]: any } = {}
@@ -204,12 +204,13 @@ function Leaderboard.new(): Leaderboard
 			table.insert(shown, row)
 		end
 		for _, role in Config.Roles.List do
+			-- Todos los roles aparecen aunque no tengan jugadores (pedido de Max).
+			add(newRoleRow(role))
 			local members = groups[role]
 			if members then
 				table.sort(members, function(a, b)
 					return a.DisplayName:lower() < b.DisplayName:lower()
 				end)
-				add(newRoleRow(role))
 				for _, player in members do
 					local row = newColumnsRow(ROW_HEIGHT, 13)
 					row.Name = player.Name;

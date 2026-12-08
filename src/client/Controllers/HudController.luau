@@ -330,8 +330,9 @@ function HudController.Start()
 
 		-- Panel del jugador: pegado a la esquina de abajo a la izquierda.
 		-- En celular ocupa menos para dejar sitio al joystick.
-		local panelShare = if touch then 0.28 else 0.36
-		playerScale.Scale = math.min(scale, viewport.X * panelShare / panel.BaseSize.X)
+		-- Max: el panel se veía muy grande; va al 70% del tamaño general.
+		local panelShare = if touch then 0.28 else 0.3
+		playerScale.Scale = math.min(scale * 0.7, viewport.X * panelShare / panel.BaseSize.X)
 		playerPanel.AnchorPoint = Vector2.new(0, 1)
 		playerPanel.Position = UDim2.fromScale(0, 1)
 		if tab then
@@ -340,8 +341,9 @@ function HudController.Start()
 			tab.Position = UDim2.fromScale(0, 1)
 		end
 
-		-- Barra de objetos: abajo al centro; si choca con el panel (o en
-		-- celular con el botón de salto) se centra en el hueco que queda.
+		-- Barra de objetos: SIEMPRE centrada (pedido de Max). Si no cabe entre
+		-- el panel y la orilla derecha (o el botón de salto en celular), se
+		-- encoge en vez de moverse.
 		hotbar.Frame.Visible = false
 		hotbar = hotbars[if touch then 6 else 8]
 		hotbar.Frame.Visible = true
@@ -349,12 +351,8 @@ function HudController.Start()
 		local left = panel.BaseSize.X * playerScale.Scale + gap
 		local right = viewport.X - (if touch then viewport.X * 0.2 else 0) - gap
 		local halfRoom = math.min(viewport.X / 2 - left, right - viewport.X / 2)
-		local hotScale = math.min(scale, halfRoom * 2 / hotbar.BaseSize.X)
+		local hotScale = math.max(0.3, math.min(scale * 0.85, halfRoom * 2 / hotbar.BaseSize.X))
 		local centerX = viewport.X / 2
-		if hotScale < scale * 0.8 then -- muy apretada al centro: usa todo el hueco
-			hotScale = math.min(scale, (right - left) / hotbar.BaseSize.X)
-			centerX = (left + right) / 2
-		end
 		hotbar.Scale.Scale = hotScale
 		hotbar.Frame.Position = UDim2.new(0, centerX, 1, 0)
 

@@ -8,18 +8,18 @@
 local Strings = {}
 
 local es: { [string]: string } = {
-	-- Roles
-	ROLE_EMPEROR = "Huey Tlatoani (Emperador)",
-	ROLE_NOBLE = "Noble (Pilli)",
-	ROLE_HIGH_PRIEST = "Sumo Sacerdote",
-	ROLE_GENERAL = "Gran General (Tlacochcálcatl)",
-	ROLE_EAGLE = "Guerrero Águila (Cuauhtli)",
-	ROLE_JAGUAR = "Guerrero Jaguar (Océlotl)",
-	ROLE_SAGE = "Gran Sabio (Tlamatini)",
-	ROLE_ELITE = "Pochteca (Ciudadano de élite)",
-	ROLE_CITIZEN = "Ciudadano Tenochca",
-	ROLE_PEASANT = "Macehual (Campesino)",
-	ROLE_CRIMINAL = "Prisionero",
+	-- Roles: nombres de Max, en inglés, iguales a los Teams
+	ROLE_EMPEROR = "Aztec Emperor",
+	ROLE_NOBLE = "Nobles",
+	ROLE_HIGH_PRIEST = "High Priests",
+	ROLE_GENERAL = "Aztec Militia General",
+	ROLE_EAGLE = "Eagle Warriors",
+	ROLE_JAGUAR = "Jaguar Warriors",
+	ROLE_SAGE = "Great Sages",
+	ROLE_ELITE = "Elite Citizens",
+	ROLE_CITIZEN = "Citizens",
+	ROLE_PEASANT = "Peasants",
+	ROLE_CRIMINAL = "Criminals",
 
 	-- Cacao y datos
 	CACAO = "Cacao",
