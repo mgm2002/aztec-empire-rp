@@ -20,17 +20,18 @@
 
 local C = Color3.fromRGB
 
--- Noche: oscura y azulada; la luz real son los fuegos. (+5 % vs. CicloDia)
+-- Noche: azulada, con luz de luna. Max pidió (2026-12-08) que fuera más
+-- clara: se ve por dónde caminas lejos de los fuegos, pero sigue siendo noche.
 local NIGHT = {
 	Lighting = {
-		Brightness = 0.42,
-		ExposureCompensation = 0,
-		Ambient = C(17, 19, 29),
-		OutdoorAmbient = C(61, 69, 101),
+		Brightness = 0.7,
+		ExposureCompensation = 0.2,
+		Ambient = C(36, 40, 58),
+		OutdoorAmbient = C(96, 106, 145),
 		ColorShift_Top = C(116, 131, 178),
 		ColorShift_Bottom = C(10, 10, 16),
 	},
-	Atmosphere = { Color = C(26, 30, 44), Decay = C(10, 12, 20), Density = 0.34, Offset = 0.1, Glare = 0, Haze = 0.5 },
+	Atmosphere = { Color = C(44, 50, 70), Decay = C(16, 18, 28), Density = 0.3, Offset = 0.1, Glare = 0, Haze = 0.5 },
 	ColorCorrection = { Saturation = -0.25, TintColor = C(208, 218, 255), Contrast = 0.1, Brightness = 0 },
 	Bloom = { Intensity = 0.45, Threshold = 1.2, Size = 28 },
 	SunRays = { Intensity = 0, Spread = 0.6 },
@@ -49,10 +50,10 @@ local Lighting = {
 		{ -- antes del alba: violeta y con bruma del lago
 			Hour = 5.6,
 			Lighting = {
-				Brightness = 0.6,
-				ExposureCompensation = 0,
-				Ambient = C(25, 25, 36),
-				OutdoorAmbient = C(75, 75, 102),
+				Brightness = 0.85,
+				ExposureCompensation = 0.15,
+				Ambient = C(40, 40, 54),
+				OutdoorAmbient = C(98, 98, 126),
 				ColorShift_Top = C(150, 140, 180),
 				ColorShift_Bottom = C(20, 20, 28),
 			},
@@ -139,10 +140,10 @@ local Lighting = {
 		{ -- crepúsculo
 			Hour = 19.6,
 			Lighting = {
-				Brightness = 0.8,
-				ExposureCompensation = 0,
-				Ambient = C(33, 29, 37),
-				OutdoorAmbient = C(75, 65, 86),
+				Brightness = 0.9,
+				ExposureCompensation = 0.1,
+				Ambient = C(42, 38, 50),
+				OutdoorAmbient = C(96, 86, 110),
 				ColorShift_Top = C(170, 120, 130),
 				ColorShift_Bottom = C(26, 22, 28),
 			},
