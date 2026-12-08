@@ -47,7 +47,9 @@ local es: { [string]: string } = {
 	NEED_WISDOM = "Sabiduría",
 
 	-- Tabla de jugadores
-	LEADERBOARD_TITLE = "JUGADORES ({count})",
+	LEADERBOARD_PLAYER = "Jugador",
+	LEADERBOARD_AGE = "Edad",
+	LEADERBOARD_CACAO = "Cacao",
 	LEADERBOARD_TOGGLE = "Jugadores",
 }
 
