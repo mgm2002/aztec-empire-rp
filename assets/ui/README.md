@@ -10,10 +10,10 @@ esté vacío, esa pieza se dibuja por código.
 | panel_jugador.png | Panel del jugador (retrato, vida en aro, 5 necesidades, edad, cacao) | En uso (Assets.PlayerPanel) |
 | panel_jugador_pestana.png | Pestaña del panel plegado | En uso (Assets.PlayerPanelTab) |
 | barras_imperio.png | Alegría de los Dioses y Reputación del Imperio | En uso (Assets.EmpireBars) |
-| barra_objetos_6.png | Barra de objetos en celular (decisión de Max) | Assets.Hotbar6 (falta subirla) |
-| barra_objetos_8.png | Barra de objetos en computadora (decisión de Max) | Assets.Hotbar8 (falta subirla) |
+| barra_objetos_6.png | Barra de objetos en celular (decisión de Max) | Assets.Hotbar6 |
+| barra_objetos_8.png | Barra de objetos en computadora (decisión de Max) | Assets.Hotbar8 |
 | ventana.png | Ventana con plumas en las 4 esquinas | Para tienda, mapa, etc. |
-| ventana_plumas_izq.png | Ventana con plumas a la izquierda | Tabla de jugadores, Assets.Leaderboard (falta subirla) |
+| ventana_plumas_izq.png | Ventana con plumas a la izquierda | Tabla de jugadores, Assets.Leaderboard |
 | pergamino.png | Pergamino con botón de cerrar (decretos, diálogos) | Para después |
 | rotulo.png | Rótulo angosto (avisos, nombre de zona) | Para después |
 
