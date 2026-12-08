@@ -71,8 +71,8 @@ local function buildEmitters()
 	makeEmitter("Rain", {
 		Texture = texture("Rain", DEFAULT_TEXTURE),
 		Color = ColorSequence.new(Color3.fromRGB(220, 228, 236)),
-		Transparency = seq(0.35),
-		Size = seq(0.18),
+		Transparency = seq(0.2),
+		Size = seq(0.28),
 		-- Squash negativo = gota alargada en la dirección en que cae (con
 		-- VelocityParallel); positivo la dejaba como mancha horizontal.
 		Squash = seq(-3),
@@ -82,12 +82,12 @@ local function buildEmitters()
 		SpreadAngle = Vector2.new(4, 4),
 		WindAffectsDrag = true,
 		Drag = 0.4,
-	}, 450)
+	}, 600)
 	makeEmitter("Heavy", {
 		Texture = texture("Rain", DEFAULT_TEXTURE),
 		Color = ColorSequence.new(Color3.fromRGB(205, 214, 224)),
-		Transparency = seq(0.3),
-		Size = seq(0.22),
+		Transparency = seq(0.15),
+		Size = seq(0.34),
 		Squash = seq(-3.5),
 		Orientation = Enum.ParticleOrientation.VelocityParallel,
 		Lifetime = NumberRange.new(0.7, 0.9),
