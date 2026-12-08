@@ -7,6 +7,7 @@
 --   M.Agua()          agua turbia verde-café
 --   M.Luz()           sombras suaves, desenfoque lejano leve (lo de la hora lo hace el ciclo)
 --   M.Fuegos()        llamas con partículas en vez del cono amarillo y el Fire de Roblox
+--   M.AjustarLlamas() sube las llamas a la boca de fogones y braseros (Fuegos ya lo llama)
 --   M.Arboles()       quita árboles que flotan y acerca a la orilla los de la isla
 --   M.Orilla()        orilla de la isla: piedra gris-café + franja de lodo en el agua
 --   M.Antorchas()     antorchas de pared en las 14 casas (según los planos)
@@ -207,6 +208,65 @@ local function emisores(padre: Instance, S: number)
 	humo.Parent = padre
 end
 
+-- Sube las llamas a la boca del fogón/brasero: el Fire de Roblox subía varios studs,
+-- las partículas no, y quedaban escondidas dentro de la pieza. Busca con un rayo hacia
+-- abajo la superficie visible más alta del mueble justo encima del punto del fuego y
+-- pone ahí un Attachment "LlamaFX" con los emisores. Se puede correr varias veces.
+local NOMBRES_FX = { Llama = true, Nucleo = true, Chispas = true, Humo = true }
+
+local function ajustarLlamas(opciones)
+	opciones = opciones or {}
+	local maxSubida = opciones.MaxSubida or 5
+	local n, subidas = 0, 0
+	for _, llama in workspace:GetDescendants() do
+		if llama:IsA("ParticleEmitter") and llama.Name == "Llama" then
+			local att = llama.Parent
+			if att:IsA("Attachment") and att.Name ~= "LlamaFX" and att.Parent:IsA("BasePart") then
+				n += 1
+				local mueble = att:FindFirstAncestorOfClass("Model")
+				local visibles = {}
+				if mueble then
+					for _, p in mueble:GetDescendants() do
+						if p:IsA("BasePart") and p.Transparency < 0.95 and string.sub(p.Name, 1, 5) ~= "Fuego" then
+							table.insert(visibles, p)
+						end
+					end
+				end
+				local base = att.WorldPosition
+				local y = base.Y
+				if #visibles > 0 then
+					local rp = RaycastParams.new()
+					rp.FilterType = Enum.RaycastFilterType.Include
+					rp.FilterDescendantsInstances = visibles
+					local hit = workspace:Raycast(base + Vector3.new(0, maxSubida + 0.5, 0), Vector3.new(0, -(maxSubida + 1), 0), rp)
+					if hit and hit.Position.Y > y then
+						y = hit.Position.Y + 0.05
+					end
+				end
+				local fx = Instance.new("Attachment")
+				fx.Name = "LlamaFX"
+				fx.Parent = att.Parent
+				fx.WorldPosition = Vector3.new(base.X, y, base.Z)
+				for _, e in att:GetChildren() do
+					if e:IsA("ParticleEmitter") and NOMBRES_FX[e.Name] then
+						e.Parent = fx
+					end
+				end
+				if y > base.Y + 0.1 then
+					subidas += 1
+				end
+			end
+		end
+	end
+	print(string.format("[MejorasMundo] Llamas: %d revisadas, %d subidas a la boca del mueble", n, subidas))
+end
+
+function M.AjustarLlamas(opciones)
+	grabar("Llamas", function()
+		ajustarLlamas(opciones)
+	end)
+end
+
 function M.Fuegos(opciones)
 	opciones = opciones or {}
 	local sombrasDesde = opciones.SombrasDesde or 5 -- solo fuegos grandes (Size >= 5) dan sombra
@@ -265,6 +325,7 @@ function M.Fuegos(opciones)
 				end
 			end
 		end
+		ajustarLlamas()
 		print(string.format("[MejorasMundo] Fuegos: %d con partículas nuevas, %d conos ocultos, %d luces ajustadas", n, conos, luces))
 	end)
 end
