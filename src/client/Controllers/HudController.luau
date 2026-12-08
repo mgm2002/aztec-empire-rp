@@ -6,6 +6,10 @@
 --                               se abre con el botón "Jugadores")
 --   pegado abajo a la izquierda retrato, vida, rol, edad, cacao y necesidades
 --   abajo al centro             barra de objetos (8 casillas; 6 en celular)
+--   abajo a la derecha          Imperio (tributo, salario, inflación),
+--                               aprobación del Emperador (- y +) y botones
+--                               provisionales (casa, tienda, leyes, mapa...)
+--   entre panel y barra         la hora del juego (Lighting.ClockTime)
 --   junto al objeto             aviso de interacción "[E] Hablar con ..."
 --                               (todos los ProximityPrompt usan este estilo)
 --   debajo de las barras        los avisos del servidor
@@ -22,7 +26,9 @@
 -- Mientras los servicios no existan se muestran los valores iniciales;
 -- cuando lleguen, el HUD se actualiza solo.
 
+local AvatarEditorService = game:GetService("AvatarEditorService")
 local GuiService = game:GetService("GuiService")
+local Lighting = game:GetService("Lighting")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -43,6 +49,8 @@ local EmpireBars = require(script.Parent.Parent.UI.EmpireBars)
 local Hotbar = require(script.Parent.Parent.UI.Hotbar)
 local Leaderboard = require(script.Parent.Parent.UI.Leaderboard)
 local PlayerPanel = require(script.Parent.Parent.UI.PlayerPanel)
+local RightDock = require(script.Parent.Parent.UI.RightDock)
+local Remotes = require(Shared.Remotes)
 local Theme = require(script.Parent.Parent.UI.Theme)
 
 local make = Kit.make
@@ -223,6 +231,86 @@ function HudController.Start()
 		bar.Frame.Visible = false
 	end
 	local hotbar = hotbars[8]
+	for _, bar in hotbars do
+		bar.InventoryButton.Activated:Connect(function()
+			HudController.ShowToast(Strings.Get("INVENTORY_SOON"))
+		end)
+	end
+
+	------------------------------------------------- columna derecha
+
+	local dock = RightDock.new()
+	local dockLabels: { [string]: string } = {
+		House = "DOCK_HOUSE", Shop = "DOCK_SHOP", Laws = "DOCK_LAWS", Map = "DOCK_MAP",
+		Role = "DOCK_ROLE", Settings = "DOCK_SETTINGS", Help = "DOCK_HELP",
+	}
+	dock.OnButton(function(id)
+		if id == "Favorite" then
+			-- Ventana de Roblox para agregar el juego a favoritos.
+			local ok = pcall(function()
+				AvatarEditorService:PromptSetFavorite(game.PlaceId, Enum.AvatarItemType.Asset, true)
+			end)
+			if ok then
+				return
+			end
+		end
+		local key = dockLabels[id] or "DOCK_FAVORITE"
+		HudController.ShowToast(Strings.Get("DOCK_SOON", { name = Strings.Get(key) }))
+	end)
+	dock.OnVote(function(direction)
+		Remotes.Get("ApprovalVote"):FireServer(direction)
+	end)
+
+	local function updateEconomy()
+		dock.SetEconomy(GameState.Get("Tax") or 0, GameState.Get("Wage") or 0, GameState.Get("PriceIndex") or 1)
+	end
+	local function updateApproval()
+		local emperorId = GameState.Get("EmperorUserId")
+		local isEmperor = (emperorId ~= 0 and player.UserId == emperorId)
+			or (player.Team ~= nil and player.Team.Name == Config.Roles.ById.Emperor.Team)
+		dock.SetApproval(
+			GameState.Get("Approval") or 50,
+			GameState.Get("ApprovalVoters") or 0,
+			if isEmperor then nil else PlayerState.Get(player, "ApprovalVote")
+		)
+	end
+	task.spawn(function() -- GameState espera a que el servidor cree su carpeta
+		for _, name in { "Tax", "Wage", "PriceIndex" } do
+			GameState.Changed(name):Connect(updateEconomy)
+		end
+		for _, name in { "Approval", "ApprovalVoters", "EmperorUserId" } do
+			GameState.Changed(name):Connect(updateApproval)
+		end
+		PlayerState.Changed(player, "ApprovalVote"):Connect(updateApproval)
+		player:GetPropertyChangedSignal("Team"):Connect(updateApproval)
+		updateEconomy()
+		updateApproval()
+	end)
+
+	------------------------------------------------------------- hora
+
+	-- Hora del juego con letra antigua, entre el panel y la barra (Max).
+	local clockScale = make("UIScale", {})
+	local clock = Kit.label({
+		Name = "Clock",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		FontFace = Theme.FontTitle,
+		Size = UDim2.fromOffset(120, 44),
+		TextColor3 = Theme.Gold,
+		TextScaled = true,
+		TextStrokeTransparency = 0.1,
+		TextTruncate = Enum.TextTruncate.None,
+		TextXAlignment = Enum.TextXAlignment.Center,
+	})
+	clockScale.Parent = clock
+	local function updateClock()
+		local time = Lighting.ClockTime
+		local hour = math.floor(time)
+		local minute = math.floor((time - hour) * 60)
+		clock.Text = Strings.Get("HUD_CLOCK", { hour = hour, minute = string.format("%02d", minute) })
+	end
+	Lighting:GetPropertyChangedSignal("ClockTime"):Connect(updateClock)
+	updateClock()
 
 	local numberKeys: { [Enum.KeyCode]: number } = {
 		[Enum.KeyCode.One] = 1, [Enum.KeyCode.Two] = 2, [Enum.KeyCode.Three] = 3, [Enum.KeyCode.Four] = 4,
@@ -256,10 +344,16 @@ function HudController.Start()
 	boardButtonHit.Parent = boardButton
 
 
+	local relayout: (() -> ())? = nil
 	local function setBoardOpen(open: boolean)
 		boardOpen = open
 		boardUserSet = true
 		board.Frame.Visible = open
+		task.defer(function()
+			if relayout then
+				relayout()
+			end
+		end)
 	end
 	boardButtonHit.Activated:Connect(function()
 		setBoardOpen(not boardOpen)
@@ -274,7 +368,9 @@ function HudController.Start()
 			return
 		end
 		local index = numberKeys[input.KeyCode]
-		if index and index <= hotbar.Count then
+		if index == hotbar.Count then -- la última tecla abre el inventario
+			HudController.ShowToast(Strings.Get("INVENTORY_SOON"))
+		elseif index and index < hotbar.Count then
 			hotbar.Select(if hotbar.Selected() == index then nil else index)
 		end
 	end)
@@ -333,6 +429,16 @@ function HudController.Start()
 		return prompt.KeyboardKeyCode.Name
 	end
 
+	-- Si el texto cambia con el aviso abierto (p. ej. un fuego que se apaga
+	-- pasa de "Apagar" a "Encender"), se actualiza en el momento.
+	local textConnections: { RBXScriptConnection } = {}
+	local function clearTextConnections()
+		for _, connection in textConnections do
+			connection:Disconnect()
+		end
+		table.clear(textConnections)
+	end
+
 	ProximityPromptService.PromptShown:Connect(function(prompt, inputType)
 		if prompt.Style ~= Enum.ProximityPromptStyle.Custom then
 			return
@@ -340,12 +446,19 @@ function HudController.Start()
 		currentPrompt = prompt
 		actionGui.Adornee = adorneeFor(prompt)
 		actionGui.Enabled = true
-		local text = Strings.Get("PROMPT_TEXT", { action = prompt.ActionText, object = prompt.ObjectText })
-		action.Show(keyName(prompt, inputType), (string.gsub(text, "^%s*(.-)%s*$", "%1")))
+		local function refresh()
+			local text = Strings.Get("PROMPT_TEXT", { action = prompt.ActionText, object = prompt.ObjectText })
+			action.Show(keyName(prompt, inputType), (string.gsub(text, "^%s*(.-)%s*$", "%1")))
+		end
+		clearTextConnections()
+		table.insert(textConnections, prompt:GetPropertyChangedSignal("ActionText"):Connect(refresh))
+		table.insert(textConnections, prompt:GetPropertyChangedSignal("ObjectText"):Connect(refresh))
+		refresh()
 	end)
 	ProximityPromptService.PromptHidden:Connect(function(prompt)
 		if prompt == currentPrompt then
 			currentPrompt = nil
+			clearTextConnections()
 			action.Hide()
 			actionGui.Enabled = false
 			actionGui.Adornee = nil
@@ -423,7 +536,7 @@ function HudController.Start()
 		IgnoreGuiInset = false, -- (0, 0) queda debajo de la barra de Roblox
 		ResetOnSpawn = false,
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
-	}, { topPanel, cacaoPanel, playerPanel, hotbars[8].Frame, hotbars[6].Frame, board.Frame, boardButton, toast } :: { any })
+	}, { topPanel, cacaoPanel, playerPanel, hotbars[8].Frame, hotbars[6].Frame, clock, dock.Frame, board.Frame, boardButton, toast } :: { any })
 	if tab then
 		tab.Parent = gui
 	end
@@ -444,7 +557,12 @@ function HudController.Start()
 		local inset = GuiService:GetGuiInset()
 
 		-- Barras del imperio: pegadas arriba, máximo 56% del ancho.
-		local top = math.min(scale, viewport.X * EMPIRE_SHARE / empire.BaseSize.X)
+		-- Tampoco puede chocar con los botones de Roblox de arriba a la
+		-- izquierda (menú, chat, micrófono): GuiService.TopbarInset dice
+		-- dónde termina esa zona. En celular eso las hace más chicas.
+		local robloxButtonsRight = GuiService.TopbarInset.Min.X
+		local maxEmpireWidth = math.min(viewport.X * EMPIRE_SHARE, viewport.X - 2 * (robloxButtonsRight + 8))
+		local top = math.min(scale, math.max(maxEmpireWidth, 120) / empire.BaseSize.X)
 		topScale.Scale = top
 		empireTopY = -inset.Y
 		topPanel.Position = UDim2.new(0.5, 0, 0, empireY())
@@ -458,7 +576,9 @@ function HudController.Start()
 		-- Panel del jugador: pegado a la esquina de abajo a la izquierda.
 		-- En celular ocupa menos para dejar sitio al joystick.
 		-- Max: el panel se veía muy grande; va al 70% del tamaño general.
-		local panelShare = if touch then 0.28 else 0.3
+		-- Celular (pantalla baja) más compacto; iPad y compu al 30% del ancho.
+		local phone = touch and viewport.Y < 600
+		local panelShare = if phone then 0.24 else 0.3
 		playerScale.Scale = math.min(scale * 0.7, viewport.X * panelShare / panel.BaseSize.X)
 		playerPanel.AnchorPoint = Vector2.new(0, 1)
 		playerPanel.Position = UDim2.fromScale(0, 1)
@@ -478,18 +598,27 @@ function HudController.Start()
 		local left = panel.BaseSize.X * playerScale.Scale + gap
 		local right = viewport.X - (if touch then viewport.X * 0.2 else 0) - gap
 		local halfRoom = math.min(viewport.X / 2 - left, right - viewport.X / 2)
-		local hotScale = math.max(0.3, math.min(scale * (if touch then 0.85 else 0.95), halfRoom * 2 / hotbar.BaseSize.X))
+		local hotScale = math.max(0.3, math.min(scale * (if touch then 0.95 else 1.05), halfRoom * 2 / hotbar.BaseSize.X))
 		local centerX = viewport.X / 2
 		hotbar.Scale.Scale = hotScale
 		hotbar.Frame.Position = UDim2.new(0, centerX, 1, 0)
+
+		-- Hora: centrada en el hueco entre el panel y la barra, a media
+		-- altura de la barra. Si el hueco es muy angosto se esconde.
+		local hotLeft = centerX - hotbar.BaseSize.X * hotScale / 2
+		local room = hotLeft - left
+		clockScale.Scale = math.min(scale, room / 130)
+		clock.Visible = clockScale.Scale >= 0.45
+		clock.Position = UDim2.new(0, (left + hotLeft) / 2, 1, -hotbar.BaseSize.Y * hotScale / 2)
 		action.Scale.Scale = scale * 0.7
 		actionGui.Size = UDim2.fromOffset(action.BaseSize.X * scale * 0.7, action.BaseSize.Y * scale * 0.7)
 
 		-- Tabla de jugadores: arriba a la derecha, fuera del espacio de las
 		-- barras del imperio.
-		local boardScale = math.min(scale * 1.1, (viewport.X * (1 - EMPIRE_SHARE) / 2 - 12) / board.BaseSize.X)
+		local boardScale = math.min(scale * 1.2, ((viewport.X - empire.BaseSize.X * top) / 2 - 12) / board.BaseSize.X)
 		if touch then
-			boardScale = math.min(boardScale, scale * 0.8)
+			-- En pantallas táctiles se ve más grande para que se lea.
+			boardScale = math.min(scale * 1.2, ((viewport.X - empire.BaseSize.X * top) / 2 - 12) / board.BaseSize.X)
 		end
 		board.Scale.Scale = boardScale
 		boardButton.Visible = touch
@@ -504,8 +633,27 @@ function HudController.Start()
 			boardOpen = not touch
 		end
 		board.Frame.Visible = boardOpen
+
+		-- Columna derecha: abajo a la derecha, sin chocar con la tabla. En
+		-- celular va a media altura porque abajo está el botón de salto.
+		local dockHeight = dock.BaseSize.Y
+		if touch then
+			-- Con la tabla abierta la columna se esconde (comparten el lado derecho).
+			dock.Frame.Visible = not boardOpen
+			dock.Scale.Scale = math.min(scale, viewport.Y * 0.55 / dockHeight)
+			dock.Frame.AnchorPoint = Vector2.new(1, 0.5)
+			dock.Frame.Position = UDim2.new(1, -8, 0.45, 0)
+		else
+			dock.Frame.Visible = true
+			local boardBottom = if boardOpen then boardY + board.BaseSize.Y * boardScale else 0
+			local dockRoom = viewport.Y - inset.Y - boardBottom - 24
+			dock.Scale.Scale = math.clamp(dockRoom / dockHeight, 0.4, scale)
+			dock.Frame.AnchorPoint = Vector2.new(1, 1)
+			dock.Frame.Position = UDim2.new(1, -12, 1, -12)
+		end
 	end
 
+	relayout = layout
 	local cameraConnection: RBXScriptConnection? = nil
 	local function onCameraChanged()
 		if cameraConnection then
@@ -521,6 +669,7 @@ function HudController.Start()
 	Workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(onCameraChanged)
 	UserInputService:GetPropertyChangedSignal("TouchEnabled"):Connect(layout)
 	UserInputService:GetPropertyChangedSignal("KeyboardEnabled"):Connect(layout)
+	GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(layout)
 	onCameraChanged()
 
 	------------------------------------------------------------ imperio

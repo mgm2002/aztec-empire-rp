@@ -69,7 +69,6 @@ end
 local IMAGE_W, IMAGE_H = 2564, 1425
 local MEDALLION = Vector2.new(382, 893) -- centro del medallón
 local PORTRAIT_RADIUS = 240
-local RING_RADIUS = 262 -- aro de vida, sobre la piedra tallada
 local BAR_X0, BAR_X1 = 935, 2360
 local SLOT_X0, SLOT_X1 = 800, 900 -- hueco del icono de cada barra
 local BAR_ROWS = { { 50, 175 }, { 250, 370 }, { 425, 550 }, { 637, 757 }, { 825, 955 } }
@@ -82,36 +81,49 @@ local function place(object: GuiObject, x0: number, y0: number, x1: number, y1: 
 	object.Size = UDim2.fromScale((x1 - x0) / IMAGE_W, (y1 - y0) / IMAGE_H)
 end
 
--- Mitad de un aro que se llena girando un degradado (truco habitual de
--- Roblox para barras circulares). side = 0 izquierda, 1 derecha.
-local function ringHalf(side: number, color: Color3, thickness: number): (Frame, UIGradient)
-	local gradient = make("UIGradient", {
-		Rotation = if side == 1 then 0 else 180,
-		Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0),
-			NumberSequenceKeypoint.new(0.5, 0),
-			NumberSequenceKeypoint.new(0.501, 1),
-			NumberSequenceKeypoint.new(1, 1),
-		}),
-	})
-	local half = make("Frame", {
+-- Aro de vida hecho con segmentos pequeños alrededor del retrato (el truco
+-- del degradado en UIStroke dejaba un hueco raro). Se llena en el sentido
+-- del reloj desde arriba.
+local RING_SEGMENTS = 72
+
+local function newRing(radius: number, thickness: number): (Frame, { Frame })
+	local ring = make("Frame", {
+		Name = "HealthRing",
+		AnchorPoint = Vector2.new(0.5, 0.5),
 		BackgroundTransparency = 1,
-		ClipsDescendants = true,
-		Position = UDim2.fromScale(side * 0.5, 0),
-		Size = UDim2.fromScale(0.5, 1),
+		Size = UDim2.fromOffset(radius * 2, radius * 2),
+		ZIndex = 3,
+	})
+	-- Fondo oscuro del aro.
+	make("Frame", {
+		Name = "Track",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundTransparency = 1,
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(radius * 2, radius * 2),
 		ZIndex = 3,
 	}, {
-		make("Frame", {
-			BackgroundTransparency = 1,
-			Position = UDim2.fromScale(-side, 0),
-			Size = UDim2.fromScale(2, 1),
-			ZIndex = 3,
-		}, {
-			make("UICorner", { CornerRadius = UDim.new(1, 0) }),
-			make("UIStroke", { Color = color, Thickness = thickness }, { gradient }),
-		}),
-	})
-	return half, gradient
+		make("UICorner", { CornerRadius = UDim.new(1, 0) }),
+		make("UIStroke", { Color = Theme.Track, Thickness = thickness, Transparency = 0.2 }),
+	}).Parent = ring
+
+	local segments: { Frame } = {}
+	local length = 2 * math.pi * radius / RING_SEGMENTS + 1 -- se enciman un poco: se ve continuo
+	for index = 1, RING_SEGMENTS do
+		local angle = (index - 0.5) / RING_SEGMENTS * 2 * math.pi -- 0 = arriba
+		local segment = make("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			BackgroundColor3 = Theme.Health,
+			BorderSizePixel = 0,
+			Position = UDim2.new(0.5, math.sin(angle) * radius, 0.5, -math.cos(angle) * radius),
+			Rotation = math.deg(angle),
+			Size = UDim2.fromOffset(length, thickness),
+			ZIndex = 4,
+		})
+		segment.Parent = ring
+		segments[index] = segment
+	end
+	return ring, segments
 end
 
 local function newImagePanel(): PlayerPanel
@@ -137,26 +149,10 @@ local function newImagePanel(): PlayerPanel
 	}, { make("UICorner", { CornerRadius = UDim.new(1, 0) }) })
 	portrait.Parent = frame
 
-	-- Aro de vida: fondo oscuro y dos mitades de color.
-	local thickness = 6
-	local ring = make("Frame", {
-		Name = "HealthRing",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		BackgroundTransparency = 1,
-		Position = portrait.Position,
-		Size = UDim2.fromOffset(RING_RADIUS * 2 * unit - thickness, RING_RADIUS * 2 * unit - thickness),
-		ZIndex = 3,
-	}, {
-		make("UICorner", { CornerRadius = UDim.new(1, 0) }),
-		make("UIStroke", { Color = Theme.Track, Thickness = thickness, Transparency = 0.25 }),
-	})
-	local rightHalf, rightGradient = ringHalf(1, Theme.Health, thickness)
-	local leftHalf, leftGradient = ringHalf(0, Theme.Health, thickness)
-	rightHalf.Parent = ring
-	leftHalf.Parent = ring
+	-- Aro de vida pegado al borde del retrato.
+	local ring, segments = newRing((PORTRAIT_RADIUS + 14) * unit, 5)
+	ring.Position = portrait.Position
 	ring.Parent = frame
-	local rightStroke = rightHalf:FindFirstChildWhichIsA("UIStroke", true) :: UIStroke
-	local leftStroke = leftHalf:FindFirstChildWhichIsA("UIStroke", true) :: UIStroke
 
 	local healthText = Kit.label({
 		Name = "Health",
@@ -271,12 +267,12 @@ local function newImagePanel(): PlayerPanel
 		CollapseButton = collapse,
 		SetHealth = function(health: number, max: number)
 			local fraction = math.clamp(health / max, 0, 1)
-			local angle = fraction * 360
-			rightGradient.Rotation = math.clamp(angle, 0, 180)
-			leftGradient.Rotation = math.clamp(angle, 180, 360)
+			local lit = math.ceil(fraction * RING_SEGMENTS - 0.01)
 			local color = if fraction <= 0.25 then Theme.Bad else Theme.Health
-			rightStroke.Color = color
-			leftStroke.Color = color
+			for index, segment in segments do
+				segment.Visible = index <= lit
+				segment.BackgroundColor3 = color
+			end
 			healthText.Text = tostring(math.ceil(health))
 		end,
 		SetNeed = function(id: string, value: number, max: number, low: boolean)

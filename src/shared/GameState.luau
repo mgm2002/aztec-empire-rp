@@ -17,8 +17,10 @@ GameState.Defaults = {
 	Tax = Config.Economy.Tax.Default, -- tributo de 0 a 0.95
 	PriceIndex = 1, -- índice de precios (inflación)
 	EmperorUserId = 0, -- 0 = nadie en el trono
-	GodsJoy = 80, -- Alegría de los Dioses, de 0 a 100
+	GodsJoy = 80, -- Felicidad de los Dioses, de 0 a 100
 	Reputation = 80, -- Reputación del Imperio, de 0 a 100
+	Approval = 50, -- aprobación del Emperador: promedio de los votos, de 0 a 100
+	ApprovalVoters = 0, -- cuántos jugadores han votado
 	CycleOrigin = 0, -- hora del servidor (GetServerTimeNow) en que empezó el reloj; ver Shared.Clock
 	Weather = "Despejado", -- clima actual (Config.Weather.Looks)
 	WeatherDay = "Despejado", -- tipo de día que eligió el servidor al amanecer

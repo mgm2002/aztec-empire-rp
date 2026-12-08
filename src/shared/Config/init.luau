@@ -35,7 +35,13 @@ local Config = {
 	RateLimits = {
 		Default = { Max = 10, Window = 1 },
 		EmperorCommand = { Max = 4, Window = 1 },
+		ApprovalVote = { Max = 4, Window = 1 },
 	},
+
+	-- Aprobación del Emperador: cada jugador mueve su voto con - y + en
+	-- pasos de Step; la barra muestra el promedio de quienes votaron.
+	-- Al cambiar de Emperador los votos vuelven a empezar.
+	Approval = { Start = 50, Step = 10, Min = 0, Max = 100 },
 
 	Roles = require(script.Roles),
 	Economy = require(script.Economy),

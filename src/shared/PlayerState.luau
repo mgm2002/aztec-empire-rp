@@ -23,6 +23,7 @@ PlayerState.Defaults = {
 	Cleanliness = Config.Needs.Max,
 	Wisdom = Config.Needs.Bars.Wisdom.Start, -- sube cada año y al estudiar
 	Sick = 0, -- 1 = enfermo (lo cura un Sumo Sacerdote)
+	ApprovalVote = 50, -- mi aprobación del Emperador (0-100), la escribe ApprovalService
 }
 
 function PlayerState.Get(player: Player, name: string): number
