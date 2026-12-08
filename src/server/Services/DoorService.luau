@@ -8,7 +8,7 @@
 --   * Quien está adentro puede abrir para salir.
 --   * Los demás, desde afuera y con la puerta cerrada, tocan la puerta: suena
 --     y al dueño le llega el aviso.
---   * No se cierra si alguien está parado en la entrada.
+--   * Se abre y se cierra aunque haya alguien en la entrada (decisión de Max).
 --
 -- Para probar en Studio (chat):
 --   /dueno          te hace dueño de la casa más cercana (se cierra su puerta)
@@ -19,7 +19,6 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Tags = require(Shared.Tags)
@@ -65,27 +64,6 @@ local function playSound(door: Instance, name: string, soundId: string)
 	end
 end
 
--- true si hay un personaje en el espacio de la puerta cerrada.
-local function isBlocked(door: Instance): boolean
-	local vano = door:FindFirstChild("Vano")
-	if not (vano and vano:IsA("BasePart")) then
-		return false
-	end
-	local characters = {}
-	for _, player in Players:GetPlayers() do
-		if player.Character then
-			table.insert(characters, player.Character)
-		end
-	end
-	if #characters == 0 then
-		return false
-	end
-	local params = OverlapParams.new()
-	params.FilterType = Enum.RaycastFilterType.Include
-	params.FilterDescendantsInstances = characters
-	return #Workspace:GetPartBoundsInBox(vano.CFrame, vano.Size, params) > 0
-end
-
 function DoorService.SetOpen(door: Instance, open: boolean, silent: boolean?)
 	for _, leafName in { "Hoja_I", "Hoja_D" } do
 		local leaf = door:FindFirstChild(leafName)
@@ -124,10 +102,6 @@ local function onTriggered(door: Instance, player: Player)
 			return
 		end
 		lastUse[door] = now
-		if open and isBlocked(door) then
-			Net.Fire(player, "Notify", "DOOR_BLOCKED")
-			return
-		end
 		DoorService.SetOpen(door, not open)
 	elseif not open then
 		if now - (lastKnock[door] or 0) < DoorsConfig.KnockCooldown then
@@ -147,9 +121,6 @@ end
 local function applyOwnerState(door: Instance)
 	local hasOwner = DoorRules.GetOwner(door) ~= nil
 	local open = if hasOwner then false else DoorsConfig.OpenWithoutOwner
-	if not open and isBlocked(door) then
-		return
-	end
 	DoorService.SetOpen(door, open, true)
 end
 
