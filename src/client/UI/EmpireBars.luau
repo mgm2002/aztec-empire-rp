@@ -7,6 +7,7 @@
 --   * dibujado (sin imagen): marco de piedra por código (UI/Kit).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TextService = game:GetService("TextService")
 local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -67,16 +68,14 @@ local function newImageBars(): EmpireBars
 		local text = Kit.label({
 			Name = "Text",
 			Size = UDim2.fromScale(1, 1),
-			TextScaled = true,
 			TextStrokeTransparency = 0,
+			TextTruncate = Enum.TextTruncate.None,
 			TextXAlignment = Enum.TextXAlignment.Center,
 			ZIndex = 3,
 		})
 		make("UIPadding", {
-			PaddingBottom = UDim.new(0.1, 0),
 			PaddingLeft = UDim.new(0, 6),
 			PaddingRight = UDim.new(0, 6),
-			PaddingTop = UDim.new(0.1, 0),
 		}).Parent = text
 		local track = make("Frame", {
 			Name = titleKey,
@@ -93,11 +92,28 @@ local function newImageBars(): EmpireBars
 	local godsFill, godsText = slot(GODS_SLOT, Theme.Gods, "Gods")
 	local repFill, repText = slot(REP_SLOT, Theme.Reputation, "Reputation")
 
-	local function setter(fill: Frame, text: TextLabel, titleKey: string): (number) -> ()
+	-- Texto en UNA línea, lo más grande que quepa en el hueco (TextScaled
+	-- partía "REPUTACIÓN DEL IMPERIO" en dos renglones).
+	local function fitText(text: TextLabel, rect: { number }, content: string)
+		local width = (rect[3] - rect[1]) * base.X / IMAGE_W - 12
+		local height = (rect[4] - rect[2]) * base.Y / IMAGE_H
+		local size = math.floor(height * 0.62)
+		while size > 8 do
+			local bounds = TextService:GetTextSize(content, size, Enum.Font.GothamBold, Vector2.new(10000, 10000))
+			if bounds.X <= width then
+				break
+			end
+			size -= 1
+		end
+		text.TextSize = size
+		text.Text = content
+	end
+
+	local function setter(fill: Frame, text: TextLabel, rect: { number }, titleKey: string): (number) -> ()
 		return function(value: number)
 			local size = UDim2.fromScale(math.clamp(value, 0, 1), 1)
 			TweenService:Create(fill, FILL_TWEEN, { Size = size }):Play()
-			text.Text = `{Strings.Get(titleKey)}  {percent(value)}`
+			fitText(text, rect, `{Strings.Get(titleKey)}  {percent(value)}`)
 		end
 	end
 
@@ -105,8 +121,8 @@ local function newImageBars(): EmpireBars
 		Frame = frame,
 		Scale = scale,
 		BaseSize = base,
-		SetGods = setter(godsFill, godsText, "HUD_GODS"),
-		SetReputation = setter(repFill, repText, "HUD_REPUTATION"),
+		SetGods = setter(godsFill, godsText, GODS_SLOT, "HUD_GODS"),
+		SetReputation = setter(repFill, repText, REP_SLOT, "HUD_REPUTATION"),
 	}
 end
 
