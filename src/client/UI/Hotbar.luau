@@ -140,6 +140,8 @@ function Hotbar.new(count: number): Hotbar
 	for index = 1, count do
 		local button, icon, stroke = newSlot(index)
 		if useImage then
+			-- La imagen de Max ya trae el número grabado en cada casilla.
+			(button:FindFirstChild("Number") :: TextLabel).Visible = false
 			local column = layout.Columns[index]
 			button.Position = UDim2.fromScale(column[1] / layout.Width, layout.Top / layout.Height)
 			button.Size = UDim2.fromScale(
