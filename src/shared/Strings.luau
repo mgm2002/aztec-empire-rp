@@ -30,7 +30,6 @@ local es: { [string]: string } = {
 	DOOR_OPEN = "Abrir puerta",
 	DOOR_CLOSE = "Cerrar puerta",
 	DOOR_KNOCK = "Tocar la puerta",
-	DOOR_BLOCKED = "Hay alguien en la puerta",
 	DOOR_KNOCKED = "{name} toca a tu puerta",
 	NOT_ENOUGH_CACAO = "No tienes suficiente cacao",
 	DATA_LOAD_FAILED = "No se pudieron cargar tus datos. Vuelve a entrar en un momento.",
