@@ -115,20 +115,68 @@ function HudController.Start()
 	local empire = EmpireBars.new()
 	local topPanel = empire.Frame
 	local topScale = empire.Scale
-	-- Contraer: se deslizan hacia arriba y queda el medallón para reabrirlas.
+	-- Contraer: las barras se deslizan hacia arriba. Con la imagen del
+	-- medallón (Assets.EmpireBarsTab) se van por completo y baja el medallón
+	-- con plumas para reabrirlas; sin ella queda a la vista el medallón de
+	-- abajo de las propias barras.
 	local empireCollapsed = false
 	local empireTopY = 0 -- lo calcula layout()
-	local function empireY(): number
-		local shift = if empireCollapsed then empire.CollapseShift * empire.BaseSize.Y * topScale.Scale else 0
-		return empireTopY - shift
-	end
 	local empireButton = empire.CollapseButton
+	local empireTab: ImageButton? = nil
+	if empireButton and Assets.EmpireBarsTab ~= "" then
+		-- Proporción de la imagen (1024 x 611); alto = 80% del de las barras.
+		local tabHeight = math.floor(empire.BaseSize.Y * 0.8 + 0.5)
+		empireTab = make("ImageButton", {
+			Name = "EmpireTab",
+			AnchorPoint = Vector2.new(0.5, 0),
+			BackgroundTransparency = 1,
+			Image = Assets.EmpireBarsTab,
+			ScaleType = Enum.ScaleType.Fit,
+			Size = UDim2.fromOffset(math.floor(tabHeight * 1024 / 611 + 0.5), tabHeight),
+			Visible = false,
+		}, { make("UIScale", { Name = "Scale" }) })
+	end
+	local function empireY(): number
+		if not empireCollapsed then
+			return empireTopY
+		end
+		local share = if empireTab then 1.05 else empire.CollapseShift
+		return empireTopY - share * empire.BaseSize.Y * topScale.Scale
+	end
+	local function tabHiddenY(): number
+		local tabButton = empireTab :: ImageButton
+		return empireTopY - tabButton.Size.Y.Offset * topScale.Scale - 4
+	end
+	local function setEmpireCollapsed(collapsed: boolean)
+		empireCollapsed = collapsed
+		local slide = TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+		TweenService:Create(topPanel, slide, { Position = UDim2.new(0.5, 0, 0, empireY()) }):Play()
+		local tabButton = empireTab
+		if not tabButton then
+			return
+		end
+		if collapsed then
+			tabButton.Position = UDim2.new(0.5, 0, 0, tabHiddenY())
+			tabButton.Visible = true
+			TweenService:Create(tabButton, slide, { Position = UDim2.new(0.5, 0, 0, empireTopY) }):Play()
+		else
+			local hide = TweenService:Create(tabButton, slide, { Position = UDim2.new(0.5, 0, 0, tabHiddenY()) })
+			hide.Completed:Connect(function()
+				if not empireCollapsed then
+					tabButton.Visible = false
+				end
+			end)
+			hide:Play()
+		end
+	end
 	if empireButton then
 		empireButton.Activated:Connect(function()
-			empireCollapsed = not empireCollapsed
-			TweenService:Create(topPanel, TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-				Position = UDim2.new(0.5, 0, 0, empireY()),
-			}):Play()
+			setEmpireCollapsed(not empireCollapsed)
+		end)
+	end
+	if empireTab then
+		empireTab.Activated:Connect(function()
+			setEmpireCollapsed(false)
 		end)
 	end
 
@@ -543,6 +591,9 @@ function HudController.Start()
 		ResetOnSpawn = false,
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 	}, { topPanel, cacaoPanel, playerPanel, hotbars[8].Frame, hotbars[6].Frame, clock, dock.Frame, board.Frame, boardButton, toast } :: { any })
+	if empireTab then
+		empireTab.Parent = gui
+	end
 	if tab then
 		tab.Parent = gui
 	end
@@ -572,6 +623,10 @@ function HudController.Start()
 		topScale.Scale = top
 		empireTopY = -inset.Y
 		topPanel.Position = UDim2.new(0.5, 0, 0, empireY())
+		if empireTab then
+			(empireTab:FindFirstChild("Scale") :: UIScale).Scale = top
+			empireTab.Position = UDim2.new(0.5, 0, 0, if empireCollapsed then empireTopY else tabHiddenY())
+		end
 		toastScale.Scale = scale
 		toast.Position = UDim2.new(0.5, 0, 0, -inset.Y + empire.BaseSize.Y * top + 6)
 

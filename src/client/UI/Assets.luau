@@ -14,6 +14,9 @@ return {
 	-- Marco doble de Alegría de los Dioses y Reputación del Imperio.
 	-- Archivo: assets/ui/barras_imperio.png
 	EmpireBars = "rbxassetid://79286858769006",
+	-- Medallón con plumas que baja cuando se contraen las barras del imperio;
+	-- clic para reabrirlas. Archivo: assets/ui/barras_imperio_medallon.png
+	EmpireBarsTab = "",
 	-- Barra de objetos de 8 casillas (computadora) y de 6 (celular).
 	-- Archivos: assets/ui/barra_objetos_8.png y barra_objetos_6.png
 	Hotbar8 = "rbxassetid://131756367064641",
