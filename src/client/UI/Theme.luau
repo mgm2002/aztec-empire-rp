@@ -1,30 +1,34 @@
 --!strict
 -- Colores y letra de todas las interfaces del juego, para que el HUD,
--- los tableros y los paneles se vean iguales. Estilo: panel oscuro de
--- obsidiana con orilla dorada y acentos turquesa.
+-- los tableros y los paneles se vean iguales. Estilo (referencia de Max):
+-- marcos de piedra oscura con orilla dorada, esquinas y grecas turquesa.
 
 return {
-	Panel = Color3.fromRGB(24, 19, 16), -- obsidiana
-	PanelTransparency = 0.2,
-	Track = Color3.fromRGB(58, 48, 40), -- fondo de las barras
-	Gold = Color3.fromRGB(226, 172, 62),
-	Turquoise = Color3.fromRGB(64, 190, 178),
-	Text = Color3.fromRGB(246, 238, 220),
-	TextDim = Color3.fromRGB(196, 182, 156),
+	Stone = Color3.fromRGB(44, 46, 48), -- piedra del panel
+	StoneEdge = Color3.fromRGB(18, 18, 20), -- contorno
+	PanelTransparency = 0.06,
+	Track = Color3.fromRGB(20, 20, 22), -- fondo de las barras
+	Gold = Color3.fromRGB(232, 178, 62),
+	GoldDark = Color3.fromRGB(150, 108, 36),
+	Turquoise = Color3.fromRGB(46, 176, 164),
+	TurquoiseDark = Color3.fromRGB(24, 104, 100),
+	Text = Color3.fromRGB(248, 242, 226),
+	TextDim = Color3.fromRGB(206, 194, 168),
 	Cacao = Color3.fromRGB(150, 88, 46),
-	Health = Color3.fromRGB(198, 52, 44),
-	Good = Color3.fromRGB(120, 200, 96),
-	Bad = Color3.fromRGB(232, 78, 62),
+	Health = Color3.fromRGB(86, 178, 60),
+	Good = Color3.fromRGB(120, 214, 96),
+	Bad = Color3.fromRGB(226, 70, 54),
+	Gods = Color3.fromRGB(52, 178, 206), -- Alegría de los Dioses
+	Reputation = Color3.fromRGB(88, 184, 66), -- Reputación del Imperio
 
 	Needs = {
-		Hunger = Color3.fromRGB(236, 164, 52),
+		Hunger = Color3.fromRGB(236, 150, 46),
 		Thirst = Color3.fromRGB(72, 150, 232),
-		Energy = Color3.fromRGB(240, 214, 72),
-		Cleanliness = Color3.fromRGB(64, 190, 178),
-		Wisdom = Color3.fromRGB(168, 112, 224),
+		Energy = Color3.fromRGB(240, 170, 40),
+		Cleanliness = Color3.fromRGB(64, 196, 184),
+		Wisdom = Color3.fromRGB(170, 116, 228),
 	},
 
 	Font = Font.fromEnum(Enum.Font.GothamBold),
 	FontRegular = Font.fromEnum(Enum.Font.GothamMedium),
-	Corner = UDim.new(0, 10),
 }

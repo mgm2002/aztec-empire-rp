@@ -17,6 +17,8 @@ GameState.Defaults = {
 	Tax = Config.Economy.Tax.Default, -- tributo de 0 a 0.95
 	PriceIndex = 1, -- índice de precios (inflación)
 	EmperorUserId = 0, -- 0 = nadie en el trono
+	GodsJoy = 80, -- Alegría de los Dioses, de 0 a 100
+	Reputation = 80, -- Reputación del Imperio, de 0 a 100
 }
 
 local FOLDER_NAME = "GameState"

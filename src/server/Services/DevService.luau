@@ -13,6 +13,8 @@
 --   /vida 40         pone tu vida en 40
 --   /rol Noble       te pasa a un Team por su Id de Config.Roles (Emperor, Noble, Eagle...)
 --   /aviso           muestra un aviso de prueba arriba en la pantalla
+--   /dioses 40       pone la Alegría de los Dioses en 40 (de 0 a 100)
+--   /reputacion 40   pone la Reputación del Imperio en 40 (de 0 a 100)
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -76,6 +78,14 @@ local function onHudCommand(player: Player, message: string): boolean
 		return true
 	end
 
+	local empire, empireText = string.match(message, "^/(%a+)%s+(%d+)$")
+	if empire == "dioses" or empire == "reputacion" then
+		local stateName = if empire == "dioses" then "GodsJoy" else "Reputation"
+		GameState.Set(stateName, math.clamp(tonumber(empireText) :: number, 0, 100))
+		print(`[Dev] {stateName} = {GameState.Get(stateName)}`)
+		return true
+	end
+
 	if message == "/aviso" then
 		Net.Fire(player, "Notify", "NOT_ENOUGH_CACAO")
 		return true
@@ -121,7 +131,7 @@ function DevService.Start()
 	for _, player in Players:GetPlayers() do
 		hook(player)
 	end
-	print("[Dev] Comandos de prueba activos: /cacao <n>, /estado, /set <atributo> <n>, /vida <n>, /rol <Id>, /aviso")
+	print("[Dev] Comandos de prueba activos: /cacao <n>, /estado, /set <atributo> <n>, /vida <n>, /rol <Id>, /aviso, /dioses <n>, /reputacion <n>")
 end
 
 return DevService
