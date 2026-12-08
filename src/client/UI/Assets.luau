@@ -7,11 +7,11 @@ return {
 	-- Panel del jugador de Max: serpiente emplumada, medallón, 5 barras,
 	-- casillas de estrella y cacao y flecha para plegarlo.
 	-- Archivo: assets/ui/panel_jugador.png
-	PlayerPanel = "",
+	PlayerPanel = "rbxassetid://96913296561749",
 	-- Pestaña con serpiente y flecha que aparece con el panel plegado.
 	-- Archivo: assets/ui/panel_jugador_pestana.png
-	PlayerPanelTab = "",
+	PlayerPanelTab = "rbxassetid://82713184877632",
 	-- Marco doble de Alegría de los Dioses y Reputación del Imperio.
 	-- Archivo: assets/ui/barras_imperio.png
-	EmpireBars = "",
+	EmpireBars = "rbxassetid://79286858769006",
 }
