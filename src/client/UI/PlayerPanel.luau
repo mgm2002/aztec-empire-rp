@@ -41,6 +41,14 @@ local NEED_ICONS: { [string]: string } = {
 	Wisdom = "📜",
 }
 
+local NEED_NAMES: { [string]: string } = {
+	Hunger = "NEED_HUNGER",
+	Thirst = "NEED_THIRST",
+	Energy = "NEED_ENERGY",
+	Cleanliness = "NEED_CLEANLINESS",
+	Wisdom = "NEED_WISDOM",
+}
+
 local FILL_TWEEN = TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 
 local function icon(text: string, size: number): TextLabel
@@ -164,6 +172,7 @@ local function newImagePanel(): PlayerPanel
 
 	-- Barras de necesidades sobre la piedra.
 	local fills: { [string]: Frame } = {}
+	local percents: { [string]: TextLabel } = {}
 	for index, id in NEED_ORDER do
 		local row = BAR_ROWS[index]
 		local fill = make("Frame", {
@@ -189,10 +198,28 @@ local function newImagePanel(): PlayerPanel
 		place(track, BAR_X0, row[1], BAR_X1, row[2])
 		track.Parent = frame
 
-		local needIcon = icon(NEED_ICONS[id], 14)
-		needIcon.TextScaled = true
-		place(needIcon, SLOT_X0 + 8, row[1] + 3, SLOT_X1 - 8, row[2] - 3)
-		needIcon.Parent = frame
+		-- Nombre al inicio y porcentaje al final, encima del relleno.
+		-- (Los huecos de icono quedan vacíos hasta tener los iconos de Max.)
+		local function barText(name: string, alignment: Enum.TextXAlignment): TextLabel
+			local text = Kit.label({
+				Name = name,
+				Size = UDim2.fromScale(1, 1),
+				TextScaled = true,
+				TextStrokeTransparency = 0,
+				TextXAlignment = alignment,
+				ZIndex = 3,
+			})
+			make("UIPadding", {
+				PaddingBottom = UDim.new(0.18, 0),
+				PaddingLeft = UDim.new(0.025, 0),
+				PaddingRight = UDim.new(0.025, 0),
+				PaddingTop = UDim.new(0.18, 0),
+			}).Parent = text
+			text.Parent = track
+			return text
+		end
+		barText("Name", Enum.TextXAlignment.Left).Text = Strings.Get(NEED_NAMES[id])
+		percents[id] = barText("Percent", Enum.TextXAlignment.Right)
 		fills[id] = fill
 	end
 
@@ -256,6 +283,7 @@ local function newImagePanel(): PlayerPanel
 				local size = UDim2.fromScale(math.clamp(value / max, 0, 1), 1)
 				TweenService:Create(fill, FILL_TWEEN, { Size = size }):Play()
 				fill.BackgroundColor3 = if low then Theme.Bad else Theme.Needs[id]
+				percents[id].Text = Strings.Get("HUD_PERCENT", { value = math.floor(math.clamp(value / max, 0, 1) * 100 + 0.5) })
 			end
 		end,
 		SetRole = function(roleName: string, age: number, color: Color3)

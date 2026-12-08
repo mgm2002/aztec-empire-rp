@@ -38,6 +38,13 @@ local es: { [string]: string } = {
 	HUD_ENERGY = "ENERGÍA: {value}%",
 	HUD_ROLE_AGE = "{role} | {age} años",
 	HUD_AGE = "{age} años",
+
+	-- Necesidades
+	NEED_HUNGER = "Alimentación",
+	NEED_THIRST = "Hidratación",
+	NEED_ENERGY = "Energía",
+	NEED_CLEANLINESS = "Limpieza",
+	NEED_WISDOM = "Sabiduría",
 }
 
 local current = es
