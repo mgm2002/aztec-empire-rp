@@ -174,7 +174,12 @@ function HudController.Start()
 			BackgroundTransparency = 1,
 			Image = Assets.PlayerPanelTab,
 			ScaleType = Enum.ScaleType.Fit,
-			Size = UDim2.fromOffset(48, 99), -- proporción de la imagen (880 x 1816)
+			-- Proporción de la imagen (880 x 1816). Alto = 75% del alto del panel
+			-- y usa la misma escala, así plegado y abierto se ven parejos.
+			Size = UDim2.fromOffset(
+				math.floor(panel.BaseSize.Y * 0.75 * 880 / 1816 + 0.5),
+				math.floor(panel.BaseSize.Y * 0.75 + 0.5)
+			),
 			Visible = false,
 		}, { make("UIScale", { Name = "Scale" }) })
 		collapseButton.Activated:Connect(function()
