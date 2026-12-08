@@ -82,8 +82,8 @@ function IconButton.new(info: Info, cell: number, order: number): (Frame, GuiBut
 
 	local label = Kit.label({
 		Name = "Label",
-		Position = UDim2.fromOffset(-4, cell),
-		Size = UDim2.new(1, 8, 0, IconButton.LABEL),
+		Position = UDim2.fromOffset(-3, cell),
+		Size = UDim2.new(1, 6, 0, IconButton.LABEL),
 		Text = Strings.Get(info.Key),
 		TextColor3 = Theme.Gold,
 		TextXAlignment = Enum.TextXAlignment.Center,

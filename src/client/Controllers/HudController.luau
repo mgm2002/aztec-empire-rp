@@ -720,6 +720,11 @@ function HudController.Start()
 		end
 		topButtons.Scale.Scale = iconScale
 		bottomButtons.Scale.Scale = iconScale
+		-- Abajo: en una sola fila si cabe a la derecha de la barra de
+		-- objetos; si no, en dos filas.
+		local hotRight = centerX + hotbar.BaseSize.X * hotScale / 2
+		local oneRow = bottomButtons.SizeFor(7).X * iconScale
+		bottomButtons.SetColumns(if not touch and oneRow <= viewport.X - 12 - hotRight - 8 then 7 else 4)
 		local boardY = topButtonsY + 4
 		board.Frame.Position = UDim2.new(1, -6, 0, boardY)
 		if not boardUserSet then

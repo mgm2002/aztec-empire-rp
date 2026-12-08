@@ -12,22 +12,28 @@ local IconButton = require(script.Parent.IconButton)
 local make = Kit.make
 
 local CELL = IconButton.CELL
-local PAD = 6
+local PAD = 8
 
 export type ButtonRow = {
 	Frame: Frame,
 	Scale: UIScale,
 	BaseSize: Vector2,
 	OnButton: (callback: (id: string) -> ()) -> (),
+	-- Cambia cuántos botones van por fila (y BaseSize).
+	SetColumns: (columns: number) -> (),
+	SizeFor: (columns: number) -> Vector2,
 }
 
 local ButtonRow = {}
 
 function ButtonRow.new(name: string, order: { string }, columns: number): ButtonRow
-	local count = math.min(columns, #order)
-	local rows = math.ceil(#order / columns)
-	local width = count * CELL + (count - 1) * PAD
-	local height = rows * (CELL + IconButton.LABEL) + (rows - 1) * 4
+	local function sizeFor(n: number): Vector2
+		local count = math.min(n, #order)
+		local rows = math.ceil(#order / n)
+		return Vector2.new(count * CELL + (count - 1) * PAD, rows * (CELL + IconButton.LABEL) + (rows - 1) * 4)
+	end
+	local size = sizeFor(columns)
+	local width, height = size.X, size.Y
 	local scale = make("UIScale", {})
 	local frame = make("Frame", {
 		Name = name,
@@ -37,6 +43,7 @@ function ButtonRow.new(name: string, order: { string }, columns: number): Button
 	}, {
 		scale,
 		make("UIGridLayout", {
+			Name = "Grid",
 			CellPadding = UDim2.fromOffset(PAD, 4),
 			CellSize = UDim2.fromOffset(CELL, CELL + IconButton.LABEL),
 			FillDirectionMaxCells = columns,
@@ -56,14 +63,24 @@ function ButtonRow.new(name: string, order: { string }, columns: number): Button
 		holder.Parent = frame
 	end
 
-	return {
+	local row: ButtonRow
+	row = {
 		Frame = frame,
 		Scale = scale,
-		BaseSize = Vector2.new(width, height),
+		BaseSize = size,
 		OnButton = function(callback)
 			table.insert(callbacks, callback)
 		end,
+		SetColumns = function(n: number)
+			local newSize = sizeFor(n)
+			row.BaseSize = newSize
+			frame.Size = UDim2.fromOffset(newSize.X, newSize.Y)
+			local grid = frame:FindFirstChild("Grid") :: UIGridLayout
+			grid.FillDirectionMaxCells = n
+		end,
+		SizeFor = sizeFor,
 	}
+	return row
 end
 
 return ButtonRow
