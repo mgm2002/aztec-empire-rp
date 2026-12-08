@@ -11,14 +11,18 @@
 --     alguien lo vuelva a prender; entonces regresa al ciclo automático.
 --   * Un mueble con atributo SiempreEncendido = true nunca se apaga solo.
 --
--- La hora sale de Shared.Clock (ciclo día-noche) si existe; si no, de Lighting.ClockTime.
+-- La hora sale del reloj del juego (Shared.Clock): TimeService avisa con
+-- LightsChanged a las 18:40 y a las 6:20 (Config.Time.LightsOnHour/OffHour).
 
 local CollectionService = game:GetService("CollectionService")
-local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local FireConfig = require(Shared.Config.Lighting).Fires
+local Config = require(Shared.Config)
+local Clock = require(Shared.Clock)
+local TimeService = require(script.Parent.TimeService)
+
+local FireConfig = Config.Lighting.Fires
 
 local TAG = "MuebleInteractivo"
 local TYPE_OLD = "fuego"
@@ -36,24 +40,6 @@ local FireService = {}
 
 local units: { [BasePart]: Unit } = {}
 local lightsOn: boolean? = nil
-
-local function getHours(): number
-	local clock = Shared:FindFirstChild("Clock")
-	if clock and clock:IsA("ModuleScript") then
-		local ok, module = pcall(require, clock)
-		if ok and type(module) == "table" and type((module :: any).GetHours) == "function" then
-			local okHours, hours = pcall((module :: any).GetHours)
-			if okHours and type(hours) == "number" then
-				return hours % 24
-			end
-		end
-	end
-	return Lighting.ClockTime
-end
-
-local function isNightHour(hours: number): boolean
-	return hours >= FireConfig.LightsOnHour or hours < FireConfig.LightsOffHour
-end
 
 local function promptOf(point: BasePart): ProximityPrompt?
 	return point:FindFirstChildWhichIsA("ProximityPrompt", true)
@@ -190,14 +176,14 @@ local function applyCycle(on: boolean)
 	end
 end
 
--- Para otros servicios (p. ej. TimeService) y pruebas: FireService.SetNight(true)
+-- Para pruebas: FireService.SetNight(true) prende todos (menos los apagados a mano).
 function FireService.SetNight(on: boolean)
 	applyCycle(on)
 end
 
 function FireService.Start()
 	if FireConfig.AutoCycle then
-		lightsOn = isNightHour(getHours())
+		lightsOn = Clock.AreLightsOn()
 	end
 	for _, instance in CollectionService:GetTagged(TAG) do
 		task.spawn(register, instance)
@@ -207,13 +193,7 @@ function FireService.Start()
 
 	if FireConfig.AutoCycle then
 		applyCycle(lightsOn :: boolean)
-		while true do
-			task.wait(2)
-			local night = isNightHour(getHours())
-			if night ~= lightsOn then
-				applyCycle(night)
-			end
-		end
+		TimeService.LightsChanged:Connect(applyCycle)
 	end
 end
 

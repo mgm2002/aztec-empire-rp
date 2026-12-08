@@ -1,0 +1,268 @@
+--!strict
+-- SkyController: mueve la hora y la luz del cielo en cada cliente.
+--
+--   * La hora sale de Shared.Clock (la misma para todos, sin saltos) y se
+--     pone en Lighting.ClockTime. El HUD lee ClockTime para el reloj.
+--   * La luz de cada momento del día sale de Config.Lighting.Moments
+--     (basada en los 10 momentos del script CicloDia del lugar).
+--   * El clima (GameState.Weather, Config.Weather.Looks) se suma encima:
+--     nubes, bruma, brillo, saturación y viento, con transición suave.
+--
+-- Formato de Config.Lighting:
+--   return { Moments = {
+--     { Hour = 6.4, Lighting = { Brightness = 1.8, Ambient = Color3... },
+--       Atmosphere = { Density = 0.5, ... }, ColorCorrection = { ... },
+--       Bloom = { ... }, SunRays = { ... } },
+--     ... } }   (ordenados por Hour; números y Color3 se mezclan entre momentos)
+--
+-- Otros controladores usan:
+--   SkyController.GetWeatherWeights()  --> { Lluvia = 0.7, Nublado = 0.3 }
+--   SkyController.Flash()              --> relámpago
+
+local Lighting = game:GetService("Lighting")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared.Config)
+local GameState = require(Shared.GameState)
+local Clock = require(Shared.Clock)
+
+local Weather = Config.Weather
+
+local SkyController = {}
+
+type Values = { [string]: { [string]: any } }
+type Moment = { Hour: number, [string]: any }
+
+local UPDATE_EVERY = 1 / 20
+local WIND_DIRECTION = Vector3.new(1, 0, 0.35).Unit
+local FLASH_SECONDS = 0.12
+
+local GROUP_CLASSES: { [string]: string } = {
+	Atmosphere = "Atmosphere",
+	ColorCorrection = "ColorCorrectionEffect",
+	Bloom = "BloomEffect",
+	SunRays = "SunRaysEffect",
+}
+
+local moments: { Moment } = Config.Lighting.Moments :: any
+local weights: { [string]: number } = {}
+local flashUntil = 0
+local warnedProps: { [string]: boolean } = {}
+local clouds: Clouds? = nil
+
+-- Mezcla ---------------------------------------------------------------------
+
+local function mix(a: any, b: any, t: number): any
+	if typeof(a) == "Color3" and typeof(b) == "Color3" then
+		return (a :: Color3):Lerp(b, t)
+	elseif type(a) == "number" and type(b) == "number" then
+		return a + (b - a) * t
+	end
+	return if t < 0.5 then a else b
+end
+
+local function valuesAt(hour: number): Values
+	local count = #moments
+	local a, b = moments[count], moments[1]
+	local fromHour, toHour = a.Hour - 24, b.Hour
+	for index = 1, count do
+		local current = moments[index]
+		local nextMoment = moments[index % count + 1]
+		local nextHour = if index == count then nextMoment.Hour + 24 else nextMoment.Hour
+		if hour >= current.Hour and hour < nextHour then
+			a, b, fromHour, toHour = current, nextMoment, current.Hour, nextHour
+			break
+		end
+	end
+	local t = math.clamp((hour - fromHour) / math.max(0.001, toHour - fromHour), 0, 1)
+	t = t * t * (3 - 2 * t)
+
+	local result: Values = {}
+	for group, props in a do
+		if type(props) == "table" then
+			local other = b[group]
+			local out = {}
+			for prop, value in props :: { [string]: any } do
+				local target = if type(other) == "table" then other[prop] else nil
+				out[prop] = if target ~= nil then mix(value, target, t) else value
+			end
+			result[group] = out
+		end
+	end
+	return result
+end
+
+-- Clima encima de la luz de la hora.
+local function applyWeather(values: Values, dt: number)
+	local target = GameState.Get("Weather")
+	if type(target) ~= "string" or not Weather.Looks[target] then
+		target = "Despejado"
+	end
+	weights[target] = weights[target] or 0
+	local step = dt / math.max(0.1, Weather.BlendSeconds)
+	for state, weight in weights do
+		local goal = if state == target then 1 else 0
+		weight = if weight < goal then math.min(goal, weight + step) else math.max(goal, weight - step)
+		weights[state] = if weight <= 0.001 and state ~= target then nil else weight
+	end
+
+	local brightness, density, haze, saturation, wind = 1, 0, 0, 0, 0
+	local cover, cloudDensity = 0, 0
+	local lightingValues = values.Lighting or {}
+	local atmosphereValues = values.Atmosphere or {}
+	local atmosphereColor: Color3? = atmosphereValues.Color
+	local atmosphereDecay: Color3? = atmosphereValues.Decay
+
+	for state, weight in weights do
+		local look = Weather.Looks[state]
+		if look then
+			brightness += ((look.Brightness or 1) - 1) * weight
+			density += (look.AtmosphereDensity or 0) * weight
+			haze += (look.AtmosphereHaze or 0) * weight
+			saturation += (look.Saturation or 0) * weight
+			wind += (look.Wind or 0) * weight
+			if look.Clouds then
+				cover += look.Clouds.Cover * weight
+				cloudDensity += look.Clouds.Density * weight
+			end
+			if look.AtmosphereTint then
+				if atmosphereColor then
+					atmosphereColor = atmosphereColor:Lerp(look.AtmosphereTint, weight * 0.7)
+				end
+				if atmosphereDecay then
+					atmosphereDecay = atmosphereDecay:Lerp(look.AtmosphereTint, weight * 0.4)
+				end
+			end
+		end
+	end
+
+	-- Relámpago: un destello corto.
+	local flash = if os.clock() < flashUntil then 1 else 0
+
+	if type(lightingValues.Brightness) == "number" then
+		lightingValues.Brightness = lightingValues.Brightness * brightness + flash * 3
+	end
+	local ambientFactor = 1 + (brightness - 1) * 0.6 + flash * 0.8
+	for _, prop in { "Ambient", "OutdoorAmbient" } do
+		local color = lightingValues[prop]
+		if typeof(color) == "Color3" then
+			local c = color :: Color3
+			lightingValues[prop] = Color3.new(
+				math.clamp(c.R * ambientFactor, 0, 1),
+				math.clamp(c.G * ambientFactor, 0, 1),
+				math.clamp(c.B * ambientFactor, 0, 1)
+			)
+		end
+	end
+	values.Lighting = lightingValues
+
+	if type(atmosphereValues.Density) == "number" then
+		atmosphereValues.Density = math.clamp(atmosphereValues.Density + density, 0, 1)
+	end
+	if type(atmosphereValues.Haze) == "number" then
+		atmosphereValues.Haze = math.clamp(atmosphereValues.Haze + haze, 0, 10)
+	end
+	atmosphereValues.Color = atmosphereColor
+	atmosphereValues.Decay = atmosphereDecay
+	values.Atmosphere = atmosphereValues
+
+	local cc = values.ColorCorrection
+	if cc and type(cc.Saturation) == "number" then
+		cc.Saturation = math.clamp(cc.Saturation + saturation, -1, 1)
+	end
+
+	if clouds then
+		clouds.Cover = math.clamp(cover, 0, 1)
+		clouds.Density = math.clamp(cloudDensity, 0, 1)
+	end
+	Workspace.GlobalWind = WIND_DIRECTION * wind
+end
+
+local function setProp(instance: Instance, prop: string, value: any)
+	local ok, err = pcall(function()
+		(instance :: any)[prop] = value
+	end)
+	if not ok then
+		local key = `{instance.ClassName}.{prop}`
+		if not warnedProps[key] then
+			warnedProps[key] = true
+			warn(`[SkyController] No se pudo poner {key}: {err}`)
+		end
+	end
+end
+
+local function apply(values: Values)
+	for group, props in values do
+		local target: Instance? = nil
+		if group == "Lighting" then
+			target = Lighting
+		elseif GROUP_CLASSES[group] then
+			target = Lighting:FindFirstChildOfClass(GROUP_CLASSES[group])
+		end
+		if target then
+			for prop, value in props do
+				if value ~= nil then
+					setProp(target, prop, value)
+				end
+			end
+		end
+	end
+end
+
+-- API ------------------------------------------------------------------------
+
+function SkyController.GetWeatherWeights(): { [string]: number }
+	return weights
+end
+
+function SkyController.Flash()
+	flashUntil = os.clock() + FLASH_SECONDS
+end
+
+-- Ciclo de vida -------------------------------------------------------------
+
+function SkyController.Init()
+	-- El script viejo del lugar movía la hora por su cuenta: se apaga aquí.
+	local playerScripts = Players.LocalPlayer:FindFirstChild("PlayerScripts")
+	local old = playerScripts and playerScripts:FindFirstChild("CicloDiaCliente")
+	if old and old:IsA("LocalScript") then
+		old.Enabled = false
+	end
+
+	if not Lighting:FindFirstChildOfClass("Atmosphere") then
+		Instance.new("Atmosphere").Parent = Lighting
+	end
+	local existing = Workspace.Terrain:FindFirstChildOfClass("Clouds")
+	if existing then
+		clouds = existing
+	else
+		local newClouds = Instance.new("Clouds")
+		newClouds.Cover = 0.25
+		newClouds.Density = 0.3
+		newClouds.Parent = Workspace.Terrain
+		clouds = newClouds
+	end
+end
+
+function SkyController.Start()
+	local elapsed = 0
+	RunService.Heartbeat:Connect(function(dt)
+		elapsed += dt
+		if elapsed < UPDATE_EVERY then
+			return
+		end
+		local step = elapsed
+		elapsed = 0
+		local hours = Clock.GetHours()
+		Lighting.ClockTime = hours
+		local values = valuesAt(hours)
+		applyWeather(values, step)
+		apply(values)
+	end)
+end
+
+return SkyController

@@ -1,0 +1,195 @@
+--!strict
+-- EconomyService: salario, tributo e índice de precios (ver Config.Economy).
+--
+-- Reglas de Max:
+--   * Cada 30 s el Emperador paga el salario (0 a 25 cacao) de su bolsillo
+--     a todos, menos a sí mismo y a los presos (Criminals).
+--   * Si no le alcanza, paga a quien pueda; los demás reciben un aviso.
+--   * Sin Emperador (no debería pasar), el tesoro del imperio paga el
+--     salario normal y el salario y el tributo vuelven a sus valores normales.
+--   * Solo el Emperador cambia el salario y el tributo (remote
+--     EmperorCommand: "SetWage", número / "SetTax", 0 a 0.95). El servidor
+--     revisa los números antes de aceptarlos.
+--
+-- API para otros sistemas:
+--   EconomyService.ApplyTax(vendedor, 100)  --> 90, 10 (lo que recibe y el tributo,
+--                                               que ya se le dio al Emperador)
+--   EconomyService.Price(150)               --> precio con la inflación actual
+--   EconomyService.GetEmperor()             --> Player o nil
+--   EconomyService.SetWage(5) / SetTax(0.2) (sin revisar quién lo pide; pruebas)
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared.Config)
+local GameState = require(Shared.GameState)
+local Net = require(script.Parent.Parent.Util.Net)
+local DataService = require(script.Parent.DataService)
+
+local Economy = Config.Economy
+
+local EconomyService = {
+	Priority = 40,
+}
+
+local EMPEROR_TEAM = Config.Roles.ById.Emperor.Team
+local CRIMINAL_TEAM = Config.Roles.ById.Criminal.Team
+
+local function teamName(player: Player): string?
+	return if player.Team then player.Team.Name else nil
+end
+
+local function isValidNumber(value: any): boolean
+	return type(value) == "number" and value == value and value ~= math.huge and value ~= -math.huge
+end
+
+-- API ------------------------------------------------------------------------
+
+function EconomyService.GetEmperor(except: Player?): Player?
+	for _, player in Players:GetPlayers() do
+		if player ~= except and teamName(player) == EMPEROR_TEAM then
+			return player
+		end
+	end
+	return nil
+end
+
+function EconomyService.SetWage(value: number)
+	local wage = math.clamp(math.floor(value), Economy.Wage.Min, Economy.Wage.Max)
+	if wage ~= GameState.Get("Wage") then
+		GameState.Set("Wage", wage)
+		Net.FireAll("Notify", "WAGE_CHANGED", { amount = wage })
+	end
+end
+
+function EconomyService.SetTax(value: number)
+	local tax = math.clamp(math.floor(value * 100 + 0.5) / 100, Economy.Tax.Min, Economy.Tax.Max)
+	if tax ~= GameState.Get("Tax") then
+		GameState.Set("Tax", tax)
+		Net.FireAll("Notify", "TAX_CHANGED", { percent = math.floor(tax * 100 + 0.5) })
+	end
+end
+
+-- Cobra el tributo de una venta. Devuelve lo que le toca al vendedor y el
+-- tributo (que ya se le sumó al Emperador). El que llama le da al vendedor
+-- lo que le toca.
+function EconomyService.ApplyTax(seller: Player, gross: number): (number, number)
+	if not isValidNumber(gross) or gross <= 0 then
+		return 0, 0
+	end
+	local whole = math.floor(gross)
+	local tax = math.floor(whole * GameState.Get("Tax"))
+	local emperor = EconomyService.GetEmperor()
+	if tax <= 0 or not emperor or emperor == seller then
+		return whole, 0
+	end
+	DataService.AddCacao(emperor, tax, "Tributo")
+	return whole - tax, tax
+end
+
+function EconomyService.Price(base: number): number
+	return math.ceil(base * GameState.Get("PriceIndex"))
+end
+
+-- Paga el salario a todos (lo llama el bucle cada 30 s).
+function EconomyService.PayWages()
+	local emperor = EconomyService.GetEmperor()
+	local wage = if emperor then GameState.Get("Wage") else Economy.Wage.Default
+	if type(wage) ~= "number" or wage <= 0 then
+		return
+	end
+
+	local recipients: { Player } = {}
+	for _, player in Players:GetPlayers() do
+		local team = teamName(player)
+		if player ~= emperor and team ~= CRIMINAL_TEAM and DataService.IsLoaded(player) then
+			table.insert(recipients, player)
+		end
+	end
+	-- Orden al azar: si el cacao no alcanza, no siempre se quedan sin pago los mismos.
+	for index = #recipients, 2, -1 do
+		local other = math.random(index)
+		recipients[index], recipients[other] = recipients[other], recipients[index]
+	end
+
+	if not emperor then
+		for _, player in recipients do
+			DataService.AddCacao(player, wage, "Salario")
+		end
+		return
+	end
+
+	local short = false
+	for _, player in recipients do
+		if not DataService.TransferCacao(emperor, player, wage, "Salario") then
+			short = true
+			Net.Fire(player, "Notify", "WAGE_UNPAID")
+		end
+	end
+	if short then
+		Net.Fire(emperor, "Notify", "TREASURY_EMPTY")
+	end
+end
+
+-- Publica quién es el Emperador (GameState.EmperorUserId: ApprovalService
+-- borra los votos cuando cambia). Sin Emperador, salario y tributo vuelven
+-- a sus valores normales. Cuando exista la sucesión (pieza C) será ella
+-- quien escriba EmperorUserId.
+local function checkEmperor(leaving: Player?)
+	local emperor = EconomyService.GetEmperor(leaving)
+	GameState.Set("EmperorUserId", if emperor then emperor.UserId else 0)
+	if not emperor then
+		GameState.Set("Wage", Economy.Wage.Default)
+		GameState.Set("Tax", Economy.Tax.Default)
+	end
+end
+
+local function onEmperorCommand(player: Player, command: any, value: any)
+	if teamName(player) ~= EMPEROR_TEAM then
+		return
+	end
+	if command == "SetWage" and isValidNumber(value) then
+		EconomyService.SetWage(value)
+	elseif command == "SetTax" and isValidNumber(value) then
+		EconomyService.SetTax(value)
+	end
+	-- Los demás comandos del Emperador (nombrar, decretos) los atiende su propio servicio.
+end
+
+-- Ciclo de vida -------------------------------------------------------------
+
+function EconomyService.Start()
+	Net.On("EmperorCommand", onEmperorCommand)
+
+	local function watch(player: Player)
+		player:GetPropertyChangedSignal("Team"):Connect(function()
+			task.defer(checkEmperor)
+		end)
+	end
+	Players.PlayerAdded:Connect(watch)
+	for _, player in Players:GetPlayers() do
+		watch(player)
+	end
+	Players.PlayerRemoving:Connect(function(player)
+		checkEmperor(player)
+	end)
+
+	-- Índice de precios: se acerca poco a poco a 1 + Factor × salario.
+	task.spawn(function()
+		while true do
+			task.wait(Economy.Inflation.IntervalSeconds)
+			local target = 1 + Economy.Inflation.Factor * GameState.Get("Wage")
+			local index = GameState.Get("PriceIndex")
+			index += (target - index) * Economy.Inflation.Smoothing
+			GameState.Set("PriceIndex", math.floor(index * 1000 + 0.5) / 1000)
+		end
+	end)
+
+	while true do
+		task.wait(Economy.Wage.IntervalSeconds)
+		EconomyService.PayWages()
+	end
+end
+
+return EconomyService

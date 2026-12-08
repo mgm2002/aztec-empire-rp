@@ -303,10 +303,16 @@ function HudController.Start()
 		TextXAlignment = Enum.TextXAlignment.Center,
 	})
 	clockScale.Parent = clock
+	-- ClockTime cambia 20 veces por segundo; el texto solo cuando cambia el minuto.
+	local lastMinute = -1
 	local function updateClock()
 		local time = Lighting.ClockTime
 		local hour = math.floor(time)
 		local minute = math.floor((time - hour) * 60)
+		if hour * 60 + minute == lastMinute then
+			return
+		end
+		lastMinute = hour * 60 + minute
 		clock.Text = Strings.Get("HUD_CLOCK", { hour = hour, minute = string.format("%02d", minute) })
 	end
 	Lighting:GetPropertyChangedSignal("ClockTime"):Connect(updateClock)

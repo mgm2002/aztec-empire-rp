@@ -10,7 +10,7 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local FireConfig = require(Shared.Config.Lighting).Fires
+local FireConfig = require(Shared.Config).Lighting.Fires
 
 local TAG = "LuzFuego"
 local UPDATE_EVERY = 1 / 20 -- 20 veces por segundo basta para el ojo
@@ -20,6 +20,7 @@ local FireFxController = {}
 
 local lights: { [Light]: { base: number, seed: number } } = {}
 local near: { Light } = {}
+local wasNear: { [Light]: boolean } = {} -- luces que estaban titilando
 
 local function add(instance: Instance)
 	if not instance:IsA("Light") or lights[instance] then
@@ -35,6 +36,7 @@ end
 local function remove(instance: Instance)
 	if instance:IsA("Light") then
 		lights[instance] = nil
+		wasNear[instance] = nil
 	end
 end
 
@@ -60,8 +62,13 @@ local function refreshNear()
 		local position = positionOf(light)
 		if position and (position - origin).Magnitude <= maxDistance then
 			table.insert(near, light)
-		elseif light.Parent then
-			light.Brightness = data.base -- lejos: brillo fijo
+			wasNear[light] = true
+		elseif wasNear[light] then
+			-- se alejó: vuelve a su brillo fijo (solo una vez, no cada segundo)
+			wasNear[light] = nil
+			if light.Parent then
+				light.Brightness = data.base
+			end
 		end
 	end
 end
