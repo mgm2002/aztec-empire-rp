@@ -8,18 +8,19 @@
 local Strings = {}
 
 local es: { [string]: string } = {
-	-- Roles: nombres de Max, en inglés, iguales a los Teams
-	ROLE_EMPEROR = "Aztec Emperor",
+	-- Roles: lo que ve el jugador (los Teams internos siguen en inglés,
+	-- ver Config/Roles). Cambiar aquí cambia HUD y leaderboard.
+	ROLE_EMPEROR = "Emperador Azteca",
 	ROLE_NOBLE = "Nobles",
-	ROLE_HIGH_PRIEST = "High Priests",
-	ROLE_GENERAL = "Aztec Militia General",
-	ROLE_EAGLE = "Eagle Warriors",
-	ROLE_JAGUAR = "Jaguar Warriors",
-	ROLE_SAGE = "Great Sages",
-	ROLE_ELITE = "Elite Citizens",
-	ROLE_CITIZEN = "Citizens",
-	ROLE_PEASANT = "Peasants",
-	ROLE_CRIMINAL = "Criminals",
+	ROLE_HIGH_PRIEST = "Sumos Sacerdotes",
+	ROLE_GENERAL = "General Azteca",
+	ROLE_EAGLE = "Guerreros Águila",
+	ROLE_JAGUAR = "Guerreros Jaguar",
+	ROLE_SAGE = "Grandes Sabios",
+	ROLE_ELITE = "Ciudadanos de Élite",
+	ROLE_CITIZEN = "Ciudadanos",
+	ROLE_PEASANT = "Campesinos",
+	ROLE_CRIMINAL = "Criminales",
 
 	-- Cacao y datos
 	CACAO = "Cacao",
@@ -50,6 +51,10 @@ local es: { [string]: string } = {
 	LEADERBOARD_PLAYER = "Jugador",
 	LEADERBOARD_AGE = "Edad",
 	LEADERBOARD_CACAO = "Cacao",
+
+	-- Aviso de interacción (ProximityPrompt)
+	PROMPT_KEY = "[{key}]",
+	PROMPT_TEXT = "{action} {object}",
 	LEADERBOARD_TOGGLE = "Jugadores",
 }
 

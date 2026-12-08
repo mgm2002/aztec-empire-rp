@@ -21,4 +21,7 @@ return {
 	-- Ventana de piedra con plumas solo del lado izquierdo: tabla de jugadores.
 	-- Archivo: assets/ui/ventana_plumas_izq.png
 	Leaderboard = "rbxassetid://91363842915978",
+	-- Barra angosta con esquinas turquesa y plumas: aviso de interacción
+	-- "[E] Hablar con el Sacerdote". Archivo: assets/ui/rotulo.png
+	ActionPrompt = "rbxassetid://81363201111159",
 }

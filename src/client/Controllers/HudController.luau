@@ -6,6 +6,8 @@
 --                               se abre con el botón "Jugadores")
 --   pegado abajo a la izquierda retrato, vida, rol, edad, cacao y necesidades
 --   abajo al centro             barra de objetos (8 casillas; 6 en celular)
+--   encima de la barra          aviso de interacción "[E] Hablar con ..."
+--                               (todos los ProximityPrompt usan este estilo)
 --   debajo de las barras        los avisos del servidor
 --
 -- Max pidió las barras del imperio y el panel pegados a la orilla en todas
@@ -21,6 +23,7 @@
 -- cuando lleguen, el HUD se actualiza solo.
 
 local GuiService = game:GetService("GuiService")
+local ProximityPromptService = game:GetService("ProximityPromptService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local StarterGui = game:GetService("StarterGui")
@@ -35,6 +38,7 @@ local PlayerState = require(Shared.PlayerState)
 local Strings = require(Shared.Strings)
 local Assets = require(script.Parent.Parent.UI.Assets)
 local Kit = require(script.Parent.Parent.UI.Kit)
+local ActionPrompt = require(script.Parent.Parent.UI.ActionPrompt)
 local EmpireBars = require(script.Parent.Parent.UI.EmpireBars)
 local Hotbar = require(script.Parent.Parent.UI.Hotbar)
 local Leaderboard = require(script.Parent.Parent.UI.Leaderboard)
@@ -259,6 +263,75 @@ function HudController.Start()
 		end
 	end)
 
+	---------------------------------------------- aviso de interacción
+
+	local action = ActionPrompt.new()
+	local currentPrompt: ProximityPrompt? = nil
+
+	-- Todos los ProximityPrompt del lugar se dibujan con la barra de Max
+	-- (el cambio a Custom es solo en este cliente).
+	local function restyle(instance: Instance)
+		if instance:IsA("ProximityPrompt") then
+			instance.Style = Enum.ProximityPromptStyle.Custom
+		end
+	end
+	for _, instance in Workspace:GetDescendants() do
+		restyle(instance)
+	end
+	Workspace.DescendantAdded:Connect(restyle)
+
+	local function keyName(prompt: ProximityPrompt, inputType: Enum.ProximityPromptInputType): string
+		if inputType == Enum.ProximityPromptInputType.Touch then
+			return ""
+		elseif inputType == Enum.ProximityPromptInputType.Gamepad then
+			return (string.gsub(prompt.GamepadKeyCode.Name, "^Button", ""))
+		end
+		return prompt.KeyboardKeyCode.Name
+	end
+
+	ProximityPromptService.PromptShown:Connect(function(prompt, inputType)
+		if prompt.Style ~= Enum.ProximityPromptStyle.Custom then
+			return
+		end
+		currentPrompt = prompt
+		local text = Strings.Get("PROMPT_TEXT", { action = prompt.ActionText, object = prompt.ObjectText })
+		action.Show(keyName(prompt, inputType), (string.gsub(text, "^%s*(.-)%s*$", "%1")))
+	end)
+	ProximityPromptService.PromptHidden:Connect(function(prompt)
+		if prompt == currentPrompt then
+			currentPrompt = nil
+			action.Hide()
+		end
+	end)
+	ProximityPromptService.PromptButtonHoldBegan:Connect(function(prompt)
+		if prompt == currentPrompt then
+			action.StartHold(prompt.HoldDuration)
+		end
+	end)
+	ProximityPromptService.PromptButtonHoldEnded:Connect(function(prompt)
+		if prompt == currentPrompt then
+			action.StopHold()
+		end
+	end)
+	ProximityPromptService.PromptTriggered:Connect(function(prompt)
+		if prompt == currentPrompt then
+			action.StopHold()
+		end
+	end)
+	-- En celular se toca la barra.
+	action.Frame.MouseButton1Down:Connect(function()
+		local prompt = currentPrompt
+		if prompt then
+			prompt:InputHoldBegin()
+		end
+	end)
+	action.Frame.MouseButton1Up:Connect(function()
+		local prompt = currentPrompt
+		if prompt then
+			prompt:InputHoldEnd()
+		end
+	end)
+
 	-------------------------------------------------------------- aviso
 
 	local toastScale = make("UIScale", {})
@@ -302,7 +375,7 @@ function HudController.Start()
 		IgnoreGuiInset = false, -- (0, 0) queda debajo de la barra de Roblox
 		ResetOnSpawn = false,
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
-	}, { topPanel, cacaoPanel, playerPanel, hotbars[8].Frame, hotbars[6].Frame, board.Frame, boardButton, toast } :: { any })
+	}, { topPanel, cacaoPanel, playerPanel, hotbars[8].Frame, hotbars[6].Frame, action.Frame, board.Frame, boardButton, toast } :: { any })
 	if tab then
 		tab.Parent = gui
 	end
@@ -360,6 +433,8 @@ function HudController.Start()
 		local centerX = viewport.X / 2
 		hotbar.Scale.Scale = hotScale
 		hotbar.Frame.Position = UDim2.new(0, centerX, 1, 0)
+		action.Scale.Scale = hotScale
+		action.Frame.Position = UDim2.new(0.5, 0, 1, -(hotbar.BaseSize.Y * hotScale + 6))
 
 		-- Tabla de jugadores: arriba a la derecha, fuera del espacio de las
 		-- barras del imperio.
@@ -371,7 +446,10 @@ function HudController.Start()
 		boardButton.Visible = touch
 		boardButtonScale.Scale = math.min(scale, 1)
 		boardButton.Position = UDim2.new(1, -8, 0, 6)
-		local boardY = if touch then 6 + 32 * boardButtonScale.Scale + 4 else 6
+		-- Max pidió la tabla un poco más arriba: entra a media franja de la
+		-- barra de Roblox (a la derecha no hay botones de Roblox).
+		local boardTop = -inset.Y / 2
+		local boardY = if touch then 6 + 32 * boardButtonScale.Scale + 4 else boardTop
 		board.Frame.Position = UDim2.new(1, -6, 0, boardY)
 		if not boardUserSet then
 			boardOpen = not touch

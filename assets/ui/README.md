@@ -15,7 +15,7 @@ esté vacío, esa pieza se dibuja por código.
 | ventana.png | Ventana con plumas en las 4 esquinas | Para tienda, mapa, etc. |
 | ventana_plumas_izq.png | Ventana con plumas a la izquierda | Tabla de jugadores, Assets.Leaderboard |
 | pergamino.png | Pergamino con botón de cerrar (decretos, diálogos) | Para después |
-| rotulo.png | Rótulo angosto (avisos, nombre de zona) | Para después |
+| rotulo.png | Aviso de interacción "[E] Hablar con ..." | En uso (Assets.ActionPrompt) |
 
 Barra de objetos: 6 casillas en celular y 8 en computadora; lo de las
 casillas 7 y 8 debe poder usarse en celular desde el inventario.
