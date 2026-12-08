@@ -393,44 +393,56 @@ function M.Orilla(opciones)
 		end
 	end
 	local pad = 48
-	local function al4(v, abajo) return if abajo then math.floor(v / 4) * 4 else math.ceil(v / 4) * 4 end
-	local reg = Region3.new(
-		Vector3.new(al4(minX - pad, true), -100, al4(minZ - pad, true)),
-		Vector3.new(al4(maxX + pad), 200, al4(maxZ + pad))
-	):ExpandToGrid(4)
+	local function al4(v) return math.floor(v / 4) * 4 end
+	-- nivel del agua: rayo en el lago, fuera de la isla
+	local rp = RaycastParams.new()
+	rp.FilterType = Enum.RaycastFilterType.Include
+	rp.FilterDescendantsInstances = { t }
+	rp.IgnoreWater = false
+	local aguaY = 48
+	local hitAgua = workspace:Raycast(Vector3.new(minX - 150, 400, (minZ + maxZ) / 2), Vector3.new(0, -600, 0), rp)
+	if hitAgua and hitAgua.Material == Enum.Material.Water then
+		aguaY = hitAgua.Position.Y
+	end
+	local y0, y1 = al4(aguaY - 40), al4(aguaY + 24)
+	local x0, x1 = al4(minX - pad), al4(maxX + pad) + 4
+	local z0, z1 = al4(minZ - pad), al4(maxZ + pad) + 4
 	grabar("Orilla", function()
 		local r = respaldo("Orilla")
-		r:SetAttribute("Region", tostring(reg.CFrame) .. " " .. tostring(reg.Size))
-		t:ReplaceMaterial(reg, 4, Enum.Material.Basalt, Enum.Material.Cobblestone)
+		r:SetAttribute("AguaY", aguaY)
 		t:SetMaterialColor(Enum.Material.Cobblestone, color)
-		-- franja de lodo: la piedra que queda a la altura del agua o abajo
-		local mats, occ = t:ReadVoxels(reg, 4)
-		local sx, sy, sz = mats.Size.X, mats.Size.Y, mats.Size.Z
-		local aguaTop = -math.huge
-		for x = 1, sx do
-			for y = 1, sy do
-				for z = 1, sz, 8 do
-					if mats[x][y][z] == Enum.Material.Water and occ[x][y][z] > 0 then
-						aguaTop = math.max(aguaTop, y)
-					end
-				end
-			end
-		end
-		local lodo = 0
-		if aguaTop > -math.huge then
-			for x = 1, sx do
-				for y = 1, math.min(sy, aguaTop) do
-					for z = 1, sz do
-						if mats[x][y][z] == Enum.Material.Cobblestone then
-							mats[x][y][z] = Enum.Material.Mud
-							lodo += 1
+		local piedra, lodo = 0, 0
+		local TILE = 128
+		for tx = x0, x1 - 1, TILE do
+			for tz = z0, z1 - 1, TILE do
+				local reg = Region3.new(Vector3.new(tx, y0, tz), Vector3.new(math.min(tx + TILE, x1), y1, math.min(tz + TILE, z1)))
+				local mats, occ = t:ReadVoxels(reg, 4)
+				local sx, sy, sz = mats.Size.X, mats.Size.Y, mats.Size.Z
+				local cambio = false
+				for x = 1, sx do
+					for y = 1, sy do
+						-- centro del vóxel en Y
+						local cy = y0 + (y - 0.5) * 4
+						for z = 1, sz do
+							if mats[x][y][z] == Enum.Material.Basalt then
+								if cy <= aguaY + 1 then
+									mats[x][y][z] = Enum.Material.Mud
+									lodo += 1
+								else
+									mats[x][y][z] = Enum.Material.Cobblestone
+									piedra += 1
+								end
+								cambio = true
+							end
 						end
 					end
 				end
+				if cambio then
+					t:WriteVoxels(reg, 4, mats, occ)
+				end
 			end
-			t:WriteVoxels(reg, 4, mats, occ)
 		end
-		print(string.format("[MejorasMundo] Orilla: basalto -> piedra gris-café; %d vóxeles de lodo en la línea del agua", lodo))
+		print(string.format("[MejorasMundo] Orilla: %d vóxeles de basalto -> piedra gris-café y %d -> lodo (agua en Y %.1f)", piedra, lodo, aguaY))
 	end)
 end
 
