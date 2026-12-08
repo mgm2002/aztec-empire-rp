@@ -6,8 +6,8 @@
 --   3. Se puede deshacer con Ctrl+Z. Se puede volver a correr: reemplaza las puertas que ya puso.
 --
 -- Qué hace:
---   * Encuentra cada casa por la POSICIÓN de su entrada (no por el nombre), así que funciona
---     antes o después de renombrarlas a CASA_A..N.
+--   * Encuentra cada casa por su atributo NombreOriginal (casas ya renombradas a CASA_A..N)
+--     o, si no lo tiene, por la POSICIÓN de su entrada.
 --   * Dentro de cada casa crea el Model "Puerta_Principal" (etiqueta HouseDoor) con:
 --       Hoja_I y Hoja_D  mallas de la puerta + caja invisible "Colision"; atributos PivotCerrada y PivotAbierta
 --       Aviso            pieza invisible con el ProximityPrompt "Prompt" ([E])
@@ -268,7 +268,15 @@ local ok, err = pcall(function()
 			return A * a + N * n + Vector3.yAxis * y
 		end
 		local centro = punto(mitad, nCentro, p.piso + alto / 2)
-		local casa = encontrarCasa(centro)
+		-- primero por el atributo NombreOriginal (casas renombradas a CASA_A..N), si no por posición
+		local casa: Model? = nil
+		for _, d in Workspace:GetDescendants() do
+			if d:IsA("Model") and d:GetAttribute("NombreOriginal") == p.casa then
+				casa = d
+				break
+			end
+		end
+		casa = casa or encontrarCasa(centro)
 		if not casa then
 			table.insert(fallas, `{p.casa}: no encontré la casa en esa posición`)
 			continue
