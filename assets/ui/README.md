@@ -1,0 +1,21 @@
+# Imágenes de la interfaz
+
+Imágenes de Max, recortadas y reducidas a 1024 px (el máximo de Roblox).
+Se suben a mano en Studio (Ventana > Gestor de recursos > Importar) y el
+ID que da Roblox se pega en `src/client/UI/Assets.luau`. Mientras un ID
+esté vacío, esa pieza se dibuja por código.
+
+| Archivo | Para qué | Estado |
+|---|---|---|
+| panel_jugador.png | Panel del jugador (retrato, vida en aro, 5 necesidades, edad, cacao) | Código listo (Assets.PlayerPanel) |
+| panel_jugador_pestana.png | Pestaña del panel plegado | Código listo (Assets.PlayerPanelTab) |
+| barras_imperio.png | Alegría de los Dioses y Reputación del Imperio | Código listo (Assets.EmpireBars) |
+| barra_objetos_6.png | Barra de objetos en celular (decisión de Max) | Para el inventario |
+| barra_objetos_8.png | Barra de objetos en computadora (decisión de Max) | Para el inventario |
+| ventana.png | Ventana con plumas en las 4 esquinas | Para tienda, mapa, etc. |
+| ventana_plumas_izq.png | Ventana con plumas a la izquierda | Para tienda, mapa, etc. |
+| pergamino.png | Pergamino con botón de cerrar (decretos, diálogos) | Para después |
+| rotulo.png | Rótulo angosto (avisos, nombre de zona) | Para después |
+
+Barra de objetos: 6 casillas en celular y 8 en computadora; lo de las
+casillas 7 y 8 debe poder usarse en celular desde el inventario.

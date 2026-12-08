@@ -25,6 +25,7 @@ export type PlayerPanel = {
 	BaseSize: Vector2,
 	Portrait: ImageLabel,
 	HasCacao: boolean, -- true si el panel ya muestra el cacao
+	CollapseButton: GuiButton?, -- flecha para plegar el panel (solo con imagen)
 	SetHealth: (health: number, max: number) -> (),
 	SetNeed: (id: string, value: number, max: number, low: boolean) -> (),
 	SetRole: (roleName: string, age: number, color: Color3) -> (),
@@ -56,16 +57,17 @@ end
 
 ------------------------------------------------------------ con imagen
 
--- Medidas tomadas sobre la imagen recortada de Max.
-local IMAGE_W, IMAGE_H = 2453, 1323
-local MEDALLION = Vector2.new(385, 787) -- centro del medallón
-local PORTRAIT_RADIUS = 232
-local RING_RADIUS = 264 -- aro de vida, sobre la piedra tallada
-local BAR_X0, BAR_X1 = 950, 2385
-local SLOT_X0, SLOT_X1 = 805, 900 -- hueco del icono de cada barra
-local BAR_ROWS = { { 117, 218 }, { 327, 423 }, { 537, 633 }, { 727, 828 }, { 937, 1033 } }
-local AGE_FIELD = { 925, 1140, 1285, 1235 } -- casilla de la estrella
-local CACAO_FIELD = { 1510, 1140, 1875, 1235 } -- casilla del cacao
+-- Medidas tomadas sobre la imagen recortada de Max (2564 x 1425).
+local IMAGE_W, IMAGE_H = 2564, 1425
+local MEDALLION = Vector2.new(382, 893) -- centro del medallón
+local PORTRAIT_RADIUS = 240
+local RING_RADIUS = 262 -- aro de vida, sobre la piedra tallada
+local BAR_X0, BAR_X1 = 935, 2360
+local SLOT_X0, SLOT_X1 = 800, 900 -- hueco del icono de cada barra
+local BAR_ROWS = { { 50, 175 }, { 250, 370 }, { 425, 550 }, { 625, 765 }, { 825, 955 } }
+local AGE_FIELD = { 1030, 1080, 1500, 1340 } -- casilla de la estrella
+local CACAO_FIELD = { 1840, 1080, 2340, 1340 } -- casilla del cacao
+local COLLAPSE_BUTTON = { 2370, 560, 2564, 850 } -- flecha para plegar el panel
 
 local function place(object: GuiObject, x0: number, y0: number, x1: number, y1: number)
 	object.Position = UDim2.fromScale(x0 / IMAGE_W, y0 / IMAGE_H)
@@ -202,7 +204,7 @@ local function newImagePanel(): PlayerPanel
 			TextXAlignment = Enum.TextXAlignment.Center,
 			ZIndex = 2,
 		})
-		place(text, rect[1] + 10, rect[2] + 16, rect[3] - 10, rect[4] - 14)
+		place(text, rect[1] + 30, rect[2] + 70, rect[3] - 30, rect[4] - 70)
 		text.Parent = frame
 		return text
 	end
@@ -222,12 +224,22 @@ local function newImagePanel(): PlayerPanel
 	})
 	roleLabel.Parent = frame
 
+	local collapse = make("TextButton", {
+		Name = "Collapse",
+		BackgroundTransparency = 1,
+		Text = "",
+		ZIndex = 5,
+	})
+	place(collapse, COLLAPSE_BUTTON[1], COLLAPSE_BUTTON[2], COLLAPSE_BUTTON[3], COLLAPSE_BUTTON[4])
+	collapse.Parent = frame
+
 	return {
 		Frame = frame,
 		Scale = scale,
 		BaseSize = base,
 		Portrait = portrait,
 		HasCacao = true,
+		CollapseButton = collapse,
 		SetHealth = function(health: number, max: number)
 			local fraction = math.clamp(health / max, 0, 1)
 			local angle = fraction * 360
@@ -364,6 +376,7 @@ local function newDrawnPanel(): PlayerPanel
 		BaseSize = base,
 		Portrait = portrait,
 		HasCacao = false,
+		CollapseButton = nil,
 		SetHealth = function(health: number, max: number)
 			Kit.setFill(healthBar, health / max)
 			healthBar.Fill.BackgroundColor3 = if health / max <= 0.25 then Theme.Bad else Theme.Health

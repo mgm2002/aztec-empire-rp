@@ -30,7 +30,9 @@ local Config = require(Shared.Config)
 local GameState = require(Shared.GameState)
 local PlayerState = require(Shared.PlayerState)
 local Strings = require(Shared.Strings)
+local Assets = require(script.Parent.Parent.UI.Assets)
 local Kit = require(script.Parent.Parent.UI.Kit)
+local EmpireBars = require(script.Parent.Parent.UI.EmpireBars)
 local PlayerPanel = require(script.Parent.Parent.UI.PlayerPanel)
 local Theme = require(script.Parent.Parent.UI.Theme)
 
@@ -89,74 +91,10 @@ function HudController.Start()
 
 	------------------------------------------------- barras del imperio
 
-	local function empireHalf(icon: string, titleKey: string, color: Color3, x: UDim): (Frame, Kit.Bar)
-		local bar = Kit.bar(color, 14)
-		bar.Track.Position = UDim2.fromOffset(46, 20)
-		bar.Track.Size = UDim2.new(1, -46, 0, 22)
-		local half = make("Frame", {
-			BackgroundTransparency = 1,
-			Position = UDim2.new(x.Scale, x.Offset, 0, 10),
-			Size = UDim2.new(0.5, -22, 1, -20),
-			ZIndex = 2,
-		}, {
-			Kit.label({
-				Name = "Icon",
-				AnchorPoint = Vector2.new(0, 0.5),
-				Position = UDim2.fromScale(0, 0.5),
-				Size = UDim2.fromOffset(40, 40),
-				Text = icon,
-				TextSize = 32,
-				TextStrokeTransparency = 1,
-				TextTruncate = Enum.TextTruncate.None,
-				TextXAlignment = Enum.TextXAlignment.Center,
-				ZIndex = 2,
-			}),
-			Kit.label({
-				Name = "Title",
-				Position = UDim2.fromOffset(46, 0),
-				Size = UDim2.new(1, -46, 0, 16),
-				Text = Strings.Get(titleKey),
-				TextColor3 = Theme.Gold,
-				TextSize = 13,
-				ZIndex = 2,
-			}),
-			bar.Track,
-		} :: { any })
-		return half, bar
-	end
-
-	local godsHalf, godsBar = empireHalf("🌞", "HUD_GODS", Theme.Gods, UDim.new(0, 14))
-	local repHalf, repBar = empireHalf("🦅", "HUD_REPUTATION", Theme.Reputation, UDim.new(0.5, 8))
-
-	local topGreca = Kit.greca(7)
-	topGreca.AnchorPoint = Vector2.new(0.5, 0.5)
-	topGreca.Position = UDim2.fromScale(0.5, 0)
-
-	local topScale = make("UIScale", {})
-	local topPanel = Kit.panel({
-		Name = "Empire",
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 10),
-		Size = UDim2.fromOffset(540, 68),
-	})
-	for _, child in
-		{
-			topScale,
-			godsHalf,
-			repHalf,
-			topGreca,
-			make("Frame", { -- separador
-				AnchorPoint = Vector2.new(0.5, 0.5),
-				BackgroundColor3 = Theme.GoldDark,
-				BorderSizePixel = 0,
-				Position = UDim2.fromScale(0.5, 0.5),
-				Size = UDim2.new(0, 2, 1, -22),
-				ZIndex = 2,
-			}),
-		} :: { any }
-	do
-		child.Parent = topPanel
-	end
+	local empire = EmpireBars.new()
+	local topPanel = empire.Frame
+	local topScale = empire.Scale
+	topPanel.Position = UDim2.new(0.5, 0, 0, 10)
 
 	-------------------------------------------------------------- cacao
 
@@ -219,6 +157,31 @@ function HudController.Start()
 		cacaoDelta.Parent = playerPanel
 	end
 
+	-- Plegar el panel: queda solo la pestaña con la serpiente.
+	local tab: ImageButton? = nil
+	local collapseButton = panel.CollapseButton
+	if collapseButton and Assets.PlayerPanelTab ~= "" then
+		local tabButton = make("ImageButton", {
+			Name = "PlayerTab",
+			BackgroundTransparency = 1,
+			Image = Assets.PlayerPanelTab,
+			ScaleType = Enum.ScaleType.Fit,
+			Size = UDim2.fromOffset(48, 99), -- proporción de la imagen (880 x 1816)
+			Visible = false,
+		}, { make("UIScale", { Name = "Scale" }) })
+		collapseButton.Activated:Connect(function()
+			playerPanel.Visible = false
+			tabButton.Visible = true
+		end)
+		tabButton.Activated:Connect(function()
+			tabButton.Visible = false
+			playerPanel.Visible = true
+		end)
+		tab = tabButton
+	elseif collapseButton then
+		collapseButton.Visible = false
+	end
+
 	-------------------------------------------------------------- aviso
 
 	local toastScale = make("UIScale", {})
@@ -263,6 +226,9 @@ function HudController.Start()
 		ResetOnSpawn = false,
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 	}, { topPanel, cacaoPanel, playerPanel, toast } :: { any })
+	if tab then
+		tab.Parent = gui
+	end
 
 	------------------------------------------------ tamaño y acomodo
 
@@ -277,10 +243,10 @@ function HudController.Start()
 		local touch = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 
 		-- Las barras del imperio no pasan de la mitad del ancho de la pantalla.
-		local top = math.min(scale, viewport.X * 0.5 / 540)
+		local top = math.min(scale, viewport.X * 0.5 / empire.BaseSize.X)
 		topScale.Scale = top
 		toastScale.Scale = scale
-		toast.Position = UDim2.new(0.5, 0, 0, 10 + 68 * top + 10)
+		toast.Position = UDim2.new(0.5, 0, 0, 10 + empire.BaseSize.Y * top + 6)
 
 		-- El cacao va centrado en la franja de la barra de Roblox.
 		local inset = GuiService:GetGuiInset()
@@ -294,6 +260,11 @@ function HudController.Start()
 		else
 			playerPanel.AnchorPoint = Vector2.new(0, 1)
 			playerPanel.Position = UDim2.new(0, 18, 1, -14)
+		end
+		if tab then
+			(tab:FindFirstChild("Scale") :: UIScale).Scale = playerScale.Scale
+			tab.AnchorPoint = playerPanel.AnchorPoint
+			tab.Position = UDim2.new(0, 0, playerPanel.Position.Y.Scale, playerPanel.Position.Y.Offset)
 		end
 	end
 
@@ -316,19 +287,17 @@ function HudController.Start()
 
 	------------------------------------------------------------ imperio
 
-	local function bindEmpire(name: string, bar: Kit.Bar)
+	local function bindEmpire(name: string, set: (number) -> ())
 		local function update()
 			local value = GameState.Get(name)
-			value = if type(value) == "number" then math.clamp(value, 0, EMPIRE_MAX) else 0
-			Kit.setFill(bar, value / EMPIRE_MAX)
-			bar.Text.Text = Strings.Get("HUD_PERCENT", { value = math.floor(value + 0.5) })
+			set(if type(value) == "number" then value / EMPIRE_MAX else 0)
 		end
 		GameState.Changed(name):Connect(update)
 		update()
 	end
 	task.spawn(function() -- GameState espera a que el servidor cree su carpeta
-		bindEmpire("GodsJoy", godsBar)
-		bindEmpire("Reputation", repBar)
+		bindEmpire("GodsJoy", empire.SetGods)
+		bindEmpire("Reputation", empire.SetReputation)
 	end)
 
 	--------------------------------------------------------- rol y edad
