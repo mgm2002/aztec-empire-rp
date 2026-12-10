@@ -12,6 +12,8 @@
 --   M.Orilla()        orilla de la isla: piedra gris-café + franja de lodo en el agua
 --   M.Antorchas()     antorchas de pared en las 14 casas (según los planos)
 --   M.Casas()         renombra las casas a CASA_A..CASA_N y las junta en Workspace.Casas
+--   M.AntorchasExtra() más antorchas en interiores, siguiendo a cada casa aunque se haya movido
+--   (M.Antorchas() usa coordenadas de antes de mover las casas: ya no correrlo)
 --
 -- Todo lo que se quita o se cambia se guarda antes en ServerStorage._Respaldo_Mundo
 -- y cada paso imprime un resumen en la Salida. Nada se guarda en el archivo hasta
@@ -273,7 +275,7 @@ function M.Fuegos(opciones)
 	grabar("Fuegos", function()
 		local r = respaldo("Fuegos")
 		local n, conos, luces = 0, 0, 0
-		for _, fire in workspace:GetDescendants() do
+		for _, fire in (opciones.Dentro or workspace):GetDescendants() do
 			if fire:IsA("Fire") then
 				local padre = fire.Parent
 				local S = math.clamp(fire.Size, 1.5, 8)
@@ -660,6 +662,161 @@ function M.Casas()
 			end
 		end
 		print("[MejorasMundo] Casas renombradas CASA_A..CASA_N en Workspace.Casas (atributo NombreOriginal con el nombre de antes)")
+	end)
+end
+
+------------------------------------------------------------------------------
+-- 8. Antorchas extra en interiores (datos: DatosAntorchasExtra)
+------------------------------------------------------------------------------
+-- Las casas se movieron/giraron después del 8 dic. Cada casa ya tiene sus antorchas
+-- Antorcha_Dentro_N: se comparan con sus coordenadas originales (DatosAntorchas) para
+-- saber cuánto se movió y giró la casa, y las extra se ponen con ese mismo cambio.
+-- Además deja TODAS las antorchas de las casas en Rango/Brillo del plan (14 / 0.75):
+-- M.Fuegos() las había bajado a 10.5 / 0.53.
+local function moverCasa(carpeta: Instance, base)
+	local viejos, nuevos, dys = {}, {}, {}
+	for _, a in base.antorchas do
+		if a.tipo == "dentro" then
+			local t = carpeta:FindFirstChild("Antorcha_Dentro_" .. a.n)
+			local tex = t and (t:FindFirstChild("Antorcha_Pared_Tex") or t.PrimaryPart)
+			if tex then
+				table.insert(viejos, Vector2.new(a.x, a.z))
+				table.insert(nuevos, Vector2.new(tex.Position.X, tex.Position.Z))
+				table.insert(dys, tex.Position.Y - a.y)
+			end
+		end
+	end
+	if #viejos < 2 then
+		return nil
+	end
+	local cv, cn = Vector2.zero, Vector2.zero
+	for i = 1, #viejos do
+		cv += viejos[i]
+		cn += nuevos[i]
+	end
+	cv /= #viejos
+	cn /= #nuevos
+	local sc, ss = 0, 0
+	for i = 1, #viejos do
+		local a, b = viejos[i] - cv, nuevos[i] - cn
+		sc += a.X * b.X + a.Y * b.Y
+		ss += a.X * b.Y - a.Y * b.X
+	end
+	local ang = math.atan2(ss, sc)
+	local co, si = math.cos(ang), math.sin(ang)
+	local function rot(v: Vector2): Vector2
+		return Vector2.new(v.X * co - v.Y * si, v.X * si + v.Y * co)
+	end
+	local err, dy = 0, 0
+	for i = 1, #viejos do
+		err = math.max(err, (rot(viejos[i] - cv) + cn - nuevos[i]).Magnitude)
+		dy += dys[i]
+	end
+	dy /= #dys
+	return {
+		punto = function(x, y, z)
+			local q = rot(Vector2.new(x, z) - cv) + cn
+			return Vector3.new(q.X, y + dy, q.Y)
+		end,
+		normal = function(nx, nz)
+			local q = rot(Vector2.new(nx, nz))
+			return Vector3.new(q.X, 0, q.Y).Unit
+		end,
+		grados = math.deg(ang),
+		error = err,
+	}
+end
+
+function M.AntorchasExtra(opciones)
+	opciones = opciones or {}
+	local alto = opciones.Alto or 6.5
+	local rango = opciones.Rango or 14
+	local brillo = opciones.Brillo or 0.75
+	local soloLetra = opciones.Letra
+	local aprobados = ServerStorage:FindFirstChild("MUEBLES APROBADOS")
+	local plantilla = aprobados and aprobados:FindFirstChild("Mueble_Antorcha_Pared")
+	if not plantilla then
+		warn("[MejorasMundo] Falta ServerStorage/MUEBLES APROBADOS/Mueble_Antorcha_Pared")
+		return
+	end
+	local base = {}
+	for _, c in require(script.DatosAntorchas) do
+		base[c.letra] = c
+	end
+	local casas = workspace:FindFirstChild("Casas")
+	grabar("AntorchasExtra", function()
+		local total, ajustadas, avisos = 0, 0, 0
+		local resumen = {}
+		for _, casa in require(script.DatosAntorchasExtra) do
+			if soloLetra and casa.letra ~= soloLetra then
+				continue
+			end
+			local modelo = casas and casas:FindFirstChild("CASA_" .. casa.letra)
+			local carpeta = modelo and modelo:FindFirstChild("Antorchas")
+			if not carpeta then
+				warn("[MejorasMundo] CASA_" .. casa.letra .. " no tiene carpeta Antorchas")
+				avisos += 1
+				continue
+			end
+			local mv = moverCasa(carpeta, base[casa.letra])
+			if not mv or mv.error > 2 then
+				warn(string.format("[MejorasMundo] CASA_%s: no pude saber cómo se movió (error %.1f studs); la salto", casa.letra, mv and mv.error or -1))
+				avisos += 1
+				continue
+			end
+			for _, viejo in carpeta:GetChildren() do
+				if string.sub(viejo.Name, 1, 15) == "Antorcha_Extra_" then
+					viejo:Destroy() -- se puede correr otra vez
+				end
+			end
+			local nuevas = Instance.new("Folder")
+			nuevas.Name = "_Nuevas"
+			nuevas.Parent = carpeta
+			for _, a in casa.antorchas do
+				local n = mv.normal(a.nx, a.nz)
+				local pos = mv.punto(a.x, a.y, a.z)
+				local p = RaycastParams.new()
+				p.FilterType = Enum.RaycastFilterType.Exclude
+				p.FilterDescendantsInstances = { carpeta }
+				local hit = workspace:Raycast(pos + n * 1.5 + Vector3.new(0, 2, 0), Vector3.new(0, -14, 0), p)
+				if hit then
+					pos = Vector3.new(pos.X, hit.Position.Y + alto, pos.Z)
+				else
+					avisos += 1
+					warn(string.format("[MejorasMundo] CASA_%s extra %d: no encontré piso", casa.letra, a.n))
+				end
+				local t = plantilla:Clone()
+				t.Name = "Antorcha_Extra_" .. a.n
+				local tex = t:FindFirstChild("Antorcha_Pared_Tex") or t.PrimaryPart
+				t:PivotTo(CFrame.lookAt(pos, pos + n) * tex.CFrame:ToObjectSpace(t:GetPivot()))
+				for _, d in t:GetDescendants() do
+					if d:IsA("BasePart") then
+						d.CastShadow = false
+					end
+				end
+				t.Parent = nuevas
+				total += 1
+			end
+			M.Fuegos({ Dentro = nuevas })
+			for _, t in nuevas:GetChildren() do
+				t.Parent = carpeta
+			end
+			nuevas:Destroy()
+			-- todas las antorchas de la casa: luz del plan
+			for _, d in carpeta:GetDescendants() do
+				if d:IsA("PointLight") then
+					d.Color = LUZ_COLOR
+					d.Range = rango
+					d.Brightness = brillo
+					d:SetAttribute("BrilloBase", brillo)
+					d.Shadows = false
+					ajustadas += 1
+				end
+			end
+			table.insert(resumen, string.format("%s+%d(%.0f°)", casa.letra, #casa.antorchas, mv.grados))
+		end
+		print(string.format("[MejorasMundo] Antorchas extra: %d puestas, %d luces a rango %d / brillo %.2f, %d avisos. %s",
+			total, ajustadas, rango, brillo, avisos, table.concat(resumen, " ")))
 	end)
 end
 
