@@ -1308,15 +1308,18 @@ end
 
 function M.FuegoRoblox(opciones)
 	opciones = opciones or {}
-	local carpetas = opciones.Carpetas or carpetasDeLuces()
+	-- Todo = true: todas las llamas de M.Fuegos en Workspace (casas, muebles, fogones)
+	local carpetas = opciones.Carpetas or (if opciones.Todo then { workspace } else carpetasDeLuces())
 	grabar("FuegoRoblox", function()
 		local resumen = {}
 		local total = 0
 		for _, carpeta in carpetas do
 			local n = 0
 			local padres = {}
+			-- solo llamas puestas por M.Fuegos (Llama con nuestra textura); el humo o vapor
+			-- de otros muebles no se toca
 			for _, e in carpeta:GetDescendants() do
-				if e:IsA("ParticleEmitter") and NOMBRES_FX[e.Name] then
+				if e:IsA("ParticleEmitter") and e.Name == "Llama" and e.Texture == TEX_FUEGO then
 					padres[e.Parent] = true
 				end
 			end
