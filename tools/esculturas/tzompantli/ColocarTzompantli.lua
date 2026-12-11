@@ -254,7 +254,14 @@ local rp = RaycastParams.new(); rp.FilterType = Enum.RaycastFilterType.Exclude; 
 local ys = {}
 for _, dx in ipairs({-70, -35, 0, 35, 70}) do
 	for _, dz in ipairs({-25, 0, 25}) do
-		local r = workspace:Raycast(Vector3.new(CENTRO_X + dx, 300, CENTRO_Z + dz), Vector3.new(0, -400, 0), rp)
+		local r, ign = nil, table.clone(excl)
+		for _ = 1, 10 do
+			rp.FilterDescendantsInstances = ign
+			r = workspace:Raycast(Vector3.new(CENTRO_X + dx, 300, CENTRO_Z + dz), Vector3.new(0, -400, 0), rp)
+			if r and r.Instance:IsA("BasePart") and math.max(r.Instance.Size.X, r.Instance.Size.Z) > 600 and not r.Instance:IsA("Terrain") then
+				table.insert(ign, r.Instance)   -- malla enorme (p. ej. Coatepantli): su caja cubre todo el recinto
+			else break end
+		end
 		if r then
 			table.insert(ys, r.Position.Y)
 			log(string.format("piso (%d,%d): Y=%.2f  %s", dx, dz, r.Position.Y, r.Instance:GetFullName()))
@@ -271,7 +278,7 @@ local caja = CFrame.new(CENTRO_X, Y0 + 13, CENTRO_Z)
 local estorbos = workspace:GetPartBoundsInBox(caja, Vector3.new(146, 24, 52), op)
 local n = 0
 for _, p in ipairs(estorbos) do
-	if not p:IsA("Terrain") then
+	if not p:IsA("Terrain") and math.max(p.Size.X, p.Size.Z) <= 600 then
 		n += 1
 		if n <= 40 then log("ESTORBO:", p:GetFullName(), string.format("pos %.0f %.0f %.0f  tam %.1f %.1f %.1f", p.Position.X, p.Position.Y, p.Position.Z, p.Size.X, p.Size.Y, p.Size.Z)) end
 	end
@@ -282,7 +289,7 @@ log("estorbos:", n)
 local function buscar(nombre)
 	local mejor
 	for _, d in ipairs(workspace:GetDescendants()) do
-		if d:IsA("MeshPart") and (d.Name == nombre or d.Name:match("^" .. nombre .. "%d*$")) and not (viejo and d:IsDescendantOf(viejo)) then
+		if d:IsA("MeshPart") and (d.Name == nombre or d.Name:match("^" .. nombre)) and not (viejo and d:IsDescendantOf(viejo)) then
 			mejor = d
 		end
 	end
@@ -316,7 +323,7 @@ for nombre, m in pairs(plant) do
 		local modelo = m:FindFirstAncestorWhichIsA("Model")
 		if modelo and modelo.Parent == workspace then importado[modelo] = true end
 		local vieja = pf:FindFirstChild(nombre); if vieja then vieja:Destroy() end
-		m.Name = nombre; m.Anchored = true; m.Parent = pf
+		m.Name = nombre; m.Anchored = true; m.Size = TAM_ESPERADO[nombre]; m.Parent = pf   -- el importador las trae a 0.28
 	end
 end
 for modelo in pairs(importado) do if #modelo:GetDescendants() == 0 or not modelo:FindFirstChildWhichIsA("BasePart", true) then modelo:Destroy() end end
@@ -395,7 +402,7 @@ for _, d in ipairs(PIEZAS) do
 	local t = plant[nombre]
 	local c = t:Clone()
 	c.Anchored = true
-	c.CFrame = BASE * CFrame.new(x, y, z) * CFrame.Angles(0, math.rad(rot) + math.pi, 0) * t.CFrame.Rotation
+	c.CFrame = BASE * CFrame.new(x, y, z) * CFrame.Angles(0, math.rad(rot), 0) * t.CFrame.Rotation
 	if nombre ~= "Brasero_Copal" then c.CanCollide = false; c.CanTouch = false; c.CanQuery = false end
 	c.Parent = destino[nombre]
 	cuenta[nombre] = (cuenta[nombre] or 0) + 1
