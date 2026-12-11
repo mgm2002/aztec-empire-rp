@@ -7,6 +7,7 @@
 --   Config.Time     reloj del día y la noche, calendario azteca
 --   Config.Weather  clima del Valle de México
 --   Config.Lighting luz por hora del día, agua del lago y fuegos
+--   Config.Altars   altares de ofrenda y Alegría de los Dioses
 -- Cambiar números aquí no requiere tocar el código de los sistemas.
 
 local Config = {
@@ -50,6 +51,7 @@ local Config = {
 	Time = require(script.Time),
 	Weather = require(script.Weather),
 	Lighting = require(script.Lighting),
+	Altars = require(script.Altars),
 }
 
 return Config

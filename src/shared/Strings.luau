@@ -162,6 +162,23 @@ local es: { [string]: string } = {
 	DOCK_REPORT = "Reportar",
 	DOCK_SOON = "{name}: próximamente",
 
+	-- Altares de los dioses (AltarService)
+	GOD_TLALOC = "Tláloc",
+	GOD_HUITZILOPOCHTLI = "Huitzilopochtli",
+	GOD_QUETZALCOATL = "Quetzalcóatl",
+	GOD_LUCERO = "Lucero de la mañana",
+	ALTAR_OFFER = "Ofrendar",
+	ALTAR_PRAY = "Rezar",
+	ALTAR_WANTS_TAG = "{god} · ¡pide ofrenda!",
+	ALTAR_OFFERED = "{god} recibió tu ofrenda: +{amount} Alegría de los Dioses",
+	ALTAR_OFFERED_WANTED = "¡{god} estaba esperando tu ofrenda! +{amount} Alegría de los Dioses",
+	ALTAR_PRAYED = "Rezaste a {god}: +1 Alegría de los Dioses",
+	ALTAR_PRAY_WAIT = "Ya rezaste. Puedes volver a rezar en {minutes} min.",
+	ALTAR_WAIT = "Ya ofrendaste aquí. Espera {seconds} s.",
+	ALTAR_BUSY = "Alguien acaba de ofrendar en este altar. Espera un momento.",
+	ALTAR_ONLY_PRIESTS = "Solo quien sirve a {god} puede ofrendar aquí.",
+	ALTAR_GOD_WANTS = "{god} pide una ofrenda en su altar.",
+
 	-- Aviso de interacción (ProximityPrompt)
 	PROMPT_KEY = "[{key}]",
 	PROMPT_TEXT = "{action} {object}",
