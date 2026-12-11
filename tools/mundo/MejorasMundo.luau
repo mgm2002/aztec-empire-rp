@@ -1045,6 +1045,25 @@ local function encender(carpeta: Folder)
 	return n
 end
 
+local function topeColisiones(carpeta: Instance, x: number, z: number)
+	local mejor: number? = nil
+	for _, p in carpeta:GetDescendants() do
+		if p:IsA("BasePart") then
+			local l = p.CFrame:PointToObjectSpace(Vector3.new(x, p.Position.Y, z))
+			if math.abs(l.X) <= p.Size.X / 2 and math.abs(l.Z) <= p.Size.Z / 2 then
+				local arriba = p.Position.Y + math.abs(p.CFrame.UpVector.Y) * p.Size.Y / 2
+				if not mejor or arriba > mejor then
+					mejor = arriba
+				end
+			end
+		end
+	end
+	if not mejor then
+		return nil
+	end
+	return { Position = Vector3.new(x, mejor, z), Normal = Vector3.yAxis }
+end
+
 function M.LucesTenues(opciones)
 	opciones = opciones or {}
 	local datos = require(script.DatosLucesTenues)
@@ -1075,17 +1094,15 @@ function M.LucesTenues(opciones)
 				continue
 			end
 			local carpeta = carpetaNueva(modelo :: Instance, nombreCarpeta)
-			local rp = RaycastParams.new()
-			rp.FilterType = Enum.RaycastFilterType.Include
-			rp.FilterDescendantsInstances = { col, workspace:FindFirstChild("Colisiones") }
 			local rpTodo = RaycastParams.new()
 			rpTodo.FilterType = Enum.RaycastFilterType.Exclude
 			rpTodo.FilterDescendantsInstances = { carpeta }
 			local puestos, inclinados = 0, 0
 			for _, f in lista do
 				local plantilla = plantillaMueble(f.tipo)
-				-- primero contra las Colisiones; si no hay (afuera del edificio), contra todo
-				local hit = workspace:Raycast(Vector3.new(f.x, 400, f.z), Vector3.new(0, -400, 0), rp)
+				-- piso = la cara de arriba más alta de las Colisiones en ese punto (sin rayos: algunas
+				-- colisiones tienen CanQuery apagado); si no hay (afuera del edificio), rayo contra todo
+				local hit = topeColisiones(col :: Instance, f.x, f.z)
 					or workspace:Raycast(Vector3.new(f.x, 400, f.z), Vector3.new(0, -400, 0), rpTodo)
 				if not plantilla or not hit then
 					warn(string.format("[MejorasMundo] %s fuego %d: sin %s", nombre, f.n, if plantilla then "piso" else "plantilla"))
