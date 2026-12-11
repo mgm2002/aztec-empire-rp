@@ -1016,13 +1016,14 @@ local function prepararLuz(t: Instance, rango: number, brillo: number)
 	end
 end
 
-local function carpetaNueva(modelo: Instance): Folder
-	local vieja = modelo:FindFirstChild("Luces_Noche")
+local function carpetaNueva(modelo: Instance, nombre: string?): Folder
+	nombre = nombre or "Luces_Noche"
+	local vieja = modelo:FindFirstChild(nombre)
 	if vieja then
 		vieja:Destroy()
 	end
 	local f = Instance.new("Folder")
-	f.Name = "Luces_Noche"
+	f.Name = nombre :: string
 	return f
 end
 
@@ -1058,14 +1059,22 @@ function M.LucesTenues(opciones)
 			table.insert(porEdificio[f.edificio], f)
 		end
 		for nombre, lista in porEdificio do
+			-- el Templo Mayor ya no es un modelo (desde el v7 sus piezas y colisiones están sueltas en
+			-- Workspace): su carpeta va en Workspace como Luces_Noche_Templo_Mayor
 			local modelo = workspace:FindFirstChild(nombre)
 			local col = modelo and modelo:FindFirstChild("Colisiones")
+			local nombreCarpeta = "Luces_Noche"
+			if not modelo then
+				modelo = workspace
+				col = workspace:FindFirstChild("Colisiones")
+				nombreCarpeta = "Luces_Noche_" .. nombre
+			end
 			if not col then
 				warn("[MejorasMundo] No encontré " .. nombre .. " con Colisiones")
 				avisos += 1
 				continue
 			end
-			local carpeta = carpetaNueva(modelo)
+			local carpeta = carpetaNueva(modelo :: Instance, nombreCarpeta)
 			local rp = RaycastParams.new()
 			rp.FilterType = Enum.RaycastFilterType.Include
 			rp.FilterDescendantsInstances = { col, workspace:FindFirstChild("Colisiones") }
@@ -1088,7 +1097,7 @@ function M.LucesTenues(opciones)
 				t.Parent = carpeta
 				puestos += 1
 			end
-			carpeta.Parent = modelo
+			carpeta.Parent = modelo :: Instance
 			local luces = encender(carpeta)
 			table.insert(resumen, string.format("%s %d (luces %d, en piso inclinado %d)", nombre, puestos, luces, inclinados))
 		end
