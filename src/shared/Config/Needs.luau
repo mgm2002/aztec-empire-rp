@@ -18,7 +18,7 @@ return {
 		Cleanliness = { Every = 28, Amount = -1, DamageBelow = 10 }, -- ~47 min
 		-- La sabiduría sube Amount cada año del calendario (Config.Time.SecondsPerYear)
 		-- y se guarda al salir del juego; al morir vuelve a Start.
-		Wisdom = { Every = 120, Amount = 4, Start = 10, DamageBelow = nil },
+		Wisdom = { Every = 60, Amount = 4, Start = 10, DamageBelow = nil },
 	},
 
 	-- Vida: cada barra en rojo quita DamagePerBar cada DamageEvery segundos.
