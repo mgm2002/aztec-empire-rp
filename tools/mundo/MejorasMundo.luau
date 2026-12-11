@@ -722,7 +722,8 @@ local function moverCasa(carpeta: Instance, base)
 end
 
 -- Compara las antorchas que ya están con donde deberían estar según DatosAntorchas.
--- Con arreglar=true regresa a su lugar las que estén a más de 1 stud (p. ej. en una azotea).
+-- Con arreglar=true regresa a su lugar las de adentro que estén a más de 1.5 studs (p. ej. en
+-- una azotea). Las de la puerta no: su altura salió del suelo de la calle, que es correcta.
 local function revisarOriginales(carpeta: Instance, base, mv, arreglar: boolean?)
 	local dxz, dy, arregladas = 0, {}, 0
 	for _, a in base.antorchas do
@@ -733,7 +734,7 @@ local function revisarOriginales(carpeta: Instance, base, mv, arreglar: boolean?
 			local d = tex.Position - esperado
 			dxz = math.max(dxz, Vector2.new(d.X, d.Z).Magnitude)
 			table.insert(dy, string.format("%+.0f", d.Y))
-			if arreglar and d.Magnitude > 1 then
+			if arreglar and a.tipo == "dentro" and d.Magnitude > 1.5 then
 				local n = mv.normal(a.nx, a.nz)
 				t:PivotTo(CFrame.lookAt(esperado, esperado + n) * tex.CFrame:ToObjectSpace(t:GetPivot()))
 				arregladas += 1
