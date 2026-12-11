@@ -7,6 +7,8 @@
 --     (basada en los 10 momentos del script CicloDia del lugar).
 --   * El clima (GameState.Weather, Config.Weather.Looks) se suma encima:
 --     nubes, bruma, brillo, saturación y viento, con transición suave.
+--   * De noche apaga Lighting.GlobalShadows en este cliente para ganar FPS
+--     (Config.Performance.NightShadows).
 --
 -- Formato de Config.Lighting:
 --   return { Moments = {
@@ -31,6 +33,7 @@ local GameState = require(Shared.GameState)
 local Clock = require(Shared.Clock)
 
 local Weather = Config.Weather
+local NightShadows = Config.Performance and Config.Performance.NightShadows
 
 local SkyController = {}
 
@@ -223,6 +226,25 @@ local function apply(values: Values)
 	end
 end
 
+-- Sombras de noche: de noche casi no se ven (bruma, luz de luna tenue) y cuestan
+-- lo mismo que de día. Se apagan solo en este cliente (Config.Performance).
+local shadowsOn: boolean? = nil
+
+local function updateNightShadows(hour: number)
+	local night = NightShadows
+	if not night or not night.Enabled then
+		return
+	end
+	local isNight = if night.OffFrom > night.OnAt
+		then hour >= night.OffFrom or hour < night.OnAt
+		else hour >= night.OffFrom and hour < night.OnAt
+	local wanted = not isNight
+	if shadowsOn ~= wanted then
+		shadowsOn = wanted
+		Lighting.GlobalShadows = wanted
+	end
+end
+
 -- API ------------------------------------------------------------------------
 
 function SkyController.GetWeatherWeights(): { [string]: number }
@@ -269,6 +291,7 @@ function SkyController.Start()
 		elapsed = 0
 		local hours = Clock.GetHours()
 		Lighting.ClockTime = hours
+		updateNightShadows(hours)
 		local values = valuesAt(hours)
 		applyWeather(values, step)
 		apply(values)
