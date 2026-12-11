@@ -1,12 +1,20 @@
 --!strict
--- Reloj del mundo y calendario (pedido de Max, 2026-12-08).
--- Un ciclo dura 10 minutos: el día (6:00 a 18:00) dura 7 y la noche
--- (18:00 a 6:00) dura 3. Todo se calcula desde el inicio del ciclo que
--- guarda el servidor en GameState.CycleOrigin (ver Shared.Clock).
+-- Reloj del mundo y calendario (pedido de Max).
+-- El reloj avanza a distinta velocidad por tramos (Max, 2026-12-10):
+-- de 5:00 a 23:00 tarda 15 minutos y de 23:00 a 5:00 tarda 5, así que un
+-- día completo dura 20 minutos. Todo se calcula desde el inicio del ciclo
+-- que guarda el servidor en GameState.CycleOrigin (ver Shared.Clock).
 
 return {
-	DaySeconds = 7 * 60, -- de 6:00 a 18:00
-	NightSeconds = 3 * 60, -- de 18:00 a 6:00
+	-- Tramos del reloj, en orden y cubriendo las 24 horas. El primero
+	-- empieza en el segundo 0 de cada día del juego.
+	Segments = {
+		{ FromHour = 5, ToHour = 23, Seconds = 15 * 60 },
+		{ FromHour = 23, ToHour = 5, Seconds = 5 * 60 },
+	},
+
+	-- Qué cuenta como noche para el juego (Clock.IsNight) y a qué hora
+	-- amanece para el clima. No cambian la velocidad del reloj.
 	DayStartHour = 6,
 	NightStartHour = 18,
 
