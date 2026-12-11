@@ -1280,4 +1280,73 @@ function M.LucesCanales(opciones)
 	end)
 end
 
+
+------------------------------------------------------------------------------
+-- 12. Volver al Fire de Roblox (Max, 2026-12-10): cambia las llamas de partículas de las
+-- antorchas de edificios, templos y coatepantli por un Fire. El Fire va donde estaba la
+-- llama (en LlamaFX si M.AjustarLlamas la subió). Las luces no cambian.
+------------------------------------------------------------------------------
+local function carpetasDeLuces(): { Instance }
+	local lista = {}
+	local function meter(x: Instance?)
+		if x then
+			table.insert(lista, x)
+		end
+	end
+	local calm = workspace:FindFirstChild("Calmecac")
+	meter(calm and calm:FindFirstChild("Antorchas"))
+	local modelo = workspace:FindFirstChild("Model")
+	local mercado = modelo and modelo:FindFirstChild("Mercado")
+	meter(mercado and mercado:FindFirstChild("Antorchas"))
+	for _, nombre in { "Templos_Gemelos", "Templo_Quetzalcoatl", "Juego_de_Pelota", "Coatepantli" } do
+		local m = workspace:FindFirstChild(nombre)
+		meter(m and m:FindFirstChild("Luces_Noche"))
+	end
+	meter(workspace:FindFirstChild("Luces_Noche_Templo_Mayor"))
+	return lista
+end
+
+function M.FuegoRoblox(opciones)
+	opciones = opciones or {}
+	local carpetas = opciones.Carpetas or carpetasDeLuces()
+	grabar("FuegoRoblox", function()
+		local resumen = {}
+		local total = 0
+		for _, carpeta in carpetas do
+			local n = 0
+			local padres = {}
+			for _, e in carpeta:GetDescendants() do
+				if e:IsA("ParticleEmitter") and NOMBRES_FX[e.Name] then
+					padres[e.Parent] = true
+				end
+			end
+			for padre in padres do
+				local llama = padre:FindFirstChild("Llama")
+				local S = 2
+				local encendido = true
+				if llama and llama:IsA("ParticleEmitter") then
+					S = math.clamp(llama.Size.Keypoints[1].Value / 0.30, 1.5, 8)
+					encendido = llama.Enabled
+				end
+				for _, e in padre:GetChildren() do
+					if e:IsA("ParticleEmitter") and NOMBRES_FX[e.Name] then
+						e:Destroy()
+					end
+				end
+				if llama and not padre:FindFirstChildOfClass("Fire") then
+					local f = Instance.new("Fire")
+					f.Size = S
+					f.Heat = math.clamp(S * 2, 4, 12)
+					f.Enabled = encendido
+					f.Parent = padre
+					n += 1
+				end
+			end
+			total += n
+			table.insert(resumen, carpeta:GetFullName() .. " " .. n)
+		end
+		print("[MejorasMundo] Fuego de Roblox: " .. total .. " fuegos (" .. table.concat(resumen, ", ") .. ")")
+	end)
+end
+
 return M

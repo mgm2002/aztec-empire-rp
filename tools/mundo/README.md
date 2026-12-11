@@ -57,3 +57,5 @@ Datos: `edificios/` (extract.py saca muros/pisos del volcado del .rbxl y del scr
 ## Canales de las chinampas (11 dic)
 
 `M.LucesCanales()` pone en `TenochtitlanDetalles.Luces_Canales` una antorcha en el marco de cada embarcadero, mirando al agua (160), y una antorcha de ocote en la orilla donde no hay embarcadero en 170 studs (50). Rango 20-22 y brillo 0.7 (Max pidió un poco más de luz). Usa el Fire de Roblox (sin humo, cono amarillo oculto); `FuegoRoblox=false` lo cambia por partículas. Los canales salen de la misma rejilla de `tools/terrain/generate.py` (`edificios/canal.py`, `banks.py`).
+
+`M.FuegoRoblox()` cambia las llamas de partículas por el `Fire` de Roblox en las antorchas del calmécac, el mercado, los templos, el juego de pelota, el coatepantli y el Templo Mayor (Max, 2026-12-10: "usar fuego de Roblox"). El Fire queda donde estaba la llama y las luces no cambian. `M.FuegoRoblox({Carpetas = {...}})` lo hace solo en esas carpetas.
