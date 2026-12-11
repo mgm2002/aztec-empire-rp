@@ -21,8 +21,8 @@ return {
 	-- Calendario azteca: un año pasa cada SecondsPerYear y cada año
 	-- todos cumplen un año de edad (Config.Needs.Age). Cada ciclo de
 	-- día y noche avanza un día del tonalpohualli.
-	SecondsPerYear = 120,
+	SecondsPerYear = 60, -- 1 año por minuto (Max, 2026-12-10)
 	-- Un servidor nuevo empieza en el año 2 Ácatl, el del Fuego Nuevo,
-	-- y cada 52 años (unos 104 minutos) se completa la "atadura de años".
+	-- y cada 52 años (52 minutos) se completa la "atadura de años".
 	YearsPerBundle = 52,
 }
