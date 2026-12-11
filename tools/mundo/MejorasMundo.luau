@@ -1048,7 +1048,7 @@ end
 local function topeColisiones(carpeta: Instance, x: number, z: number, desde: number, hasta: number)
 	local mejor: number? = nil
 	for _, p in carpeta:GetDescendants() do
-		if p:IsA("BasePart") and p.CFrame.UpVector.Y > 0.99 then
+		if p:IsA("BasePart") and math.abs(p.CFrame.UpVector.Y) > 0.99 then
 			local l = p.CFrame:PointToObjectSpace(Vector3.new(x, p.Position.Y, z))
 			if math.abs(l.X) <= p.Size.X / 2 and math.abs(l.Z) <= p.Size.Z / 2 then
 				local arriba = p.Position.Y + math.abs(p.CFrame.UpVector.Y) * p.Size.Y / 2
@@ -1105,7 +1105,9 @@ function M.LucesTenues(opciones)
 				-- altura esperada; si tampoco, la altura esperada
 				local hit = topeColisiones(col :: Instance, f.x, f.z, f.piso - 3, f.piso + 3)
 					or workspace:Raycast(Vector3.new(f.x, f.piso + 6, f.z), Vector3.new(0, -14, 0), rpTodo)
-					or { Position = Vector3.new(f.x, f.piso, f.z), Normal = Vector3.yAxis }
+				if not hit or math.abs(hit.Position.Y - f.piso) > 3 then
+					hit = { Position = Vector3.new(f.x, f.piso, f.z), Normal = Vector3.yAxis }
+				end
 				if not plantilla or not hit then
 					warn(string.format("[MejorasMundo] %s fuego %d: sin %s", nombre, f.n, if plantilla then "piso" else "plantilla"))
 					avisos += 1
