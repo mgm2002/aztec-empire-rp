@@ -20,7 +20,7 @@ local PIEDRA = Color3.fromRGB(214, 205, 186)
 M.Pilas = {
 	{ nombre = "Estanque_N", borde = { 1813, 1832, 146, 198 }, agua = { 1816, 1832, 148, 196 }, vis = { 1816, 1829, 149, 195 } },
 	{ nombre = "Estanque_S", borde = { 1813, 1832, 241, 293 }, agua = { 1816, 1832, 244, 292 }, vis = { 1816, 1829, 244, 290 } },
-	{ nombre = "Fuente", borde = { 1811.43, 1833.57, 208.43, 230.57 }, agua = { 1812, 1832, 212, 228 }, vis = { 1815.03, 1829.97, 212.03, 226.97 } },
+	{ nombre = "Fuente", borde = { 1811.79, 1833.21, 208.79, 230.21 }, agua = { 1812, 1832, 212, 228 }, vis = { 1815.03, 1829.97, 212.03, 226.97 } },
 }
 
 local function caja(padre, nombre, xa, xb, ya, yb, za, zb, props)
@@ -293,6 +293,111 @@ function M.Detalles()
 		end
 	end
 	table.insert(L, string.format("piedras %d, muebles %d, Fire %d", #pp:GetChildren(), #mu:GetChildren(), n))
+	return table.concat(L, "\n")
+end
+
+-- ---------------------------------------------------------------- Paso 3: altar del agua
+-- Max importa Altar_Agua.glb (modelos\jardin_emperador). El altar encierra el pedestal viejo de la fuente;
+-- 4 cabezas de serpiente echan chorros al agua y la vasija de Tláloc borbotea. Re-ejecutable.
+M.ALTAR = { centro = Vector3.new(1822.5, 0, 219.5), base = 56.0, ancho = 12.36, giro = 0 }
+M.BOCA = { dist = 6.09, alto = 3.96, vasija = 13.0 } -- en studs desde el centro y la base
+
+local function chorro(padre, nombre, pos, dir, opciones)
+	local a = Instance.new("Attachment")
+	a.Name = nombre
+	a.WorldCFrame = CFrame.lookAt(pos, pos + dir)
+	local e = Instance.new("ParticleEmitter")
+	e.Name = "Agua"
+	e.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	e.Color = ColorSequence.new(Color3.fromRGB(214, 236, 240), Color3.fromRGB(170, 210, 220))
+	e.LightEmission = 0.15
+	e.LightInfluence = 1
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, opciones.tam * 0.6), NumberSequenceKeypoint.new(1, opciones.tam) })
+	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.25), NumberSequenceKeypoint.new(0.8, 0.45), NumberSequenceKeypoint.new(1, 1) })
+	e.Speed = NumberRange.new(opciones.vel * 0.92, opciones.vel)
+	e.SpreadAngle = Vector2.new(opciones.abre, opciones.abre)
+	e.Acceleration = Vector3.new(0, -opciones.g, 0)
+	e.Lifetime = NumberRange.new(opciones.vida * 0.85, opciones.vida)
+	e.Rate = opciones.tasa
+	e.EmissionDirection = Enum.NormalId.Front
+	e.Drag = 0.3
+	e.Parent = a
+	a.Parent = padre
+	return a
+end
+
+function M.Altar()
+	local raiz = M.Raiz()
+	local L = {}
+	-- el importado (fuera de la carpeta del jardín)
+	local modelo
+	for _, d in workspace:GetChildren() do
+		if d.Name:match("^Altar_Agua") and d ~= raiz then
+			modelo = d
+		end
+	end
+	local viejo = raiz:FindFirstChild("Altar_Agua")
+	if not modelo and not viejo then
+		return "FALTA importar Altar_Agua.glb"
+	end
+	if modelo then
+		if viejo then
+			viejo:Destroy()
+		end
+		if not modelo:IsA("Model") then
+			local m = Instance.new("Model")
+			modelo.Parent = m
+			modelo = m
+		end
+		modelo.Name = "Altar_Agua"
+		modelo.Parent = raiz
+	else
+		modelo = viejo
+	end
+	for _, p in modelo:GetDescendants() do
+		if p:IsA("BasePart") then
+			p.Anchored = true
+			p.CanCollide = true
+			p.CastShadow = true
+			if p:IsA("MeshPart") then
+				p.CollisionFidelity = Enum.CollisionFidelity.Box
+			end
+		end
+	end
+	local a = M.ALTAR
+	modelo:PivotTo(CFrame.new(a.centro.X, 100, a.centro.Z) * CFrame.Angles(0, math.rad(a.giro), 0))
+	local cf, sz = modelo:GetBoundingBox()
+	local horiz = math.max(sz.X, sz.Z)
+	if math.abs(horiz - a.ancho) > 0.05 then
+		modelo:ScaleTo(modelo:GetScale() * a.ancho / horiz)
+		cf, sz = modelo:GetBoundingBox()
+	end
+	modelo:PivotTo(modelo:GetPivot() + Vector3.new(a.centro.X - cf.X, a.base - (cf.Y - sz.Y / 2), a.centro.Z - cf.Z))
+	cf, sz = modelo:GetBoundingBox()
+	table.insert(L, string.format("altar centro (%.2f, %.2f, %.2f) medidas (%.2f, %.2f, %.2f)", cf.X, cf.Y, cf.Z, sz.X, sz.Y, sz.Z))
+
+	-- chorros
+	local ch = raiz:FindFirstChild("Chorros")
+	if ch then
+		ch:Destroy()
+	end
+	ch = Instance.new("Part")
+	ch.Name = "Chorros"
+	ch.Anchored = true
+	ch.CanCollide = false
+	ch.CanQuery = false
+	ch.CanTouch = false
+	ch.Transparency = 1
+	ch.Size = Vector3.new(1, 1, 1)
+	ch.CFrame = CFrame.new(a.centro.X, a.base, a.centro.Z)
+	ch.Parent = raiz
+	local B = M.BOCA
+	for i, d in { Vector3.new(1, 0, 0), Vector3.new(-1, 0, 0), Vector3.new(0, 0, 1), Vector3.new(0, 0, -1) } do
+		local pos = Vector3.new(a.centro.X, a.base + B.alto, a.centro.Z) + d * B.dist
+		chorro(ch, "Boca_" .. i, pos, (d + Vector3.new(0, -0.15, 0)).Unit, { tam = 0.45, vel = 3.2, abre = 5, g = 22, vida = 0.5, tasa = 45 })
+	end
+	chorro(ch, "Vasija", Vector3.new(a.centro.X, a.base + B.vasija - 0.3, a.centro.Z), Vector3.new(0, 1, 0), { tam = 0.5, vel = 4.5, abre = 14, g = 26, vida = 0.38, tasa = 30 })
+	table.insert(L, "chorros 5")
 	return table.concat(L, "\n")
 end
 
