@@ -1045,14 +1045,14 @@ local function encender(carpeta: Folder)
 	return n
 end
 
-local function topeColisiones(carpeta: Instance, x: number, z: number)
+local function topeColisiones(carpeta: Instance, x: number, z: number, desde: number, hasta: number)
 	local mejor: number? = nil
 	for _, p in carpeta:GetDescendants() do
-		if p:IsA("BasePart") then
+		if p:IsA("BasePart") and p.CFrame.UpVector.Y > 0.99 then
 			local l = p.CFrame:PointToObjectSpace(Vector3.new(x, p.Position.Y, z))
 			if math.abs(l.X) <= p.Size.X / 2 and math.abs(l.Z) <= p.Size.Z / 2 then
 				local arriba = p.Position.Y + math.abs(p.CFrame.UpVector.Y) * p.Size.Y / 2
-				if not mejor or arriba > mejor then
+				if arriba >= desde and arriba <= hasta and (not mejor or arriba > mejor) then
 					mejor = arriba
 				end
 			end
@@ -1100,10 +1100,12 @@ function M.LucesTenues(opciones)
 			local puestos, inclinados = 0, 0
 			for _, f in lista do
 				local plantilla = plantillaMueble(f.tipo)
-				-- piso = la cara de arriba más alta de las Colisiones en ese punto (sin rayos: algunas
-				-- colisiones tienen CanQuery apagado); si no hay (afuera del edificio), rayo contra todo
-				local hit = topeColisiones(col :: Instance, f.x, f.z)
-					or workspace:Raycast(Vector3.new(f.x, 400, f.z), Vector3.new(0, -400, 0), rpTodo)
+				-- piso: la cara de arriba de una colisión a ±3 studs de la altura esperada (sin rayos:
+				-- algunas colisiones tienen CanQuery apagado); si no hay, rayo corto desde arriba de la
+				-- altura esperada; si tampoco, la altura esperada
+				local hit = topeColisiones(col :: Instance, f.x, f.z, f.piso - 3, f.piso + 3)
+					or workspace:Raycast(Vector3.new(f.x, f.piso + 6, f.z), Vector3.new(0, -14, 0), rpTodo)
+					or { Position = Vector3.new(f.x, f.piso, f.z), Normal = Vector3.yAxis }
 				if not plantilla or not hit then
 					warn(string.format("[MejorasMundo] %s fuego %d: sin %s", nombre, f.n, if plantilla then "piso" else "plantilla"))
 					avisos += 1
