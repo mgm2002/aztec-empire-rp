@@ -20,7 +20,9 @@ def lua(v,ind=""):
     if isinstance(v,dict): return "{"+", ".join(f"{k}={lua(x)}" for k,x in v.items())+"}"
     if isinstance(v,list): return "{"+", ".join(lua(x) for x in v)+"}"
     if isinstance(v,str): return '"'+v+'"'
-    return repr(v)
+    if isinstance(v,bool): return "true" if v else "false"
+    if isinstance(v,float): return repr(round(float(v),2))
+    return repr(int(v)) if hasattr(v,"__index__") else repr(v)
 s="-- Generado por tools/mundo/edificios/gen_datos.py (11 dic 2026). No editar a mano.\n-- Antorchas de pared (x,y,z = centro de Antorcha_Pared_Tex; nx,nz = hacia dónde mira)\n-- y fuegos de pie (x,z y piso) del Calmécac y del mercado. caja = min/max X y Z de los\n-- centros de sus Colision, para revisar que el edificio no se haya movido.\nreturn {\n"
 for e in out:
     s+="\t{\n\t\tedificio = %s,\n\t\truta = %s,\n\t\tcaja = %s,\n\t\tantorchas = {\n"%(lua(e['edificio']),lua(e['ruta']),lua(e['caja']))
