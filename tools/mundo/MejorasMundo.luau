@@ -1352,4 +1352,108 @@ function M.FuegoRoblox(opciones)
 	end)
 end
 
+
+------------------------------------------------------------------------------
+-- 13. Volcanes lejanos (Popocatépetl humeante e Iztaccíhuatl) al sureste
+------------------------------------------------------------------------------
+-- Toma los modelos importados (Popocatepetl.glb / Iztaccihuatl.glb, en Workspace o
+-- ServerStorage), los pone en Workspace.Volcanes sin colisión ni sombras y siempre cargados
+-- (aunque haya StreamingEnabled). Este = +X, sur = +Z. Escala y lugar se ajustan con opciones.
+local VOLCANES = {
+	-- x, z = centro de la base; giro = grados alrededor de Y
+	Popocatepetl = { x = 9000, z = 6000, giro = 0 },
+	Iztaccihuatl = { x = 10100, z = 2900, giro = 0 },
+}
+
+local function buscarModelo(nombre: string): Model?
+	for _, lugar in { workspace, game:GetService("ServerStorage") } do
+		for _, d in lugar:GetDescendants() do
+			if d:IsA("Model") and d.Name == nombre and d:FindFirstChildWhichIsA("MeshPart", true) then
+				return d
+			end
+		end
+	end
+	return nil
+end
+
+function M.Volcanes(opciones)
+	opciones = opciones or {}
+	local escala = opciones.Escala or 1
+	local baseY = opciones.BaseY or 20
+	grabar("Volcanes", function()
+		local carpeta = workspace:FindFirstChild("Volcanes")
+		if not carpeta then
+			carpeta = Instance.new("Model")
+			carpeta.Name = "Volcanes"
+			carpeta.Parent = workspace
+		end
+		if carpeta:IsA("Model") then
+			carpeta.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+		end
+		local resumen = {}
+		for nombre, d in VOLCANES do
+			local m = carpeta:FindFirstChild(nombre) or buscarModelo(nombre)
+			if not m then
+				table.insert(resumen, nombre .. " NO encontrado")
+				continue
+			end
+			m.Parent = carpeta
+			if escala ~= 1 then
+				m:ScaleTo(m:GetScale() * escala)
+			end
+			local partes = 0
+			for _, p in m:GetDescendants() do
+				if p:IsA("BasePart") then
+					p.Anchored = true
+					p.CanCollide = false
+					p.CanQuery = false
+					p.CanTouch = false
+					p.CastShadow = false
+					p.Locked = true
+					partes += 1
+					if p.Name == "Fumarola" then
+						p.Material = Enum.Material.SmoothPlastic
+						p.Color = Color3.fromRGB(206, 201, 196)
+						p.Transparency = 0.35
+						if p:IsA("MeshPart") then
+							p.TextureID = ""
+						end
+					else
+						p.Material = Enum.Material.SmoothPlastic
+					end
+				end
+			end
+			local x = opciones[nombre .. "X"] or d.x
+			local z = opciones[nombre .. "Z"] or d.z
+			local cf, size = m:GetBoundingBox()
+			local piv = m:GetPivot()
+			-- centro de la base de las faldas (sin la fumarola) en (x, baseY, z)
+			local ref = cf
+			local refSize = size
+			local faldas = {}
+			for _, p in m:GetChildren() do
+				if p:IsA("BasePart") and p.Name ~= "Fumarola" then
+					table.insert(faldas, p)
+				end
+			end
+			if #faldas > 0 then
+				local mn, mx = Vector3.new(math.huge, math.huge, math.huge), -Vector3.new(math.huge, math.huge, math.huge)
+				for _, p in faldas do
+					local h = p.Size / 2
+					mn = mn:Min(p.Position - h)
+					mx = mx:Max(p.Position + h)
+				end
+				ref = CFrame.new((mn + mx) / 2)
+				refSize = mx - mn
+			end
+			local base = ref.Position - Vector3.new(0, refSize.Y / 2, 0)
+			local offset = piv.Position - base
+			m:PivotTo(CFrame.new(Vector3.new(x, baseY, z) + offset) * CFrame.Angles(0, math.rad(opciones[nombre .. "Giro"] or d.giro), 0) * piv.Rotation)
+			local _, s2 = m:GetBoundingBox()
+			table.insert(resumen, string.format("%s %d piezas, %.0f x %.0f x %.0f", nombre, partes, s2.X, s2.Y, s2.Z))
+		end
+		print("[MejorasMundo] Volcanes: " .. table.concat(resumen, "; "))
+	end)
+end
+
 return M
