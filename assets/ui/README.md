@@ -9,7 +9,8 @@ esté vacío, esa pieza se dibuja por código.
 |---|---|---|
 | panel_jugador.png | Panel del jugador (retrato, vida en aro, 5 necesidades, edad, cacao) | En uso (Assets.PlayerPanel) |
 | panel_jugador_pestana.png | Pestaña del panel plegado | En uso (Assets.PlayerPanelTab) |
-| barras_imperio.png | Alegría de los Dioses y Reputación del Imperio | En uso (Assets.EmpireBars) |
+| barras_imperio.png | Felicidad de los Dioses y Reputación del Imperio | En uso (Assets.EmpireBars) |
+| barras_imperio_medallon.png | Barras del imperio contraídas (medallón con plumas para reabrirlas) | Assets.EmpireBarsTab |
 | barra_objetos_6.png | Barra de objetos en celular (decisión de Max) | Assets.Hotbar6 |
 | barra_objetos_8.png | Barra de objetos en computadora (decisión de Max) | Assets.Hotbar8 |
 | ventana.png | Ventana con plumas en las 4 esquinas | Para tienda, mapa, etc. |

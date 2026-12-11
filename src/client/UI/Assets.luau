@@ -14,6 +14,9 @@ return {
 	-- Marco doble de Alegría de los Dioses y Reputación del Imperio.
 	-- Archivo: assets/ui/barras_imperio.png
 	EmpireBars = "rbxassetid://79286858769006",
+	-- Medallón con plumas que baja cuando se contraen las barras del imperio;
+	-- clic para reabrirlas. Archivo: assets/ui/barras_imperio_medallon.png
+	EmpireBarsTab = "rbxassetid://122137938259393",
 	-- Barra de objetos de 8 casillas (computadora) y de 6 (celular).
 	-- Archivos: assets/ui/barra_objetos_8.png y barra_objetos_6.png
 	Hotbar8 = "rbxassetid://131756367064641",
@@ -24,4 +27,24 @@ return {
 	-- Barra angosta con esquinas turquesa y plumas: aviso de interacción
 	-- "[E] Hablar con el Sacerdote". Archivo: assets/ui/rotulo.png
 	ActionPrompt = "rbxassetid://81363201111159",
+	-- Columna derecha: marco con Tributo/Salario/Inflación y Aprobación
+	-- (assets/ui/marco_imperio.png) y barra con - y + (barra_aprobacion.png).
+	DockFrame = "rbxassetid://90398613785817",
+	ApprovalBar = "rbxassetid://74395790637327",
+	-- Iconos de los botones de la columna derecha (assets/ui/iconos/).
+	-- Vacío = emoji provisional. Subidos por Max el 2026-12-08.
+	Icons = {
+		House = "rbxassetid://110423368236176", -- icono_casa.png
+		Shop = "rbxassetid://119467437806623", -- icono_tienda.png
+		Laws = "rbxassetid://134132457295990", -- icono_leyes.png
+		Map = "rbxassetid://93245939056914", -- icono_mapa.png
+		Role = "rbxassetid://123795743222290", -- icono_rol.png
+		Avatar = "rbxassetid://110896161153441", -- icono_avatar.png
+		Rewards = "rbxassetid://88259795849031", -- icono_premios.png
+		Favorite = "rbxassetid://96623207782983", -- icono_favorito.png
+		Settings = "rbxassetid://70446749920906", -- icono_ajustes.png
+		Help = "rbxassetid://139558373151020", -- icono_ayuda.png
+		Inventory = "rbxassetid://131290598963965", -- icono_inventario.png
+		Report = "rbxassetid://129641779531820", -- icono_problema.png
+	},
 }
