@@ -157,7 +157,7 @@ M.Muebles = {
 	{ "Muebles_Lujo/Mueble_Pebetero_Alto", 1830.5, 203.6, 0, PASTO },
 	{ "Muebles_Lujo/Mueble_Pebetero_Alto", 1814.5, 235.4, 0, PASTO },
 	{ "Muebles_Lujo/Mueble_Pebetero_Alto", 1830.5, 235.4, 0, PASTO },
-	{ "Muebles_Lujo/Mueble_Icpalli_Rojo", 1822.5, 312.5, 0, PABELLON },
+	{ "Muebles_Lujo/Mueble_Icpalli_Rojo", 1822.5, 312.5, 180, PABELLON }, -- mira a la fuente,
 	{ "Muebles/Mueble_Petate_Decorado", 1817.0, 306.5, 90, PABELLON },
 	{ "Muebles/Mueble_Petate_Decorado", 1828.0, 306.5, 90, PABELLON },
 }
