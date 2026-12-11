@@ -1359,10 +1359,12 @@ end
 -- Toma los modelos importados (Popocatepetl.glb / Iztaccihuatl.glb, en Workspace o
 -- ServerStorage), los pone en Workspace.Volcanes sin colisión ni sombras y siempre cargados
 -- (aunque haya StreamingEnabled). Este = +X, sur = +Z. Escala y lugar se ajustan con opciones.
+-- El glb ya viene en studs (el importador lee 1 unidad = 1 stud) y cada pieza mide menos de
+-- 2048 (límite de MeshPart): no escalar a más de 1.1 o Roblox aplasta las piezas.
 local VOLCANES = {
 	-- x, z = centro de la base; giro = grados alrededor de Y
-	Popocatepetl = { x = 9000, z = 6000, giro = 0 },
-	Iztaccihuatl = { x = 10100, z = 2900, giro = 0 },
+	Popocatepetl = { x = 6800, z = 4900, giro = 0 },
+	Iztaccihuatl = { x = 7800, z = 1000, giro = 0 },
 }
 
 local function buscarModelo(nombre: string): Model?
@@ -1398,12 +1400,6 @@ function M.Volcanes(opciones)
 				continue
 			end
 			m.Parent = carpeta
-			-- El importador lee el glb como si 1 m = 1 stud: lo deja a 0.28 de su tamaño.
-			-- Se corrige una sola vez por modelo (atributo EscalaVolcan).
-			if m:GetAttribute("EscalaVolcan") == nil then
-				m:ScaleTo(m:GetScale() / 0.28)
-				m:SetAttribute("EscalaVolcan", 1)
-			end
 			if escala ~= 1 then
 				m:ScaleTo(m:GetScale() * escala)
 			end
