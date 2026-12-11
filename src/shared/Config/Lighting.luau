@@ -187,6 +187,9 @@ local Lighting = {
 		-- Titileo de la luz (solo en el cliente, solo fuegos cercanos).
 		FlickerDistance = 160,
 		FlickerAmount = 0.14, -- ±14 % del brillo
+		-- Más allá de esta distancia (más el alcance de cada luz) el cliente quita
+		-- los Fire y PointLight lejanos para subir los FPS de noche. 0 = apagado.
+		CullDistance = 380,
 	},
 }
 
