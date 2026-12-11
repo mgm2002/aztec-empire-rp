@@ -28,12 +28,13 @@ vuelve a empaquetar el `.rbxmx`.
 
 ## Antorchas extra (10 dic)
 
-`antorchas_extra.py` parte de `antorchas.json` (las que ya están) y agrega 2 a 5 antorchas
-por casa donde más zona oscura alumbran, solo del lado de adentro de los muros. Escribe
+`antorchas_extra.py` parte de `antorchas.json` (las que ya están) y agrega antorchas
+hasta que cada casa quede alumbrada al menos 62% (pedido de Max: 60%), donde más zona oscura alumbran, solo del lado de adentro de los muros. Escribe
 `DatosAntorchasExtra.luau` y `planos_antorchas_extra.png`.
 
 En Studio: `require(game.ServerStorage.MejorasMundo).AntorchasExtra()`. Como las casas se
-movieron después del 8 dic, calcula cuánto se movió y giró cada casa comparando sus
-`Antorcha_Dentro_N` con `DatosAntorchas`, y pone las nuevas con ese mismo cambio. También deja
-todas las antorchas de las casas en rango 14 / brillo 0.75 (el plan original). Ya no correr
+movieron después del 8 dic, usa una malla de referencia de cada casa (su posición del 8 dic viene en los datos) para
+trasladar y girar las nuevas, revisa contra las antorchas de antes (`SoloRevisar = true`,
+`Reacomodar = true` las regresa a su altura) y deja todas las antorchas de las casas en
+rango 20 / brillo 0.75. Ya no correr
 `M.Antorchas()`: usa las coordenadas de antes de mover las casas.

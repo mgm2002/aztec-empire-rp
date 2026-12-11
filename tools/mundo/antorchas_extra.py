@@ -15,7 +15,7 @@ def exist_r(name):
         if k in name: return r
     return 0
 DIRS={"+X":(1,0),"-X":(-1,0),"+Z":(0,1),"-Z":(0,-1)}
-TORCH_R=16; MIN_GAIN=70; MIN_SEP=14; H_TORCH=7
+TORCH_R=20; MIN_GAIN=70; MIN_SEP=14; H_TORCH=7
 out={}; figs=[]
 def raster(walls,floor):
     xs=[];zs=[]
@@ -41,8 +41,9 @@ def vis(W,x0,z0,px,pz,R):
             M[i,j]=True; t+=0.5
     return M
 A=json.load(open("antorchas.json"))
-EXTRA={"A":5,"B":5,"C":5,"D":5,"E":4,"F":3,"G":3,"H":3,"I":3,"J":3,"K":2,"L":2,"M":2,"N":2}
-MIN_GAIN2=40
+EXTRA={k:40 for k in "ABCDEFGHIJKLMN"}
+META=0.62
+MIN_GAIN2=15
 res={}
 fig,axs=plt.subplots(4,4,figsize=(26,26))
 for ax,(k,dd) in zip(axs.flat,sorted(D.items(),key=lambda kv:LETRA[kv[0]])):
@@ -99,6 +100,7 @@ for ax,(k,dd) in zip(axs.flat,sorted(D.items(),key=lambda kv:LETRA[kv[0]])):
     vcache={}
     chosen=[]
     for n in range(EXTRA[L]):
+        if ((lit>0)&I).sum()/I.sum()>=META: break
         best=None
         for c in cands:
             if any(math.hypot(c[0]-q[0],c[1]-q[1])<MIN_SEP for q in chosen+[(p[0],p[1]) for p in prev]): continue
@@ -126,7 +128,7 @@ for ax,(k,dd) in zip(axs.flat,sorted(D.items(),key=lambda kv:LETRA[kv[0]])):
     ax.set_title(f"CASA_{L} ({k}): +{len(chosen)} antorchas nuevas\nzona alumbrada: {r[1]}% hoy -> {r[2]}% con las nuevas",fontsize=13)
     ax.set_xticks([]);ax.set_yticks([])
 for ax in axs.flat[14:]: ax.axis("off")
-axs.flat[14].text(0.02,0.9,"Antorchas extra en interiores (vista desde arriba)\n\n★ rojo = antorcha NUEVA (número)\n★ gris = antorcha que ya está\n● naranja = fuego que ya existe\namarillo = zona que alumbra\n\nMisma luz tenue: alcance 14, brillo 0.75, sin sombras.",fontsize=15,va="top",transform=axs.flat[14].transAxes)
+axs.flat[14].text(0.02,0.9,"Antorchas extra en interiores (vista desde arriba)\n\n★ rojo = antorcha NUEVA (número)\n★ gris = antorcha que ya está\n● naranja = fuego que ya existe\namarillo = zona que alumbra\n\nMisma luz tenue: alcance 20, brillo 0.75, sin sombras.",fontsize=15,va="top",transform=axs.flat[14].transAxes)
 plt.tight_layout(); plt.savefig("planos_antorchas_extra.png",dpi=80)
 json.dump(res,open("antorchas_extra.json","w"),indent=0)
 print("total extra",sum(len(v["extra"]) for v in res.values()))

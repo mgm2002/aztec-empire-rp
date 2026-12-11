@@ -668,71 +668,56 @@ end
 ------------------------------------------------------------------------------
 -- 8. Antorchas extra en interiores (datos: DatosAntorchasExtra)
 ------------------------------------------------------------------------------
--- Las casas se movieron/giraron después del 8 dic. Cada casa ya tiene sus antorchas
--- Antorcha_Dentro_N: se comparan con sus coordenadas originales (DatosAntorchas) para
--- saber cuánto se movió y giró la casa, y las extra se ponen con ese mismo cambio.
--- Además deja TODAS las antorchas de las casas en Rango/Brillo del plan (14 / 0.75):
--- M.Fuegos() las había bajado a 10.5 / 0.53.
-local function moverCasa(carpeta: Instance, base)
-	local viejos, nuevos, dys = {}, {}, {}
+-- Las casas se movieron/giraron después del 8 dic. Cada entrada de DatosAntorchasExtra trae
+-- una malla de referencia de la casa (ref) con su posición del 8 dic, cuando su giro era 0:
+-- con su CFrame de hoy se traslada y gira cada antorcha (también en altura).
+-- Además deja TODAS las antorchas de las casas en Rango/Brillo del plan (20 / 0.75).
+local function moverCasa(modelo: Instance, ref)
+	local parte = modelo:FindFirstChild(ref.nombre)
+	if not (parte and parte:IsA("BasePart")) then
+		return nil
+	end
+	local viejo = Vector3.new(ref.x, ref.y, ref.z)
+	local cf = parte.CFrame
+	return {
+		punto = function(x, y, z)
+			return cf:PointToWorldSpace(Vector3.new(x, y, z) - viejo)
+		end,
+		normal = function(nx, nz)
+			return cf:VectorToWorldSpace(Vector3.new(nx, 0, nz)).Unit
+		end,
+		grados = math.deg(math.atan2(-cf.LookVector.X, -cf.LookVector.Z)),
+	}
+end
+
+-- Compara las antorchas que ya están con donde deberían estar según DatosAntorchas.
+-- Con arreglar=true regresa a su lugar las que estén a más de 1 stud (p. ej. en una azotea).
+local function revisarOriginales(carpeta: Instance, base, mv, arreglar: boolean?)
+	local dxz, dy, arregladas = 0, {}, 0
 	for _, a in base.antorchas do
-		if a.tipo == "dentro" then
-			local t = carpeta:FindFirstChild("Antorcha_Dentro_" .. a.n)
-			local tex = t and (t:FindFirstChild("Antorcha_Pared_Tex") or t.PrimaryPart)
-			if tex then
-				table.insert(viejos, Vector2.new(a.x, a.z))
-				table.insert(nuevos, Vector2.new(tex.Position.X, tex.Position.Z))
-				table.insert(dys, tex.Position.Y - a.y)
+		local t = carpeta:FindFirstChild(string.format("Antorcha_%s_%d", if a.tipo == "puerta" then "Puerta" else "Dentro", a.n))
+		local tex = t and (t:FindFirstChild("Antorcha_Pared_Tex") or t.PrimaryPart)
+		if tex then
+			local esperado = mv.punto(a.x, a.y, a.z)
+			local d = tex.Position - esperado
+			dxz = math.max(dxz, Vector2.new(d.X, d.Z).Magnitude)
+			table.insert(dy, string.format("%+.0f", d.Y))
+			if arreglar and d.Magnitude > 1 then
+				local n = mv.normal(a.nx, a.nz)
+				t:PivotTo(CFrame.lookAt(esperado, esperado + n) * tex.CFrame:ToObjectSpace(t:GetPivot()))
+				arregladas += 1
 			end
 		end
 	end
-	if #viejos < 2 then
-		return nil
-	end
-	local cv, cn = Vector2.zero, Vector2.zero
-	for i = 1, #viejos do
-		cv += viejos[i]
-		cn += nuevos[i]
-	end
-	cv /= #viejos
-	cn /= #nuevos
-	local sc, ss = 0, 0
-	for i = 1, #viejos do
-		local a, b = viejos[i] - cv, nuevos[i] - cn
-		sc += a.X * b.X + a.Y * b.Y
-		ss += a.X * b.Y - a.Y * b.X
-	end
-	local ang = math.atan2(ss, sc)
-	local co, si = math.cos(ang), math.sin(ang)
-	local function rot(v: Vector2): Vector2
-		return Vector2.new(v.X * co - v.Y * si, v.X * si + v.Y * co)
-	end
-	local err, dy = 0, 0
-	for i = 1, #viejos do
-		err = math.max(err, (rot(viejos[i] - cv) + cn - nuevos[i]).Magnitude)
-		dy += dys[i]
-	end
-	dy /= #dys
-	return {
-		punto = function(x, y, z)
-			local q = rot(Vector2.new(x, z) - cv) + cn
-			return Vector3.new(q.X, y + dy, q.Y)
-		end,
-		normal = function(nx, nz)
-			local q = rot(Vector2.new(nx, nz))
-			return Vector3.new(q.X, 0, q.Y).Unit
-		end,
-		grados = math.deg(ang),
-		error = err,
-	}
+	return dxz, table.concat(dy, ","), arregladas
 end
 
 function M.AntorchasExtra(opciones)
 	opciones = opciones or {}
-	local alto = opciones.Alto or 6.5
-	local rango = opciones.Rango or 14
+	local rango = opciones.Rango or 20
 	local brillo = opciones.Brillo or 0.75
 	local soloLetra = opciones.Letra
+	local soloRevisar = opciones.SoloRevisar == true
 	local aprobados = ServerStorage:FindFirstChild("MUEBLES APROBADOS")
 	local plantilla = aprobados and aprobados:FindFirstChild("Mueble_Antorcha_Pared")
 	if not plantilla then
@@ -758,10 +743,24 @@ function M.AntorchasExtra(opciones)
 				avisos += 1
 				continue
 			end
-			local mv = moverCasa(carpeta, base[casa.letra])
-			if not mv or mv.error > 2 then
-				warn(string.format("[MejorasMundo] CASA_%s: no pude saber cómo se movió (error %.1f studs); la salto", casa.letra, mv and mv.error or -1))
+			local mv = moverCasa(modelo, casa.ref)
+			if not mv then
+				warn("[MejorasMundo] CASA_" .. casa.letra .. ": no encontré la malla de referencia " .. casa.ref.nombre)
 				avisos += 1
+				continue
+			end
+			local dxz, dys = revisarOriginales(carpeta, base[casa.letra], mv)
+			print(string.format("[MejorasMundo] CASA_%s giro %.0f°, antorchas de antes desfasadas %.1f studs en planta, altura %s", casa.letra, mv.grados, dxz, dys))
+			if dxz <= 2 and opciones.Reacomodar and not soloRevisar then
+				local _, _, k = revisarOriginales(carpeta, base[casa.letra], mv, true)
+				print(string.format("[MejorasMundo] CASA_%s: %d antorchas de antes regresadas a su altura del plano", casa.letra, k))
+			end
+			if dxz > 2 then
+				warn("[MejorasMundo] CASA_" .. casa.letra .. ": la referencia no cuadra con las antorchas de antes; la salto")
+				avisos += 1
+				continue
+			end
+			if soloRevisar then
 				continue
 			end
 			for _, viejo in carpeta:GetChildren() do
@@ -775,16 +774,6 @@ function M.AntorchasExtra(opciones)
 			for _, a in casa.antorchas do
 				local n = mv.normal(a.nx, a.nz)
 				local pos = mv.punto(a.x, a.y, a.z)
-				local p = RaycastParams.new()
-				p.FilterType = Enum.RaycastFilterType.Exclude
-				p.FilterDescendantsInstances = { carpeta }
-				local hit = workspace:Raycast(pos + n * 1.5 + Vector3.new(0, 2, 0), Vector3.new(0, -14, 0), p)
-				if hit then
-					pos = Vector3.new(pos.X, hit.Position.Y + alto, pos.Z)
-				else
-					avisos += 1
-					warn(string.format("[MejorasMundo] CASA_%s extra %d: no encontré piso", casa.letra, a.n))
-				end
 				local t = plantilla:Clone()
 				t.Name = "Antorcha_Extra_" .. a.n
 				local tex = t:FindFirstChild("Antorcha_Pared_Tex") or t.PrimaryPart
