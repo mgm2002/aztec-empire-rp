@@ -143,4 +143,122 @@ function M.QuitarAgua()
 	return "agua vieja restaurada"
 end
 
+-- ---------------------------------------------------------------- Paso 2: detalles
+-- Piedras de paso, bancas junto a la fuente, pebeteros, asiento del Emperador en el pabellón
+-- y una luz tenue bajo el agua de la fuente. Re-ejecutable: borra Detalles antes.
+local PASTO = 57.0
+local PABELLON = 59.06 -- piso del pabellón sur
+
+-- {plantilla, x, z, giro en grados, y del piso}
+M.Muebles = {
+	{ "Muebles_Lujo/Mueble_Banca_Jardin", 1822.5, 203.6, 0, PASTO },
+	{ "Muebles_Lujo/Mueble_Banca_Jardin", 1822.5, 235.4, 180, PASTO },
+	{ "Muebles_Lujo/Mueble_Pebetero_Alto", 1814.5, 203.6, 0, PASTO },
+	{ "Muebles_Lujo/Mueble_Pebetero_Alto", 1830.5, 203.6, 0, PASTO },
+	{ "Muebles_Lujo/Mueble_Pebetero_Alto", 1814.5, 235.4, 0, PASTO },
+	{ "Muebles_Lujo/Mueble_Pebetero_Alto", 1830.5, 235.4, 0, PASTO },
+	{ "Muebles_Lujo/Mueble_Icpalli_Rojo", 1822.5, 312.5, 0, PABELLON },
+	{ "Muebles/Mueble_Petate_Decorado", 1817.0, 306.5, 90, PABELLON },
+	{ "Muebles/Mueble_Petate_Decorado", 1828.0, 306.5, 90, PABELLON },
+}
+M.Giro = {} -- giro extra por plantilla (se ajusta al ver la foto)
+
+local function plantilla(ruta)
+	local o = game:GetService("ServerStorage"):FindFirstChild("Recinto")
+	for parte in ruta:gmatch("[^/]+") do
+		o = o and o:FindFirstChild(parte)
+	end
+	return o
+end
+
+-- llamas de partículas -> Fire de Roblox (regla de Max)
+local function fuegoRoblox(modelo)
+	for _, e in modelo:GetDescendants() do
+		if e:IsA("ParticleEmitter") and e.Name == "Llama" then
+			local f = Instance.new("Fire")
+			f.Size = 3
+			f.Heat = 6
+			f.Enabled = e.Enabled
+			f.Parent = e.Parent
+		end
+	end
+	for _, e in modelo:GetDescendants() do
+		if e:IsA("ParticleEmitter") and (e.Name == "Llama" or e.Name == "Nucleo" or e.Name == "Chispas" or e.Name == "Humo") then
+			e:Destroy()
+		end
+	end
+end
+
+function M.Detalles()
+	local raiz = M.Raiz()
+	local L = {}
+	local det = raiz:FindFirstChild("Detalles")
+	if det then
+		det:Destroy()
+	end
+	det = Instance.new("Folder")
+	det.Name = "Detalles"
+	det.Parent = raiz
+
+	-- piedras de paso (de andador a andador, frente a las bancas)
+	local pp = carpeta(det, "Piedras_de_Paso")
+	for _, z in { 172, 267 } do
+		for i, x in { 1817.9, 1820.8, 1823.7, 1826.6 } do
+			local p = Instance.new("Part")
+			p.Name = "Piedra_" .. z .. "_" .. i
+			p.Shape = Enum.PartType.Cylinder
+			p.Anchored = true
+			p.Material = Enum.Material.Limestone
+			p.Color = Color3.fromRGB(190, 182, 166)
+			p.Size = Vector3.new(AGUA + 0.3 - FONDO, 2.6, 2.6)
+			p.CFrame = CFrame.new(x, (FONDO + AGUA + 0.3) / 2, z + (i % 2 == 0 and 0.35 or -0.35)) * CFrame.Angles(0, 0, math.rad(90))
+			p.Parent = pp
+		end
+	end
+
+	-- muebles
+	local mu = carpeta(det, "Muebles")
+	for _, m in M.Muebles do
+		local t = plantilla(m[1])
+		if t then
+			local c = t:Clone()
+			local giro = m[4] + (M.Giro[m[1]] or 0)
+			c:PivotTo(CFrame.new(m[2], 0, m[3]) * CFrame.Angles(0, math.rad(giro), 0))
+			local cf, sz = c:GetBoundingBox()
+			c:PivotTo(c:GetPivot() + Vector3.new(m[2] - cf.X, m[5] - (cf.Y - sz.Y / 2), m[3] - cf.Z))
+			fuegoRoblox(c)
+			c.Parent = mu
+		else
+			table.insert(L, "FALTA plantilla " .. m[1])
+		end
+	end
+
+	-- luz bajo el agua de la fuente
+	local foco = Instance.new("Part")
+	foco.Name = "Luz_Fuente"
+	foco.Anchored = true
+	foco.CanCollide = false
+	foco.CanQuery = false
+	foco.CanTouch = false
+	foco.Transparency = 1
+	foco.Size = Vector3.new(1, 1, 1)
+	foco.CFrame = CFrame.new(1822.5, 55.5, 219.5)
+	local luz = Instance.new("PointLight")
+	luz.Range = 16
+	luz.Brightness = 0.6
+	luz.Color = Color3.fromRGB(255, 214, 160)
+	luz.Shadows = false
+	luz.Parent = foco
+	foco.Parent = det
+
+	local n = 0
+	for _, d in det:GetDescendants() do
+		if d:IsA("Fire") then
+			n += 1
+		end
+	end
+	table.insert(L, string.format("piedras %d, muebles %d, Fire %d", #pp:GetChildren(), #mu:GetChildren(), n))
+	return table.concat(L, "\n")
+end
+
 return M
