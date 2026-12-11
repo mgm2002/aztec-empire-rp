@@ -153,9 +153,13 @@ local es: { [string]: string } = {
 	DOCK_LAWS = "Leyes",
 	DOCK_MAP = "Mapa",
 	DOCK_ROLE = "Rol",
+	DOCK_AVATAR = "Avatar",
+	DOCK_REWARDS = "Premios",
 	DOCK_FAVORITE = "Favorito",
 	DOCK_SETTINGS = "Ajustes",
 	DOCK_HELP = "Ayuda",
+	DOCK_INVENTORY = "Inventario",
+	DOCK_REPORT = "Reportar",
 	DOCK_SOON = "{name}: próximamente",
 
 	-- Aviso de interacción (ProximityPrompt)

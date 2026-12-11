@@ -50,6 +50,7 @@ local Hotbar = require(script.Parent.Parent.UI.Hotbar)
 local Leaderboard = require(script.Parent.Parent.UI.Leaderboard)
 local PlayerPanel = require(script.Parent.Parent.UI.PlayerPanel)
 local RightDock = require(script.Parent.Parent.UI.RightDock)
+local ButtonRow = require(script.Parent.Parent.UI.ButtonRow)
 local Remotes = require(Shared.Remotes)
 local Theme = require(script.Parent.Parent.UI.Theme)
 
@@ -115,20 +116,68 @@ function HudController.Start()
 	local empire = EmpireBars.new()
 	local topPanel = empire.Frame
 	local topScale = empire.Scale
-	-- Contraer: se deslizan hacia arriba y queda el medallón para reabrirlas.
+	-- Contraer: las barras se deslizan hacia arriba. Con la imagen del
+	-- medallón (Assets.EmpireBarsTab) se van por completo y baja el medallón
+	-- con plumas para reabrirlas; sin ella queda a la vista el medallón de
+	-- abajo de las propias barras.
 	local empireCollapsed = false
 	local empireTopY = 0 -- lo calcula layout()
-	local function empireY(): number
-		local shift = if empireCollapsed then empire.CollapseShift * empire.BaseSize.Y * topScale.Scale else 0
-		return empireTopY - shift
-	end
 	local empireButton = empire.CollapseButton
+	local empireTab: ImageButton? = nil
+	if empireButton and Assets.EmpireBarsTab ~= "" then
+		-- Proporción de la imagen (1024 x 611); alto = 80% del de las barras.
+		local tabHeight = math.floor(empire.BaseSize.Y * 0.8 + 0.5)
+		empireTab = make("ImageButton", {
+			Name = "EmpireTab",
+			AnchorPoint = Vector2.new(0.5, 0),
+			BackgroundTransparency = 1,
+			Image = Assets.EmpireBarsTab,
+			ScaleType = Enum.ScaleType.Fit,
+			Size = UDim2.fromOffset(math.floor(tabHeight * 1024 / 611 + 0.5), tabHeight),
+			Visible = false,
+		}, { make("UIScale", { Name = "Scale" }) })
+	end
+	local function empireY(): number
+		if not empireCollapsed then
+			return empireTopY
+		end
+		local share = if empireTab then 1.05 else empire.CollapseShift
+		return empireTopY - share * empire.BaseSize.Y * topScale.Scale
+	end
+	local function tabHiddenY(): number
+		local tabButton = empireTab :: ImageButton
+		return empireTopY - tabButton.Size.Y.Offset * topScale.Scale - 4
+	end
+	local function setEmpireCollapsed(collapsed: boolean)
+		empireCollapsed = collapsed
+		local slide = TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+		TweenService:Create(topPanel, slide, { Position = UDim2.new(0.5, 0, 0, empireY()) }):Play()
+		local tabButton = empireTab
+		if not tabButton then
+			return
+		end
+		if collapsed then
+			tabButton.Position = UDim2.new(0.5, 0, 0, tabHiddenY())
+			tabButton.Visible = true
+			TweenService:Create(tabButton, slide, { Position = UDim2.new(0.5, 0, 0, empireTopY) }):Play()
+		else
+			local hide = TweenService:Create(tabButton, slide, { Position = UDim2.new(0.5, 0, 0, tabHiddenY()) })
+			hide.Completed:Connect(function()
+				if not empireCollapsed then
+					tabButton.Visible = false
+				end
+			end)
+			hide:Play()
+		end
+	end
 	if empireButton then
 		empireButton.Activated:Connect(function()
-			empireCollapsed = not empireCollapsed
-			TweenService:Create(topPanel, TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-				Position = UDim2.new(0.5, 0, 0, empireY()),
-			}):Play()
+			setEmpireCollapsed(not empireCollapsed)
+		end)
+	end
+	if empireTab then
+		empireTab.Activated:Connect(function()
+			setEmpireCollapsed(false)
 		end)
 	end
 
@@ -243,8 +292,19 @@ function HudController.Start()
 	local dockLabels: { [string]: string } = {
 		House = "DOCK_HOUSE", Shop = "DOCK_SHOP", Laws = "DOCK_LAWS", Map = "DOCK_MAP",
 		Role = "DOCK_ROLE", Settings = "DOCK_SETTINGS", Help = "DOCK_HELP",
+		Avatar = "DOCK_AVATAR", Rewards = "DOCK_REWARDS", Report = "DOCK_REPORT",
 	}
-	dock.OnButton(function(id)
+	-- Botones con icono (Max): arriba de la tabla y abajo a la derecha.
+	-- Orden "natural": arriba lo general (mapa, favorito, reportar, ayuda,
+	-- ajustes al final); abajo lo tuyo y luego lo del imperio.
+	local topButtons = ButtonRow.new("TopButtons", { "Map", "Favorite", "Report", "Help", "Settings" }, 5)
+	local bottomButtons =
+		ButtonRow.new("BottomButtons", { "Inventory", "House", "Shop", "Avatar", "Role", "Laws", "Rewards" }, 4)
+	local function onIconButton(id: string)
+		if id == "Inventory" then -- lo mismo que la casilla "+" de la barra
+			HudController.ShowToast(Strings.Get("INVENTORY_SOON"))
+			return
+		end
 		if id == "Favorite" then
 			-- Ventana de Roblox para agregar el juego a favoritos.
 			local ok = pcall(function()
@@ -256,7 +316,9 @@ function HudController.Start()
 		end
 		local key = dockLabels[id] or "DOCK_FAVORITE"
 		HudController.ShowToast(Strings.Get("DOCK_SOON", { name = Strings.Get(key) }))
-	end)
+	end
+	bottomButtons.OnButton(onIconButton)
+	topButtons.OnButton(onIconButton)
 	dock.OnVote(function(direction)
 		Remotes.Get("ApprovalVote"):FireServer(direction)
 	end)
@@ -542,7 +604,10 @@ function HudController.Start()
 		IgnoreGuiInset = false, -- (0, 0) queda debajo de la barra de Roblox
 		ResetOnSpawn = false,
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
-	}, { topPanel, cacaoPanel, playerPanel, hotbars[8].Frame, hotbars[6].Frame, clock, dock.Frame, board.Frame, boardButton, toast } :: { any })
+	}, { topPanel, cacaoPanel, playerPanel, hotbars[8].Frame, hotbars[6].Frame, clock, dock.Frame, topButtons.Frame, bottomButtons.Frame, board.Frame, boardButton, toast } :: { any })
+	if empireTab then
+		empireTab.Parent = gui
+	end
 	if tab then
 		tab.Parent = gui
 	end
@@ -572,6 +637,10 @@ function HudController.Start()
 		topScale.Scale = top
 		empireTopY = -inset.Y
 		topPanel.Position = UDim2.new(0.5, 0, 0, empireY())
+		if empireTab then
+			(empireTab:FindFirstChild("Scale") :: UIScale).Scale = top
+			empireTab.Position = UDim2.new(0.5, 0, 0, if empireCollapsed then empireTopY else tabHiddenY())
+		end
 		toastScale.Scale = scale
 		toast.Position = UDim2.new(0.5, 0, 0, -inset.Y + empire.BaseSize.Y * top + 6)
 
@@ -633,29 +702,62 @@ function HudController.Start()
 		-- Max pidió la tabla un poco más arriba: entra a media franja de la
 		-- barra de Roblox (a la derecha no hay botones de Roblox).
 		local boardTop = -inset.Y / 2
-		local boardY = if touch then 6 + 32 * boardButtonScale.Scale + 4 else boardTop
+		-- Max: Favorito, Ayuda, Ajustes y Mapa van en una fila arriba de la
+		-- tabla. En celular van a la izquierda del botón "Jugadores".
+		local sideRoom = (viewport.X - empire.BaseSize.X * top) / 2 - 16
+		-- Todos los iconos con la misma escala (Max): la que quepa arriba.
+		local iconScale
+		local topButtonsY
+		if touch then
+			local playersWidth = 112 * boardButtonScale.Scale + 8
+			iconScale = math.min(scale, math.max(sideRoom - playersWidth, 60) / topButtons.BaseSize.X)
+			topButtons.Frame.Position = UDim2.new(1, -8 - playersWidth, 0, 2)
+			topButtonsY = math.max(6 + 32 * boardButtonScale.Scale, 2 + topButtons.BaseSize.Y * iconScale)
+		else
+			iconScale = math.min(scale, sideRoom / topButtons.BaseSize.X)
+			topButtons.Frame.Position = UDim2.new(1, -10, 0, boardTop)
+			topButtonsY = boardTop + topButtons.BaseSize.Y * iconScale
+		end
+		topButtons.Scale.Scale = iconScale
+		bottomButtons.Scale.Scale = iconScale
+		-- Abajo: en una sola fila si cabe a la derecha de la barra de
+		-- objetos; si no, en dos filas.
+		local hotRight = centerX + hotbar.BaseSize.X * hotScale / 2
+		local oneRow = bottomButtons.SizeFor(7).X * iconScale
+		bottomButtons.SetColumns(if not touch and oneRow <= viewport.X - 12 - hotRight - 8 then 7 else 4)
+		local boardY = topButtonsY + 4
 		board.Frame.Position = UDim2.new(1, -6, 0, boardY)
 		if not boardUserSet then
 			boardOpen = not touch
 		end
 		board.Frame.Visible = boardOpen
 
-		-- Columna derecha: abajo a la derecha, sin chocar con la tabla. En
-		-- celular va a media altura porque abajo está el botón de salto.
+		-- Lado derecho abajo: el marco del imperio y debajo los botones.
 		local dockHeight = dock.BaseSize.Y
+		local buttonsHeight = bottomButtons.BaseSize.Y * iconScale
+		dock.Frame.AnchorPoint = Vector2.new(1, 0)
+		bottomButtons.Frame.AnchorPoint = Vector2.new(1, 0)
 		if touch then
-			-- Con la tabla abierta la columna se esconde (comparten el lado derecho).
+			-- En celular van a media altura (abajo está el botón de salto) y
+			-- se esconden con la tabla abierta (comparten el lado derecho).
 			dock.Frame.Visible = not boardOpen
-			dock.Scale.Scale = math.min(scale, viewport.Y * 0.55 / dockHeight)
-			dock.Frame.AnchorPoint = Vector2.new(1, 0.5)
-			dock.Frame.Position = UDim2.new(1, -8, 0.45, 0)
+			bottomButtons.Frame.Visible = not boardOpen
+			local columnRoom = viewport.Y * 0.62 - buttonsHeight - 6
+			dock.Scale.Scale = math.clamp(columnRoom / dockHeight, 0.3, scale)
+			local total = dockHeight * dock.Scale.Scale + 6 + buttonsHeight
+			local columnTop = viewport.Y * 0.45 - inset.Y / 2 - total / 2
+			dock.Frame.Position = UDim2.new(1, -8, 0, columnTop)
+			bottomButtons.Frame.Position = UDim2.new(1, -8, 0, columnTop + dockHeight * dock.Scale.Scale + 6)
 		else
 			dock.Frame.Visible = true
+			bottomButtons.Frame.Visible = true
+			local bottom = viewport.Y - inset.Y - 10
+			local buttonsTop = bottom - buttonsHeight
+			bottomButtons.Frame.Position = UDim2.new(1, -12, 0, buttonsTop)
 			local boardBottom = if boardOpen then boardY + board.BaseSize.Y * boardScale else 0
-			local dockRoom = viewport.Y - inset.Y - boardBottom - 24
-			dock.Scale.Scale = math.clamp(dockRoom / dockHeight, 0.4, scale)
-			dock.Frame.AnchorPoint = Vector2.new(1, 1)
-			dock.Frame.Position = UDim2.new(1, -12, 1, -12)
+			local dockRoom = buttonsTop - 6 - boardBottom - 8
+			dock.Scale.Scale = math.clamp(dockRoom / dockHeight, 0.3, scale)
+			dock.Frame.Position = UDim2.new(1, -12, 0, buttonsTop - 6 - dockHeight * dock.Scale.Scale)
 		end
 	end
 

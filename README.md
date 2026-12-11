@@ -51,7 +51,7 @@ Este repositorio guarda el **código** del juego. El **mapa** (Terrain, edificio
 ```
 src/shared/            ReplicatedStorage > Shared
   Config/              números del juego (roles, economía, necesidades, mundo, reloj, clima)
-  Clock.luau           hora del mundo (día 7 min, noche 3 min), igual para todos
+  Clock.luau           hora del mundo (5-22 h en 15 min, 22-5 h en 5 min), igual para todos
   Calendar.luau        nombres aztecas del día y del año ("4 Ehécatl · Año 2 Ácatl")
   Remotes.luau         lista única de RemoteEvents
   GameState.luau       estado global (salario, tributo, precios, emperador)

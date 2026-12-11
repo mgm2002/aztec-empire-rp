@@ -124,41 +124,46 @@ local function applyOwnerState(door: Instance)
 	DoorService.SetOpen(door, open, true)
 end
 
--- Si la casa se movió en Studio después de colocar la puerta, los atributos
--- PivotAbierta / PivotCerrada (en coordenadas del mundo) apuntan al lugar viejo
--- y las hojas "desaparecen" al jugar. Se calcula cuánto se movió la hoja desde
--- su posición guardada y se corrigen los atributos (y el vector Interior).
-local function rebaseDoor(door: Instance)
-	local ref = if DoorRules.IsOpen(door) then "PivotAbierta" else "PivotCerrada"
+-- Si la casa se movió o giró en Studio después de colocar la puerta, las
+-- posiciones guardadas (PivotAbierta/PivotCerrada, Interior) quedaron en el
+-- lugar viejo. Se recalculan con la parte "Colision" de cada hoja, que sí se
+-- movió junto con la casa.
+local function followHouse(door: Instance)
+	local open = DoorRules.IsOpen(door)
 	local moved: CFrame? = nil
 	for _, leafName in { "Hoja_I", "Hoja_D" } do
 		local leaf = door:FindFirstChild(leafName)
-		if leaf and leaf:IsA("Model") then
-			local saved = leaf:GetAttribute(ref)
-			local open = leaf:GetAttribute("PivotAbierta")
-			local closed = leaf:GetAttribute("PivotCerrada")
-			if typeof(saved) == "CFrame" and typeof(open) == "CFrame" and typeof(closed) == "CFrame" then
-				local delta = leaf:GetPivot() * saved:Inverse()
-				local angle = math.acos(math.clamp((delta.XVector.X + delta.YVector.Y + delta.ZVector.Z - 1) / 2, -1, 1))
-				if delta.Position.Magnitude > 0.05 or angle > 0.001 then
-					leaf:SetAttribute("PivotAbierta", delta * open)
-					leaf:SetAttribute("PivotCerrada", delta * closed)
-					moved = delta
-				end
-			end
+		local col = leaf and leaf:FindFirstChild("Colision")
+		if not (leaf and leaf:IsA("Model") and col and col:IsA("BasePart")) then
+			continue
 		end
+		local abierta = leaf:GetAttribute("PivotAbierta")
+		local cerrada = leaf:GetAttribute("PivotCerrada")
+		if typeof(abierta) ~= "CFrame" or typeof(cerrada) ~= "CFrame" then
+			continue
+		end
+		local current = col.CFrame * CFrame.new(-col.Size.X / 2, -col.Size.Y / 2, 0)
+		local saved = if open then abierta else cerrada
+		local delta = current * saved:Inverse()
+		local _, angle = delta:ToAxisAngle()
+		if delta.Position.Magnitude > 0.05 or math.abs(angle) > 0.01 then
+			leaf:SetAttribute("PivotAbierta", delta * abierta)
+			leaf:SetAttribute("PivotCerrada", delta * cerrada)
+			moved = moved or delta
+		end
+		leaf.WorldPivot = current
+	end
+	local interior = door:GetAttribute("Interior")
+	if moved and typeof(interior) == "Vector3" then
+		door:SetAttribute("Interior", moved:VectorToWorldSpace(interior))
 	end
 	if moved then
-		local interior = door:GetAttribute("Interior")
-		if typeof(interior) == "Vector3" then
-			door:SetAttribute("Interior", moved:VectorToWorldSpace(interior))
-		end
-		print(`[Puertas] {door:GetFullName()}: la casa se movió, posiciones de las hojas corregidas`)
+		print(`[Puertas] {door:GetFullName()}: la casa se movió, ajusté la puerta`)
 	end
 end
 
 local function setupDoor(door: Instance)
-	rebaseDoor(door)
+	followHouse(door)
 	local aviso = door:FindFirstChild("Aviso")
 	local prompt = aviso and aviso:FindFirstChildOfClass("ProximityPrompt")
 	if not prompt then

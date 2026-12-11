@@ -46,6 +46,7 @@ local GROUP_CLASSES: { [string]: string } = {
 	ColorCorrection = "ColorCorrectionEffect",
 	Bloom = "BloomEffect",
 	SunRays = "SunRaysEffect",
+	Sky = "Sky", -- SunAngularSize: sol más grande cerca del horizonte
 }
 
 local moments: { Moment } = Config.Lighting.Moments :: any
@@ -175,6 +176,13 @@ local function applyWeather(values: Values, dt: number)
 		cc.Saturation = math.clamp(cc.Saturation + saturation, -1, 1)
 	end
 
+	-- Con lluvia, tormenta o eclipse las nubes se ven grises aunque sea el ocaso.
+	local cloudValues = values.Clouds
+	if cloudValues and typeof(cloudValues.Color) == "Color3" then
+		local darkness = math.clamp(1 - brightness, 0, 1)
+		cloudValues.Color = (cloudValues.Color :: Color3):Lerp(Color3.fromRGB(100, 105, 115), darkness)
+	end
+
 	if clouds then
 		clouds.Cover = math.clamp(cover, 0, 1)
 		clouds.Density = math.clamp(cloudDensity, 0, 1)
@@ -200,6 +208,8 @@ local function apply(values: Values)
 		local target: Instance? = nil
 		if group == "Lighting" then
 			target = Lighting
+		elseif group == "Clouds" then
+			target = clouds -- color de las nubes (amanecer rosa, ocaso naranja)
 		elseif GROUP_CLASSES[group] then
 			target = Lighting:FindFirstChildOfClass(GROUP_CLASSES[group])
 		end

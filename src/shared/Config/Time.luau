@@ -1,12 +1,20 @@
 --!strict
--- Reloj del mundo y calendario (pedido de Max, 2026-12-08).
--- Un ciclo dura 10 minutos: el día (6:00 a 18:00) dura 7 y la noche
--- (18:00 a 6:00) dura 3. Todo se calcula desde el inicio del ciclo que
--- guarda el servidor en GameState.CycleOrigin (ver Shared.Clock).
+-- Reloj del mundo y calendario (pedido de Max).
+-- El reloj avanza a distinta velocidad por tramos (Max, 2026-12-10):
+-- de 5:00 a 22:00 tarda 15 minutos y de 22:00 a 5:00 tarda 5, así que un
+-- día completo dura 20 minutos. Todo se calcula desde el inicio del ciclo
+-- que guarda el servidor en GameState.CycleOrigin (ver Shared.Clock).
 
 return {
-	DaySeconds = 7 * 60, -- de 6:00 a 18:00
-	NightSeconds = 3 * 60, -- de 18:00 a 6:00
+	-- Tramos del reloj, en orden y cubriendo las 24 horas. El primero
+	-- empieza en el segundo 0 de cada día del juego.
+	Segments = {
+		{ FromHour = 5, ToHour = 22, Seconds = 15 * 60 },
+		{ FromHour = 22, ToHour = 5, Seconds = 5 * 60 },
+	},
+
+	-- Qué cuenta como noche para el juego (Clock.IsNight) y a qué hora
+	-- amanece para el clima. No cambian la velocidad del reloj.
 	DayStartHour = 6,
 	NightStartHour = 18,
 
@@ -21,8 +29,8 @@ return {
 	-- Calendario azteca: un año pasa cada SecondsPerYear y cada año
 	-- todos cumplen un año de edad (Config.Needs.Age). Cada ciclo de
 	-- día y noche avanza un día del tonalpohualli.
-	SecondsPerYear = 120,
+	SecondsPerYear = 60, -- 1 año por minuto (Max, 2026-12-10)
 	-- Un servidor nuevo empieza en el año 2 Ácatl, el del Fuego Nuevo,
-	-- y cada 52 años (unos 104 minutos) se completa la "atadura de años".
+	-- y cada 52 años (52 minutos) se completa la "atadura de años".
 	YearsPerBundle = 52,
 }

@@ -9,7 +9,7 @@
 --   Clock.GetHours()     --> 0 a 24 con decimales (14.5 = 2:30 de la tarde)
 --   Clock.IsNight()      --> true de 18:00 a 6:00
 --   Clock.AreLightsOn()  --> true cuando las antorchas deben estar prendidas
---   Clock.GetDay()       --> número de día desde que abrió el servidor (0, 1, 2...)
+--   Clock.GetDay()       --> número de día desde que abrió el servidor (cambia a las 5:00)
 --   Clock.GetYear()      --> número de año del calendario (0, 1, 2...)
 --   Clock.Format()       --> "14:30"
 -- Los nombres aztecas del día y del año están en Shared.Calendar.
@@ -25,9 +25,21 @@ local Time = Config.Time
 
 local Clock = {}
 
-local CYCLE = Time.DaySeconds + Time.NightSeconds
-local DAY_HOURS = Time.NightStartHour - Time.DayStartHour -- 12
-local NIGHT_HOURS = 24 - DAY_HOURS -- 12
+-- Tramos del reloj (Config.Time.Segments): cada uno con su hora de inicio,
+-- cuántas horas del juego cubre y cuántos segundos reales dura.
+type Segment = { from: number, hours: number, seconds: number, start: number }
+
+local segments: { Segment } = {}
+local CYCLE = 0
+for _, info in Time.Segments do
+	local hours = (info.ToHour - info.FromHour) % 24
+	if hours == 0 then
+		hours = 24
+	end
+	table.insert(segments, { from = info.FromHour, hours = hours, seconds = info.Seconds, start = CYCLE })
+	CYCLE += info.Seconds
+end
+local FIRST_HOUR = segments[1].from
 
 -- Segundos que pasaron desde que empezó el reloj.
 function Clock.GetElapsed(): number
@@ -39,26 +51,29 @@ function Clock.GetElapsed(): number
 end
 
 -- Hora del día (0-24) para cierta cantidad de segundos desde el inicio.
--- El segundo 0 del ciclo es el amanecer (DayStartHour).
+-- El segundo 0 de cada día es el inicio del primer tramo.
 function Clock.HoursAt(elapsed: number): number
 	local t = elapsed % CYCLE
-	local hours
-	if t < Time.DaySeconds then
-		hours = Time.DayStartHour + DAY_HOURS * t / Time.DaySeconds
-	else
-		hours = Time.NightStartHour + NIGHT_HOURS * (t - Time.DaySeconds) / Time.NightSeconds
+	for _, segment in segments do
+		if t < segment.start + segment.seconds then
+			return (segment.from + segment.hours * (t - segment.start) / segment.seconds) % 24
+		end
 	end
-	return hours % 24
+	return FIRST_HOUR
 end
 
--- Segundos (desde el inicio del ciclo de ese día) en que el reloj marca
+-- Segundos (desde el inicio de ese día del juego) en que el reloj marca
 -- la hora dada. Sirve para mover el reloj (comando /hora de Studio).
 function Clock.SecondsForHour(hours: number): number
-	local sinceDawn = (hours - Time.DayStartHour) % 24
-	if sinceDawn < DAY_HOURS then
-		return sinceDawn / DAY_HOURS * Time.DaySeconds
+	local sinceStart = (hours - FIRST_HOUR) % 24
+	local covered = 0
+	for _, segment in segments do
+		if sinceStart < covered + segment.hours then
+			return segment.start + (sinceStart - covered) / segment.hours * segment.seconds
+		end
+		covered += segment.hours
 	end
-	return Time.DaySeconds + (sinceDawn - DAY_HOURS) / NIGHT_HOURS * Time.NightSeconds
+	return 0
 end
 
 function Clock.GetHours(): number
