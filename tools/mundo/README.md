@@ -53,3 +53,7 @@ Datos: `edificios/` (extract.py saca muros/pisos del volcado del .rbxl y del scr
 ## Luces tenues: templos, juego de pelota y coatepantli (11 dic)
 
 `M.LucesTenues()` pone una carpeta `Luces_Noche` en Templo_Mayor, Templos_Gemelos, Templo_Quetzalcoatl, Juego_de_Pelota y Coatepantli. Fuegos de pie (tlecuilli y ocote) al pie y arriba de las escalinatas y en el juego de pelota, con rango 16-18 y brillo 0.5-0.55. En el coatepantli pone una antorcha de pared por tramo de muro, en la cara que da a la plaza, con rango 16 y brillo 0.45, y un pebetero frente a cada torre de puerta. El coatepantli se lee en vivo porque ya se cortó en el centro palaciego. Datos: `DatosLucesTenues.luau`.
+
+## Canales de las chinampas (11 dic)
+
+`M.LucesCanales()` pone en `TenochtitlanDetalles.Luces_Canales` una antorcha en el marco de cada embarcadero, mirando al agua (160), y una antorcha de ocote en la orilla donde no hay embarcadero en 170 studs (50). Luz austera: rango 16-18 y brillo 0.45. Los canales salen de la misma rejilla de `tools/terrain/generate.py` (`edificios/canal.py`, `banks.py`).

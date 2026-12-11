@@ -1184,4 +1184,82 @@ function M.LucesTenues(opciones)
 	end)
 end
 
+------------------------------------------------------------------------------
+-- 11. Luz austera en los canales de las chinampas (datos: DatosLucesCanales)
+------------------------------------------------------------------------------
+-- Una antorcha de pared en el marco de la puerta de cada embarcadero (mirando al agua) y una
+-- antorcha de ocote en la orilla donde no hay embarcadero en 170 studs. Todo va a
+-- Workspace.TenochtitlanDetalles.Luces_Canales (se borra y se vuelve a poner).
+function M.LucesCanales(opciones)
+	opciones = opciones or {}
+	local rango = opciones.Rango or 16
+	local brillo = opciones.Brillo or 0.45
+	local det = workspace:FindFirstChild("TenochtitlanDetalles")
+	local muelles = det and det:FindFirstChild("Embarcaderos")
+	local pared = plantillaMueble("Mueble_Antorcha_Pared")
+	local ocote = plantillaMueble("Mueble_Antorcha_Ocote")
+	if not (muelles and pared and ocote) then
+		warn("[MejorasMundo] Faltan TenochtitlanDetalles.Embarcaderos o las plantillas")
+		return
+	end
+	grabar("LucesCanales", function()
+		local carpeta = carpetaNueva(det :: Instance, "Luces_Canales")
+		local enMuelle, enOrilla, avisos = 0, 0, 0
+		for _, m in muelles:GetChildren() do
+			local postes, cubierta = {}, nil
+			for _, p in m:GetChildren() do
+				if p:IsA("BasePart") then
+					if p.Size.Y > 12 and p.Size.X < 2 and p.Size.Z < 2 then
+						table.insert(postes, p)
+					elseif p.Size.Y <= 1.2 and math.max(p.Size.X, p.Size.Z) >= 12 then
+						cubierta = p
+					end
+				end
+			end
+			if #postes < 2 or not cubierta then
+				avisos += 1
+				continue
+			end
+			local medio = (postes[1].Position + postes[2].Position) / 2
+			local d = cubierta.Position - medio
+			local n = Vector3.new(d.X, 0, d.Z)
+			if n.Magnitude < 0.5 then
+				avisos += 1
+				continue
+			end
+			n = n.Unit
+			local poste = postes[1]
+			local pos = Vector3.new(poste.Position.X, poste.Position.Y + 2.8, poste.Position.Z) + n * (poste.Size.X / 2 + 0.5)
+			local t = pared:Clone()
+			enMuelle += 1
+			t.Name = "Muelle_" .. enMuelle
+			local tex = t:FindFirstChild("Antorcha_Pared_Tex") or t.PrimaryPart
+			t:PivotTo(CFrame.lookAt(pos, pos + n) * tex.CFrame:ToObjectSpace(t:GetPivot()))
+			prepararLuz(t, rango, brillo)
+			t.Parent = carpeta
+		end
+		local rp = RaycastParams.new()
+		rp.FilterType = Enum.RaycastFilterType.Include
+		rp.FilterDescendantsInstances = { workspace.Terrain }
+		rp.IgnoreWater = true
+		for _, o in require(script.DatosLucesCanales) do
+			local hit = workspace:Raycast(Vector3.new(o.x, 120, o.z), Vector3.new(0, -100, 0), rp)
+			if not hit or hit.Position.Y < 49 then
+				avisos += 1
+				continue
+			end
+			local t = ocote:Clone()
+			enOrilla += 1
+			t.Name = "Orilla_" .. o.n
+			prepararLuz(t, rango + 2, brillo)
+			colocarDePie(t, o.x, hit.Position.Y, o.z)
+			t.Parent = carpeta
+		end
+		carpeta.Parent = det
+		local luces = encender(carpeta)
+		print(string.format("[MejorasMundo] Canales: %d antorchas en embarcaderos, %d en la orilla (%d luces), %d avisos",
+			enMuelle, enOrilla, luces, avisos))
+	end)
+end
+
 return M
