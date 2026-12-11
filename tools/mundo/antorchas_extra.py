@@ -83,6 +83,11 @@ for ax,(k,dd) in zip(axs.flat,sorted(D.items(),key=lambda kv:LETRA[kv[0]])):
             if not(0<=ii<W.shape[0] and 0<=jj<W.shape[1]) or not W[ii,jj]: return False
         return True
     cands=[c for c in cands if solid(c)]
+    exec(open('wallcheck.py').read(),globals())
+    def alto_ok(c):
+        t=coltop(dd['walls'],c[0]-c[2]*1.0,c[1]-c[3]*1.0,c[4]+5)
+        return t is not None and t>=c[4]+5+1.5
+    cands=[c for c in cands if alto_ok(c)]
     def dil(M):
         o=M.copy(); o[1:]|=M[:-1]; o[:-1]|=M[1:]; o[:,1:]|=M[:,:-1]; o[:,:-1]|=M[:,1:]; return o
     R_=12; P_=R_+3; Wp=np.pad(W,P_); Wd=Wp.copy()
