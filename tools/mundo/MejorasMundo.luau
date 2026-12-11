@@ -668,25 +668,56 @@ end
 ------------------------------------------------------------------------------
 -- 8. Antorchas extra en interiores (datos: DatosAntorchasExtra)
 ------------------------------------------------------------------------------
--- Las casas se movieron/giraron después del 8 dic. Cada entrada de DatosAntorchasExtra trae
--- una malla de referencia de la casa (ref) con su posición del 8 dic, cuando su giro era 0:
--- con su CFrame de hoy se traslada y gira cada antorcha (también en altura).
+-- Las casas se movieron/giraron después del 8 dic. Cada casa ya tiene sus antorchas de
+-- antes (Antorcha_Dentro_N / Antorcha_Puerta_N): se comparan con sus coordenadas del plano
+-- (DatosAntorchas) para saber cuánto se movió y giró la casa en planta; la altura sale de la
+-- mediana de lo que subieron (así una antorcha mal puesta no la desvía).
 -- Además deja TODAS las antorchas de las casas en Rango/Brillo del plan (20 / 0.75).
-local function moverCasa(modelo: Instance, ref)
-	local parte = modelo:FindFirstChild(ref.nombre)
-	if not (parte and parte:IsA("BasePart")) then
+local function moverCasa(carpeta: Instance, base)
+	local viejos, nuevos, dys = {}, {}, {}
+	for _, a in base.antorchas do
+		local t = carpeta:FindFirstChild(string.format("Antorcha_%s_%d", if a.tipo == "puerta" then "Puerta" else "Dentro", a.n))
+		local tex = t and (t:FindFirstChild("Antorcha_Pared_Tex") or t.PrimaryPart)
+		if tex then
+			table.insert(viejos, Vector2.new(a.x, a.z))
+			table.insert(nuevos, Vector2.new(tex.Position.X, tex.Position.Z))
+			table.insert(dys, tex.Position.Y - a.y)
+		end
+	end
+	if #viejos < 3 then
 		return nil
 	end
-	local viejo = Vector3.new(ref.x, ref.y, ref.z)
-	local cf = parte.CFrame
+	local cv, cn = Vector2.zero, Vector2.zero
+	for i = 1, #viejos do
+		cv += viejos[i]
+		cn += nuevos[i]
+	end
+	cv /= #viejos
+	cn /= #nuevos
+	local sc, ss = 0, 0
+	for i = 1, #viejos do
+		local u, w = viejos[i] - cv, nuevos[i] - cn
+		sc += u.X * w.X + u.Y * w.Y
+		ss += u.X * w.Y - u.Y * w.X
+	end
+	local ang = math.atan2(ss, sc)
+	local co, si = math.cos(ang), math.sin(ang)
+	local function rot(v: Vector2): Vector2
+		return Vector2.new(v.X * co - v.Y * si, v.X * si + v.Y * co)
+	end
+	table.sort(dys)
+	local dy = dys[math.ceil(#dys / 2)]
 	return {
 		punto = function(x, y, z)
-			return cf:PointToWorldSpace(Vector3.new(x, y, z) - viejo)
+			local q = rot(Vector2.new(x, z) - cv) + cn
+			return Vector3.new(q.X, y + dy, q.Y)
 		end,
 		normal = function(nx, nz)
-			return cf:VectorToWorldSpace(Vector3.new(nx, 0, nz)).Unit
+			local q = rot(Vector2.new(nx, nz))
+			return Vector3.new(q.X, 0, q.Y).Unit
 		end,
-		grados = math.deg(math.atan2(-cf.LookVector.X, -cf.LookVector.Z)),
+		grados = math.deg(ang),
+		dy = dy,
 	}
 end
 
@@ -743,14 +774,14 @@ function M.AntorchasExtra(opciones)
 				avisos += 1
 				continue
 			end
-			local mv = moverCasa(modelo, casa.ref)
+			local mv = moverCasa(carpeta, base[casa.letra])
 			if not mv then
-				warn("[MejorasMundo] CASA_" .. casa.letra .. ": no encontré la malla de referencia " .. casa.ref.nombre)
+				warn("[MejorasMundo] CASA_" .. casa.letra .. ": faltan antorchas de antes para ubicarla")
 				avisos += 1
 				continue
 			end
 			local dxz, dys = revisarOriginales(carpeta, base[casa.letra], mv)
-			print(string.format("[MejorasMundo] CASA_%s giro %.0f°, antorchas de antes desfasadas %.1f studs en planta, altura %s", casa.letra, mv.grados, dxz, dys))
+			print(string.format("[MejorasMundo] CASA_%s giro %.0f°, subió %.1f, antorchas de antes desfasadas %.1f studs en planta, altura %s", casa.letra, mv.grados, mv.dy, dxz, dys))
 			if dxz <= 2 and opciones.Reacomodar and not soloRevisar then
 				local _, _, k = revisarOriginales(carpeta, base[casa.letra], mv, true)
 				print(string.format("[MejorasMundo] CASA_%s: %d antorchas de antes regresadas a su altura del plano", casa.letra, k))
@@ -760,6 +791,7 @@ function M.AntorchasExtra(opciones)
 				avisos += 1
 				continue
 			end
+			table.insert(resumen, string.format("%s+%d(%.0f° dxz%.1f h[%s])", casa.letra, #casa.antorchas, mv.grados, dxz, dys))
 			if soloRevisar then
 				continue
 			end
@@ -802,7 +834,6 @@ function M.AntorchasExtra(opciones)
 					ajustadas += 1
 				end
 			end
-			table.insert(resumen, string.format("%s+%d(%.0f°)", casa.letra, #casa.antorchas, mv.grados))
 		end
 		print(string.format("[MejorasMundo] Antorchas extra: %d puestas, %d luces a rango %d / brillo %.2f, %d avisos. %s",
 			total, ajustadas, rango, brillo, avisos, table.concat(resumen, " ")))
