@@ -841,4 +841,155 @@ function M.AntorchasExtra(opciones)
 	end)
 end
 
+------------------------------------------------------------------------------
+-- 9. Calmécac y mercado (datos: DatosAntorchasEdificios)
+------------------------------------------------------------------------------
+-- Antorchas de pared en cuartos y galerías techadas (mismas que las casas) y fuegos de pie
+-- en patios y plaza (tlecuilli de pedestal y antorchas de ocote). Todo va a una carpeta
+-- "Antorchas" dentro del edificio; se puede correr otra vez (la borra y la vuelve a poner).
+-- Antes revisa que el edificio siga donde estaba cuando se hizo el plano (caja de sus Colision).
+local function plantillaMueble(nombre: string): Instance?
+	for _, ruta in { "MUEBLES APROBADOS", "Recinto/Muebles" } do
+		local cur: Instance? = ServerStorage
+		for parte in string.gmatch(ruta, "[^/]+") do
+			cur = cur and cur:FindFirstChild(parte)
+		end
+		local t = cur and cur:FindFirstChild(nombre)
+		if t then
+			return t
+		end
+	end
+	return nil
+end
+
+local function cajaColisiones(modelo: Instance): { number }?
+	local carpeta = modelo:FindFirstChild("Colisiones")
+	if not carpeta then
+		return nil
+	end
+	local x0, x1, z0, z1 = math.huge, -math.huge, math.huge, -math.huge
+	for _, p in carpeta:GetChildren() do
+		if p:IsA("BasePart") and p.Name == "Colision" then
+			x0, x1 = math.min(x0, p.Position.X), math.max(x1, p.Position.X)
+			z0, z1 = math.min(z0, p.Position.Z), math.max(z1, p.Position.Z)
+		end
+	end
+	if x0 == math.huge then
+		return nil
+	end
+	return { x0, x1, z0, z1 }
+end
+
+function M.AntorchasEdificios(opciones)
+	opciones = opciones or {}
+	local soloEdificio = opciones.Edificio -- "Calmecac" o "Mercado"
+	local soloRevisar = opciones.SoloRevisar == true
+	local pared = plantillaMueble("Mueble_Antorcha_Pared")
+	if not pared then
+		warn("[MejorasMundo] Falta Mueble_Antorcha_Pared en MUEBLES APROBADOS")
+		return
+	end
+	grabar("AntorchasEdificios", function()
+		local resumen, avisos = {}, 0
+		for _, e in require(script.DatosAntorchasEdificios) do
+			if soloEdificio and e.edificio ~= soloEdificio then
+				continue
+			end
+			local modelo = buscarRuta(e.ruta)
+			local caja = modelo and cajaColisiones(modelo)
+			if not caja then
+				warn("[MejorasMundo] No encontré " .. e.ruta .. " con su carpeta Colisiones")
+				avisos += 1
+				continue
+			end
+			local dif = 0
+			for i = 1, 4 do
+				dif = math.max(dif, math.abs(caja[i] - e.caja[i]))
+			end
+			print(string.format("[MejorasMundo] %s: caja de colisiones X %.1f..%.1f Z %.1f..%.1f (plano: diferencia %.1f studs)",
+				e.edificio, caja[1], caja[2], caja[3], caja[4], dif))
+			if dif > 2 then
+				warn("[MejorasMundo] " .. e.edificio .. " ya no está donde dice el plano; no pongo nada")
+				avisos += 1
+				continue
+			end
+			if soloRevisar then
+				continue
+			end
+			local vieja = modelo:FindFirstChild("Antorchas")
+			if vieja then
+				vieja:Destroy()
+			end
+			local nuevas = Instance.new("Folder")
+			nuevas.Name = "Antorchas"
+			local rp = RaycastParams.new()
+			rp.FilterType = Enum.RaycastFilterType.Exclude
+			rp.FilterDescendantsInstances = { nuevas }
+			local sinMuro, sinPiso = 0, 0
+			for _, a in e.antorchas do
+				local n = Vector3.new(a.nx, 0, a.nz)
+				local pos = Vector3.new(a.x, a.y, a.z)
+				local t = pared:Clone()
+				t.Name = "Antorcha_" .. a.n
+				t:SetAttribute("Rango", 20)
+				t:SetAttribute("Brillo", 0.75)
+				local tex = t:FindFirstChild("Antorcha_Pared_Tex") or t.PrimaryPart
+				t:PivotTo(CFrame.lookAt(pos, pos + n) * tex.CFrame:ToObjectSpace(t:GetPivot()))
+				t.Parent = nuevas
+				if not workspace:Raycast(pos + n * 1.5, -n * 4, rp) then
+					sinMuro += 1
+				end
+			end
+			for _, f in e.libres do
+				local plantilla = plantillaMueble(f.tipo)
+				if not plantilla then
+					warn("[MejorasMundo] Falta la plantilla " .. f.tipo)
+					avisos += 1
+					continue
+				end
+				local t = plantilla:Clone()
+				t.Name = (if string.find(f.tipo, "Ocote") then "Ocote_" else "Tlecuilli_") .. f.n
+				t:SetAttribute("Rango", f.rango)
+				t:SetAttribute("Brillo", f.brillo)
+				local cf, size = t:GetBoundingBox()
+				local piv = t:GetPivot()
+				local d = cf.Position - piv.Position
+				local destino = Vector3.new(f.x - d.X, f.piso + size.Y / 2 - d.Y, f.z - d.Z)
+				t:PivotTo(CFrame.new(destino) * piv.Rotation)
+				t.Parent = nuevas
+				local hit = workspace:Raycast(Vector3.new(f.x, f.piso + 3, f.z), Vector3.new(0, -6, 0), rp)
+				if not hit or math.abs(hit.Position.Y - f.piso) > 1 then
+					sinPiso += 1
+				end
+			end
+			for _, d in nuevas:GetDescendants() do
+				if d:IsA("BasePart") then
+					d.CastShadow = false
+				end
+			end
+			nuevas.Parent = modelo
+			M.Fuegos({ Dentro = nuevas })
+			local luces = 0
+			for _, t in nuevas:GetChildren() do
+				for _, d in t:GetDescendants() do
+					if d:IsA("PointLight") then
+						d.Color = LUZ_COLOR
+						d.Range = t:GetAttribute("Rango")
+						d.Brightness = t:GetAttribute("Brillo")
+						d:SetAttribute("BrilloBase", t:GetAttribute("Brillo"))
+						d.Shadows = false
+						luces += 1
+					end
+				end
+			end
+			if sinMuro + sinPiso > 0 then
+				warn(string.format("[MejorasMundo] %s: %d antorchas sin muro detrás y %d fuegos sin piso abajo (revisar)", e.edificio, sinMuro, sinPiso))
+			end
+			table.insert(resumen, string.format("%s %d de pared + %d de pie (%d luces, sin muro %d, sin piso %d)",
+				e.edificio, #e.antorchas, #e.libres, luces, sinMuro, sinPiso))
+		end
+		print(string.format("[MejorasMundo] Antorchas en edificios: %s. %d avisos.", table.concat(resumen, "; "), avisos))
+	end)
+end
+
 return M

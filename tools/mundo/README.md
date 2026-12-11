@@ -38,3 +38,14 @@ trasladar y girar las nuevas, revisa contra las antorchas de antes (`SoloRevisar
 `Reacomodar = true` las regresa a su altura) y deja todas las antorchas de las casas en
 rango 20 / brillo 0.75. Ya no correr
 `M.Antorchas()`: usa las coordenadas de antes de mover las casas.
+
+## Calmécac y mercado (11 dic)
+
+`M.AntorchasEdificios()` pone en `Workspace.Calmecac.Antorchas` y `Workspace.Model.Mercado.Antorchas`:
+
+- Calmécac: 57 antorchas de pared (45 en planta baja, 12 en el oratorio) y 8 tlecuilli de pedestal (1 por patio chico, 4 en el patio grande).
+- Mercado: 35 antorchas de pared (28 en galerías, 7 en el edificio de la plataforma norte), 19 antorchas de ocote de pie alrededor de la plaza y 2 tlecuilli al centro.
+
+Meta: al menos 60% del área techada alumbrada (salió 65-70%). Antorchas de pared a rango 20 / brillo 0.75; tlecuilli 24-28 / 0.9; ocote 22 / 0.8; ninguna con sombra. Antes de poner nada compara la caja de los `Colision` de cada edificio con la del plano; si se movió más de 2 studs no pone nada. `M.AntorchasEdificios({SoloRevisar=true})` solo revisa; `{Edificio="Mercado"}` hace uno solo.
+
+Datos: `edificios/` (extract.py saca muros/pisos del volcado del .rbxl y del script de muros de 50 cm del Calmécac; run.py planea; libres.py pone los fuegos de pie; gen_datos.py escribe `DatosAntorchasEdificios.luau`; plano.py hace el plano).
