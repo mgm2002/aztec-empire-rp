@@ -1370,7 +1370,9 @@ local VOLCANES = {
 local function buscarModelo(nombre: string): Model?
 	for _, lugar in { workspace, game:GetService("ServerStorage") } do
 		for _, d in lugar:GetDescendants() do
-			if d:IsA("Model") and d.Name == nombre and d:FindFirstChildWhichIsA("MeshPart", true) then
+			-- el importado puede llamarse Popocatepetl o Popocatepetl_v2 (el último gana)
+			if d:IsA("Model") and string.sub(d.Name, 1, #nombre) == nombre and d.Parent ~= workspace:FindFirstChild("Volcanes")
+				and d:FindFirstChildWhichIsA("MeshPart", true) then
 				return d
 			end
 		end
@@ -1394,11 +1396,20 @@ function M.Volcanes(opciones)
 		end
 		local resumen = {}
 		for nombre, d in VOLCANES do
-			local m = carpeta:FindFirstChild(nombre) or buscarModelo(nombre)
+			-- un importado nuevo reemplaza al que ya estaba en Workspace.Volcanes
+			local nuevo = buscarModelo(nombre)
+			local m = nuevo or carpeta:FindFirstChild(nombre)
 			if not m then
 				table.insert(resumen, nombre .. " NO encontrado")
 				continue
 			end
+			if nuevo then
+				local viejo = carpeta:FindFirstChild(nombre)
+				if viejo then
+					viejo:Destroy()
+				end
+			end
+			m.Name = nombre
 			m.Parent = carpeta
 			if escala ~= 1 then
 				m:ScaleTo(m:GetScale() * escala)
