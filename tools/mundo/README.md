@@ -49,3 +49,7 @@ rango 20 / brillo 0.75. Ya no correr
 Meta: al menos 60% del área techada alumbrada (salió 65-70%). Antorchas de pared a rango 20 / brillo 0.75; tlecuilli 24-28 / 0.9; ocote 22 / 0.8; ninguna con sombra. Antes de poner nada compara la caja de los `Colision` de cada edificio con la del plano; si se movió más de 2 studs no pone nada. `M.AntorchasEdificios({SoloRevisar=true})` solo revisa; `{Edificio="Mercado"}` hace uno solo.
 
 Datos: `edificios/` (extract.py saca muros/pisos del volcado del .rbxl y del script de muros de 50 cm del Calmécac; run.py planea; libres.py pone los fuegos de pie; gen_datos.py escribe `DatosAntorchasEdificios.luau`; plano.py hace el plano).
+
+## Luces tenues: templos, juego de pelota y coatepantli (11 dic)
+
+`M.LucesTenues()` pone una carpeta `Luces_Noche` en Templo_Mayor, Templos_Gemelos, Templo_Quetzalcoatl, Juego_de_Pelota y Coatepantli. Fuegos de pie (tlecuilli y ocote) al pie y arriba de las escalinatas y en el juego de pelota, con rango 16-18 y brillo 0.5-0.55. En el coatepantli pone una antorcha de pared por tramo de muro, en la cara que da a la plaza, con rango 16 y brillo 0.45, y un pebetero frente a cada torre de puerta. El coatepantli se lee en vivo porque ya se cortó en el centro palaciego. Datos: `DatosLucesTenues.luau`.

@@ -992,4 +992,161 @@ function M.AntorchasEdificios(opciones)
 	end)
 end
 
+------------------------------------------------------------------------------
+-- 10. Luces tenues: templos, juego de pelota y coatepantli (datos: DatosLucesTenues)
+------------------------------------------------------------------------------
+-- Todo va a una carpeta "Luces_Noche" dentro de cada modelo (se borra y se vuelve a poner).
+-- Los fuegos de pie buscan el piso con un rayo hacia abajo contra las Colisiones del modelo.
+-- El coatepantli se lee en vivo (ya se cortó en el centro palaciego): una antorcha de pared
+-- por tramo de muro en la cara que da a la plaza y un pebetero frente a cada torre de puerta.
+local function colocarDePie(t: Model, x: number, piso: number, z: number)
+	local cf, size = t:GetBoundingBox()
+	local piv = t:GetPivot()
+	local d = cf.Position - piv.Position
+	t:PivotTo(CFrame.new(Vector3.new(x - d.X, piso + size.Y / 2 - d.Y, z - d.Z)) * piv.Rotation)
+end
+
+local function prepararLuz(t: Instance, rango: number, brillo: number)
+	t:SetAttribute("Rango", rango)
+	t:SetAttribute("Brillo", brillo)
+	for _, d in t:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.CastShadow = false
+		end
+	end
+end
+
+local function carpetaNueva(modelo: Instance): Folder
+	local vieja = modelo:FindFirstChild("Luces_Noche")
+	if vieja then
+		vieja:Destroy()
+	end
+	local f = Instance.new("Folder")
+	f.Name = "Luces_Noche"
+	return f
+end
+
+local function encender(carpeta: Folder)
+	M.Fuegos({ Dentro = carpeta })
+	local n = 0
+	for _, t in carpeta:GetChildren() do
+		for _, d in t:GetDescendants() do
+			if d:IsA("PointLight") then
+				d.Color = LUZ_COLOR
+				d.Range = t:GetAttribute("Rango")
+				d.Brightness = t:GetAttribute("Brillo")
+				d:SetAttribute("BrilloBase", t:GetAttribute("Brillo"))
+				d.Shadows = false
+				n += 1
+			end
+		end
+	end
+	return n
+end
+
+function M.LucesTenues(opciones)
+	opciones = opciones or {}
+	local datos = require(script.DatosLucesTenues)
+	local pared = plantillaMueble("Mueble_Antorcha_Pared")
+	local pebetero = plantillaMueble("Mueble_Pebetero_Columna")
+	grabar("LucesTenues", function()
+		local resumen, avisos = {}, 0
+		-- fuegos de pie por edificio
+		local porEdificio = {}
+		for _, f in datos.fuegos do
+			porEdificio[f.edificio] = porEdificio[f.edificio] or {}
+			table.insert(porEdificio[f.edificio], f)
+		end
+		for nombre, lista in porEdificio do
+			local modelo = workspace:FindFirstChild(nombre)
+			local col = modelo and modelo:FindFirstChild("Colisiones")
+			if not col then
+				warn("[MejorasMundo] No encontré " .. nombre .. " con Colisiones")
+				avisos += 1
+				continue
+			end
+			local carpeta = carpetaNueva(modelo)
+			local rp = RaycastParams.new()
+			rp.FilterType = Enum.RaycastFilterType.Include
+			rp.FilterDescendantsInstances = { col, workspace:FindFirstChild("Colisiones") }
+			local puestos, inclinados = 0, 0
+			for _, f in lista do
+				local plantilla = plantillaMueble(f.tipo)
+				local hit = workspace:Raycast(Vector3.new(f.x, 400, f.z), Vector3.new(0, -400, 0), rp)
+				if not plantilla or not hit then
+					warn(string.format("[MejorasMundo] %s fuego %d: sin %s", nombre, f.n, if plantilla then "piso" else "plantilla"))
+					avisos += 1
+					continue
+				end
+				if hit.Normal.Y < 0.95 then
+					inclinados += 1
+				end
+				local t = plantilla:Clone()
+				t.Name = "Fuego_" .. f.n
+				prepararLuz(t, f.rango, f.brillo)
+				colocarDePie(t, f.x, hit.Position.Y, f.z)
+				t.Parent = carpeta
+				puestos += 1
+			end
+			carpeta.Parent = modelo
+			local luces = encender(carpeta)
+			table.insert(resumen, string.format("%s %d (luces %d, en piso inclinado %d)", nombre, puestos, luces, inclinados))
+		end
+		-- coatepantli
+		local coate = workspace:FindFirstChild("Coatepantli")
+		local col = coate and coate:FindFirstChild("Colisiones")
+		if col and pared and pebetero then
+			local carpeta = carpetaNueva(coate)
+			local cfg = datos.coatepantli
+			local centro = Vector3.new(cfg.centro[1], 0, cfg.centro[2])
+			local tramos, puertas = 0, 0
+			for _, p in col:GetChildren() do
+				if not p:IsA("BasePart") or p.Name ~= "Colision" then
+					continue
+				end
+				local s, cf = p.Size, p.CFrame
+				local largo, ancho, lado
+				if s.X >= s.Z then
+					largo, ancho, lado = s.X, s.Z, cf.LookVector
+				else
+					largo, ancho, lado = s.Z, s.X, cf.RightVector
+				end
+				local n = Vector3.new(lado.X, 0, lado.Z).Unit
+				local c = p.Position
+				if n:Dot(centro - Vector3.new(c.X, 0, c.Z)) < 0 then
+					n = -n
+				end
+				if math.abs(s.Y - 8.9) < 1 and largo >= 40 and ancho >= 20 and ancho <= 35 then
+					local pos = Vector3.new(c.X, c.Y - s.Y / 2 + 5, c.Z) + n * (ancho / 2 + 0.5)
+					local t = pared:Clone()
+					tramos += 1
+					t.Name = "Antorcha_" .. tramos
+					local tex = t:FindFirstChild("Antorcha_Pared_Tex") or t.PrimaryPart
+					t:PivotTo(CFrame.lookAt(pos, pos + n) * tex.CFrame:ToObjectSpace(t:GetPivot()))
+					prepararLuz(t, cfg.rango, cfg.brillo)
+					t.Parent = carpeta
+				elseif s.Y > 30 and largo >= 35 then
+					local q = Vector3.new(c.X, 0, c.Z) + n * (ancho / 2 + 5)
+					local hit = workspace:Raycast(Vector3.new(q.X, c.Y + s.Y, q.Z), Vector3.new(0, -s.Y * 2, 0))
+					if hit then
+						local t = pebetero:Clone()
+						puertas += 1
+						t.Name = "Pebetero_" .. puertas
+						prepararLuz(t, 18, 0.55)
+						colocarDePie(t, q.X, hit.Position.Y, q.Z)
+						t.Parent = carpeta
+					end
+				end
+			end
+			carpeta.Parent = coate
+			local luces = encender(carpeta)
+			table.insert(resumen, string.format("Coatepantli %d antorchas + %d pebeteros (luces %d)", tramos, puertas, luces))
+		else
+			warn("[MejorasMundo] No encontré Coatepantli/Colisiones o las plantillas")
+			avisos += 1
+		end
+		print(string.format("[MejorasMundo] Luces tenues: %s. %d avisos.", table.concat(resumen, "; "), avisos))
+	end)
+end
+
 return M
