@@ -1398,6 +1398,12 @@ function M.Volcanes(opciones)
 				continue
 			end
 			m.Parent = carpeta
+			-- El importador lee el glb como si 1 m = 1 stud: lo deja a 0.28 de su tamaño.
+			-- Se corrige una sola vez por modelo (atributo EscalaVolcan).
+			if m:GetAttribute("EscalaVolcan") == nil then
+				m:ScaleTo(m:GetScale() / 0.28)
+				m:SetAttribute("EscalaVolcan", 1)
+			end
 			if escala ~= 1 then
 				m:ScaleTo(m:GetScale() * escala)
 			end
