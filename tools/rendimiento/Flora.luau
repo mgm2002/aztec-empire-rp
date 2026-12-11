@@ -1,7 +1,7 @@
 --!nocheck
 -- Flora nueva (ahuejotes con semilla, capulín, árboles de flor, ahuehuete, nopal, maguey, tule).
 -- Se pega en la barra de comandos de Studio con DatosFlora inlineado (ver armar.py).
--- ACCION = "plantillas" | "reemplazar" | "revertir"
+-- ACCION = "plantillas" | "reemplazar" | "plantas" | "revertir_plantas" | "revertir" (todo)
 -- Reversible: los árboles viejos van a ServerStorage._Respaldo_Arboles con un ObjectValue _Origen;
 -- lo nuevo lleva la etiqueta FloraNueva.
 
@@ -255,10 +255,130 @@ local function revertir()
 	log("revertir: restaurados " .. n .. " borrados nuevos " .. b)
 end
 
+-- Plantas chicas: tule en las orillas de los canales y magueyes/nopales alrededor de las casas.
+local TAG_P = "FloraPlantas"
+local function carpetaPlantas()
+	local T = workspace.TenochtitlanDetalles
+	local f = T:FindFirstChild("Flora_Plantas") or Instance.new("Folder")
+	f.Name = "Flora_Plantas"
+	f.Parent = T
+	return f
+end
+
+local function ponerChica(nombre, base, s, padre)
+	local m = poner(nombre, base, s, padre)
+	CS:RemoveTag(m, TAG)
+	CS:AddTag(m, TAG_P)
+	return m
+end
+
+local function hayEstorbo(pos, tam)
+	for _, p in ipairs(workspace:GetPartBoundsInBox(CFrame.new(pos + Vector3.new(0, tam.Y / 2 + 0.5, 0)), tam, op)) do
+		if not p:IsA("Terrain") and (p.CanCollide or p.Transparency < 1) and math.max(p.Size.X, p.Size.Y, p.Size.Z) < 600 then
+			return true
+		end
+	end
+	return false
+end
+
+local function plantas()
+	PL = SS:FindFirstChild("Flora_Plantillas")
+	assert(PL, "faltan plantillas")
+	local f = carpetaPlantas()
+	local soloT = RaycastParams.new()
+	soloT.FilterType = Enum.RaycastFilterType.Include
+	soloT.FilterDescendantsInstances = {workspace.Terrain}
+	soloT.IgnoreWater = false
+	local T = workspace.TenochtitlanDetalles
+	op.FilterDescendantsInstances = {T, f}
+	-- Tule: junto a ~15% de los ahuejotes de canal, en el primer punto con agua (orilla)
+	local nt = 0
+	for _, m in ipairs(CS:GetTagged(TAG)) do
+		if m.Name == "Ahuejote" and m:IsDescendantOf(T) and rnd:NextNumber() < 0.15 then
+			local b = m:GetPivot().Position
+			local c = m:FindFirstChild("Colision_Tronco")
+			local by = c and (c.Position.Y - c.Size.Y / 2 + 0.5) or b.Y
+			local a0 = rnd:NextNumber(0, math.pi * 2)
+			for k = 0, 7 do
+				local a = a0 + k * math.pi / 4
+				local dir = Vector3.new(math.cos(a), 0, math.sin(a))
+				local hecho = false
+				for d = 3, 15, 2 do
+					local q = Vector3.new(b.X, by + 15, b.Z) + dir * d
+					local r = workspace:Raycast(q, Vector3.new(0, -40, 0), soloT)
+					if r and r.Material == Enum.Material.Water then
+						local pos = Vector3.new(q.X, r.Position.Y - 1.2, q.Z) + dir * rnd:NextNumber(0.5, 2)
+						if not hayEstorbo(pos, Vector3.new(5, 6, 5)) then
+							ponerChica(variante("Tule"), pos, rnd:NextNumber(0.85, 1.2), f)
+							nt += 1
+						end
+						hecho = true
+						break
+					elseif r and r.Position.Y < by - 6 then
+						break
+					end
+				end
+				if hecho then break end
+			end
+		end
+	end
+	log("tule " .. nt)
+	-- Magueyes y nopales alrededor de cada casa (tierra seca, sin estorbos)
+	local nm, nn = 0, 0
+	local casas = workspace:FindFirstChild("Casas")
+	if casas then
+		op.FilterDescendantsInstances = {T, f}
+		for _, casa in ipairs(casas:GetChildren()) do
+			if casa:IsA("Model") or casa:IsA("Folder") then
+				local cf, sz
+				if casa:IsA("Model") then cf, sz = casa:GetBoundingBox() end
+				if cf then
+					local piso = cf.Position.Y - sz.Y / 2
+					local quiere = {Maguey = rnd:NextInteger(3, 5), Nopal = rnd:NextInteger(2, 4)}
+					local intentos = 0
+					while (quiere.Maguey > 0 or quiere.Nopal > 0) and intentos < 120 do
+						intentos += 1
+						local lado = rnd:NextInteger(1, 4)
+						local hx, hz = sz.X / 2, sz.Z / 2
+						local sep = rnd:NextNumber(5, 16)
+						local u = rnd:NextNumber(-1, 1)
+						local loc
+						if lado == 1 then loc = Vector3.new(hx + sep, 0, u * hz)
+						elseif lado == 2 then loc = Vector3.new(-hx - sep, 0, u * hz)
+						elseif lado == 3 then loc = Vector3.new(u * hx, 0, hz + sep)
+						else loc = Vector3.new(u * hx, 0, -hz - sep) end
+						local w = cf:PointToWorldSpace(loc)
+						local r = workspace:Raycast(Vector3.new(w.X, piso + 20, w.Z), Vector3.new(0, -40, 0), soloT)
+						if r and r.Material ~= Enum.Material.Water and math.abs(r.Position.Y - piso) < 5 then
+							local esp = quiere.Maguey > 0 and (quiere.Nopal == 0 or rnd:NextNumber() < 0.55) and "Maguey" or "Nopal"
+							local pos = Vector3.new(w.X, r.Position.Y - 0.3, w.Z)
+							local caja = esp == "Maguey" and Vector3.new(10, 5, 10) or Vector3.new(6, 8, 6)
+							if not hayEstorbo(pos, caja) then
+								ponerChica(variante(esp), pos, rnd:NextNumber(0.8, 1.15), f)
+								quiere[esp] -= 1
+								if esp == "Maguey" then nm += 1 else nn += 1 end
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+	log("magueyes " .. nm .. " nopales " .. nn)
+end
+
+local function revertirPlantas()
+	local b = 0
+	for _, m in ipairs(CS:GetTagged(TAG_P)) do m:Destroy(); b += 1 end
+	log("plantas borradas " .. b)
+end
+
 local ok, err = pcall(function()
 	if ACCION == "plantillas" then plantillas()
 	elseif ACCION == "reemplazar" then plantillas(); reemplazar()
-	elseif ACCION == "revertir" then revertir()
+	elseif ACCION == "revertir" then revertirPlantas(); revertir()
+	elseif ACCION == "plantas" then plantas()
+	elseif ACCION == "revertir_plantas" then revertirPlantas()
 	end
 end)
 if not ok then log("ERROR " .. tostring(err)) end
