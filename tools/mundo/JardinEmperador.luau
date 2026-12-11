@@ -305,6 +305,7 @@ M.BOCA = { dist = 6.09, alto = 3.96, vasija = 13.0 } -- en studs desde el centro
 local function chorro(padre, nombre, pos, dir, opciones)
 	local a = Instance.new("Attachment")
 	a.Name = nombre
+	a.Parent = padre
 	a.WorldCFrame = CFrame.lookAt(pos, pos + dir)
 	local e = Instance.new("ParticleEmitter")
 	e.Name = "Agua"
@@ -322,7 +323,6 @@ local function chorro(padre, nombre, pos, dir, opciones)
 	e.EmissionDirection = Enum.NormalId.Front
 	e.Drag = 0.3
 	e.Parent = a
-	a.Parent = padre
 	return a
 end
 
