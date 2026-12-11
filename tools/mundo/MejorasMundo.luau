@@ -1027,8 +1027,25 @@ local function carpetaNueva(modelo: Instance, nombre: string?): Folder
 	return f
 end
 
-local function encender(carpeta: Folder)
-	M.Fuegos({ Dentro = carpeta })
+-- fuegoRoblox = true deja el Fire de Roblox (sin humo) y solo oculta el cono amarillo;
+-- si no, M.Fuegos lo cambia por partículas.
+local function encender(carpeta: Folder, fuegoRoblox: boolean?)
+	if fuegoRoblox then
+		for _, f in carpeta:GetDescendants() do
+			if f:IsA("Fire") then
+				f.Enabled = true
+				local humo = f.Parent and f.Parent:FindFirstChildOfClass("Smoke")
+				if humo then
+					humo:Destroy()
+				end
+			elseif f:IsA("BasePart") and string.sub(f.Name, 1, 5) == "Fuego" then
+				f:SetAttribute("TranspOrig", 1)
+				f.Transparency = 1
+			end
+		end
+	else
+		M.Fuegos({ Dentro = carpeta })
+	end
 	local n = 0
 	for _, t in carpeta:GetChildren() do
 		for _, d in t:GetDescendants() do
@@ -1192,8 +1209,9 @@ end
 -- Workspace.TenochtitlanDetalles.Luces_Canales (se borra y se vuelve a poner).
 function M.LucesCanales(opciones)
 	opciones = opciones or {}
-	local rango = opciones.Rango or 16
-	local brillo = opciones.Brillo or 0.45
+	local rango = opciones.Rango or 20
+	local brillo = opciones.Brillo or 0.7
+	local fuegoRoblox = opciones.FuegoRoblox ~= false -- Max: usar el Fire de Roblox
 	local det = workspace:FindFirstChild("TenochtitlanDetalles")
 	local muelles = det and det:FindFirstChild("Embarcaderos")
 	local pared = plantillaMueble("Mueble_Antorcha_Pared")
@@ -1256,7 +1274,7 @@ function M.LucesCanales(opciones)
 			t.Parent = carpeta
 		end
 		carpeta.Parent = det
-		local luces = encender(carpeta)
+		local luces = encender(carpeta, fuegoRoblox)
 		print(string.format("[MejorasMundo] Canales: %d antorchas en embarcaderos, %d en la orilla (%d luces), %d avisos",
 			enMuelle, enOrilla, luces, avisos))
 	end)
