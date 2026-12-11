@@ -182,6 +182,41 @@ local function fuegoRoblox(modelo)
 			f.Parent = e.Parent
 		end
 	end
+	-- llama de malla (cono) -> Fire, y luz tenue sin sombra
+	for _, e in modelo:GetDescendants() do
+		if e:IsA("MeshPart") and e.Name:match("^Fuego") and not e:FindFirstChildOfClass("Fire") then
+			local f = Instance.new("Fire")
+			f.Size = 3.5
+			f.Heat = 7
+			f.Parent = e
+			e.Transparency = 1
+			e.CastShadow = false
+			local luz = e:FindFirstChildOfClass("PointLight")
+			if luz then
+				luz.Range = 16
+				luz.Brightness = 0.7
+				luz.Shadows = false
+				luz:SetAttribute("BrilloBase", 0.7)
+				game:GetService("CollectionService"):AddTag(luz, "LuzFuego")
+			end
+			-- punto [E] para prender/apagar y que FireService lo maneje de día y de noche
+			local donante = workspace:FindFirstChild("Recinto_Imperial")
+				and workspace.Recinto_Imperial:FindFirstChild("Recinto_Exterior")
+				and workspace.Recinto_Imperial.Recinto_Exterior.Adornos:FindFirstChild("Mueble_Antorcha_Ocote")
+			local inter = donante and donante:FindFirstChild("Interaccion")
+			if inter and not modelo:FindFirstChild("Interaccion") then
+				local c = inter:Clone()
+				for _, punto in c:GetDescendants() do
+					if punto:IsA("BasePart") then
+						punto.CFrame = CFrame.new(e.Position)
+						punto:SetAttribute("Apagado", nil)
+						punto:SetAttribute("ApagadoManual", nil)
+					end
+				end
+				c.Parent = modelo
+			end
+		end
+	end
 	for _, e in modelo:GetDescendants() do
 		if e:IsA("ParticleEmitter") and (e.Name == "Llama" or e.Name == "Nucleo" or e.Name == "Chispas" or e.Name == "Humo") then
 			e:Destroy()
