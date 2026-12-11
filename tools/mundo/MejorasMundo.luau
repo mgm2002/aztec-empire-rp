@@ -1411,7 +1411,7 @@ function M.Volcanes(opciones)
 					p.CastShadow = false
 					p.Locked = true
 					partes += 1
-					if p.Name == "Fumarola" then
+					if string.find(p.Name, "Fumarola") or (p.Parent and string.find(p.Parent.Name, "Fumarola")) then
 						p.Material = Enum.Material.SmoothPlastic
 						p.Color = Color3.fromRGB(206, 201, 196)
 						p.Transparency = 0.35
@@ -1431,8 +1431,8 @@ function M.Volcanes(opciones)
 			local ref = cf
 			local refSize = size
 			local faldas = {}
-			for _, p in m:GetChildren() do
-				if p:IsA("BasePart") and p.Name ~= "Fumarola" then
+			for _, p in m:GetDescendants() do
+				if p:IsA("BasePart") and not string.find(p:GetFullName(), "Fumarola") then
 					table.insert(faldas, p)
 				end
 			end
