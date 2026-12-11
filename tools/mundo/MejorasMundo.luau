@@ -1078,10 +1078,15 @@ function M.LucesTenues(opciones)
 			local rp = RaycastParams.new()
 			rp.FilterType = Enum.RaycastFilterType.Include
 			rp.FilterDescendantsInstances = { col, workspace:FindFirstChild("Colisiones") }
+			local rpTodo = RaycastParams.new()
+			rpTodo.FilterType = Enum.RaycastFilterType.Exclude
+			rpTodo.FilterDescendantsInstances = { carpeta }
 			local puestos, inclinados = 0, 0
 			for _, f in lista do
 				local plantilla = plantillaMueble(f.tipo)
+				-- primero contra las Colisiones; si no hay (afuera del edificio), contra todo
 				local hit = workspace:Raycast(Vector3.new(f.x, 400, f.z), Vector3.new(0, -400, 0), rp)
+					or workspace:Raycast(Vector3.new(f.x, 400, f.z), Vector3.new(0, -400, 0), rpTodo)
 				if not plantilla or not hit then
 					warn(string.format("[MejorasMundo] %s fuego %d: sin %s", nombre, f.n, if plantilla then "piso" else "plantilla"))
 					avisos += 1
