@@ -20,7 +20,7 @@
 -- Comandos en Studio:
 --   /casalibre       suelta todas tus casas
 --   /cobrar          cobra ya la renta de tu casa
---   /foto <letra>    cámara fija a una casa de esa letra sin HUD (fotos del
+--   /foto <letra> [n] cámara fija a una casa de esa letra sin HUD (fotos del
 --                    menú); /foto solo regresa la cámara normal
 --   /casa 12         te da la casa 12 (sin pagar)
 
@@ -888,18 +888,20 @@ local function onPlayerAdded(player: Player)
 end
 
 local function onDevChat(player: Player, message: string)
-	local letter = string.match(message, "^/foto%s*(%a?)$")
+	local letter, nth = string.match(message, "^/foto%s*(%a?)%s*(%d*)$")
 	if letter then
 		-- Cámara de foto para el menú: apunta a una casa de esa letra (cliente).
+		-- "/foto L 2" = la segunda casa L (por CasaId), por si la primera se ve mal.
 		letter = string.upper(letter)
-		local chosen: Model? = nil
+		local ids = {}
 		for id, house in housesById do
-			if letter ~= "" and HouseRules.Letter(house) == letter
-				and (chosen == nil or id < (chosen:GetAttribute("CasaId") :: number))
-			then
-				chosen = house
+			if letter ~= "" and HouseRules.Letter(house) == letter then
+				table.insert(ids, id)
 			end
 		end
+		table.sort(ids)
+		local pick = ids[math.clamp(tonumber(nth) or 1, 1, math.max(#ids, 1))]
+		local chosen: Model? = if pick then housesById[pick] else nil
 		if chosen then
 			pcall(function()
 				player:RequestStreamAroundAsync((chosen :: Model):GetPivot().Position, 5)
