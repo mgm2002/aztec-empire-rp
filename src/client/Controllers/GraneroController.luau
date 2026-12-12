@@ -132,7 +132,7 @@ local function build(): ScreenGui
 		Name = "Granero",
 		DisplayOrder = 20,
 		Enabled = false,
-		IgnoreGuiInset = true,
+		IgnoreGuiInset = false, -- debajo de la barra de Roblox: ahí arriba no llegan los clics
 		ResetOnSpawn = false,
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 	})
@@ -141,7 +141,9 @@ local function build(): ScreenGui
 	local panel = Kit.panel({
 		Name = "Ventana",
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.47),
+		-- Un poco a la izquierda: en Studio el aviso de Rojo (CoreGui) tapa los
+		-- clics del lado derecho y la X no respondía.
+		Position = UDim2.fromScale(0.42, 0.5),
 		Size = UDim2.fromOffset(WIDTH, HEIGHT),
 	})
 	uiScale.Parent = panel
@@ -290,12 +292,16 @@ local function build(): ScreenGui
 end
 
 local function fit()
-	local camera = Workspace.CurrentCamera
-	if not (camera and scale) then
+	local screen = gui
+	if not (screen and scale) then
 		return
 	end
-	local view = camera.ViewportSize
-	scale.Scale = math.clamp(math.min(view.X * 0.95 / WIDTH, view.Y * 0.85 / HEIGHT), 0.45, 1.15)
+	local view = screen.AbsoluteSize
+	if view.X < 1 then
+		local camera = Workspace.CurrentCamera
+		view = if camera then camera.ViewportSize else Vector2.new(WIDTH, HEIGHT)
+	end
+	scale.Scale = math.clamp(math.min(view.X * 0.95 / WIDTH, view.Y * 0.94 / HEIGHT), 0.4, 1.15)
 end
 
 local function open(prompt: ProximityPrompt)
@@ -310,7 +316,13 @@ end
 
 function GraneroController.Start()
 	ProximityPromptService.PromptTriggered:Connect(function(prompt)
-		if prompt.Name == "GraneroPrompt" then
+		if prompt.Name ~= "GraneroPrompt" then
+			return
+		end
+		-- [E] otra vez la cierra.
+		if gui and gui.Enabled then
+			close()
+		else
 			open(prompt)
 		end
 	end)

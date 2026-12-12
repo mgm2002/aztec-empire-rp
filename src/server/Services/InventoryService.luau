@@ -29,6 +29,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Inventory = require(Shared.Inventory)
+local Strings = require(Shared.Strings)
 local Net = require(script.Parent.Parent.Util.Net)
 local LifeService = require(script.Parent.LifeService)
 
@@ -92,7 +93,7 @@ local function eat(player: Player, state: State)
 	if item.Thirst then
 		LifeService.AddNeed(player, "Thirst", item.Thirst)
 	end
-	Net.Fire(player, "Notify", "FOOD_EATEN", { item = item.Name })
+	Net.Fire(player, "Notify", "FOOD_EATEN", { item = string.lower(Strings.Get(item.Name)) })
 end
 
 -- Pone en la mano del personaje la pieza del objeto elegido.
@@ -125,9 +126,10 @@ local function refreshTool(player: Player, state: State)
 	tool.CanBeDropped = false
 	tool.RequiresHandle = true
 	tool:SetAttribute("Objeto", item.Id)
-	-- La coa se agarra del mango, a lo largo; lo demás se carga al frente.
+	-- La coa se lleva parada como bastón (probado en Studio: con el giro de
+	-- -90° en X salía acostada hacia el frente); lo demás se carga al frente.
 	if item.Kind == "Tool" then
-		tool.Grip = CFrame.new(0, -handle.Size.Y * 0.3, 0) * CFrame.Angles(math.rad(-90), 0, 0)
+		tool.Grip = CFrame.new(0, handle.Size.Y * 0.2, 0)
 	else
 		tool.Grip = CFrame.new(0, 0, -handle.Size.Z * 0.25)
 	end
