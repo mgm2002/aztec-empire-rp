@@ -9,7 +9,7 @@
 --   * 5 jardines privados (4 palacios de calzada + casa E): barda, puerta del
 --     dueño (copia de la puerta de su casa, hija de la casa), pasto, estanque
 --     con agua de Terrain, caminos de losa, árboles y plantas.
--- Se carga con DATOS (DatosV9.luau) y ACCION = "ensayo" | "aplicar" | "deshacer".
+-- Se carga con DATOS (DatosV9.luau) y ACCION = "ensayo" | "aplicar" | "continuar" | "deshacer".
 -- Todo lo nuevo va en Workspace.Chinampas_v9 o lleva el atributo V9.
 
 local CS = game:GetService("CollectionService")
@@ -376,13 +376,19 @@ local function hacerJardin(j, casa, raiz, aplicar)
 		xs0, xs1, zs0, zs1 = math.min(xs0, r[1]), math.max(xs1, r[2]), math.min(zs0, r[3]), math.max(zs1, r[4])
 	end
 	local reg = region(xs0 - 8, zs0 - 8, xs1 + 8, zs1 + 8, y0 - 16, y0 + 12)
-	local tr = T:CopyRegion(reg:ExpandToGrid(4))
+	-- CopyRegion pide Region3int16 en vóxeles (4 studs)
+	local mn = reg.CFrame.Position - reg.Size / 2
+	local mx = mn + reg.Size
+	local tr = T:CopyRegion(Region3int16.new(
+		Vector3int16.new(math.round(mn.X / 4), math.round(mn.Y / 4), math.round(mn.Z / 4)),
+		Vector3int16.new(math.round(mx.X / 4) - 1, math.round(mx.Y / 4) - 1, math.round(mx.Z / 4) - 1)
+	))
 	tr.Name = "Jardin_" .. j.palacio
-	tr:SetAttribute("Esquina", reg.CFrame.Position - reg.Size / 2)
+	tr:SetAttribute("Esquina", mn)
 	tr.Parent = resp
 	for _, r in j.rects do
 		local rg = region(r[1] + 2, r[3] + 2, r[2] - 2, r[4] - 2, y0 - 6, y0 + 4)
-		for _, m in { Enum.Material.Pavement, Enum.Material.Basalt, Enum.Material.Ground, Enum.Material.Sand, Enum.Material.LeafyGrass } do
+		for _, m in { Enum.Material.Pavement, Enum.Material.Basalt, Enum.Material.Ground, Enum.Material.Sand, Enum.Material.LeafyGrass, Enum.Material.Limestone, Enum.Material.Cobblestone, Enum.Material.Slate, Enum.Material.Concrete, Enum.Material.Mud } do
 			T:ReplaceMaterial(rg, 4, m, Enum.Material.Grass)
 		end
 	end
@@ -641,6 +647,48 @@ local function ensayoOAplicar(aplicar)
 	log(`LISTO v9. Respaldo: ServerStorage._Respaldo_Casas_v5, _Respaldo_Flora_V9, _Respaldo_Jardines_V9.`)
 end
 
+-- continuar: si "aplicar" se cortó después de poner las casas, hace jardines y vegetación
+local function continuar()
+	local raiz = workspace:FindFirstChild("Chinampas_v9")
+	assert(raiz, "no existe Chinampas_v9")
+	cargarPlantillas()
+	revisarPlantillas()
+	if problemas > 0 then
+		return
+	end
+	medirCentros()
+	local viejo = raiz:FindFirstChild("Jardines")
+	if viejo then
+		viejo:Destroy()
+	end
+	local rj = SS:FindFirstChild("_Respaldo_Jardines_V9")
+	if rj and #rj:GetChildren() > 0 then
+		problema("ya hay respaldos de jardines: no sigo")
+		return
+	end
+	local porId = {}
+	for _, c in casas:GetChildren() do
+		if c:GetAttribute("V9") then
+			porId[c:GetAttribute("CasaId")] = c
+		end
+	end
+	local jf = carpeta(raiz, "Jardines")
+	for _, j in DATOS.JARDINES do
+		local casa = porId[j.casaId]
+		if casa then
+			hacerJardin(j, casa, jf, true)
+		else
+			problema(`jardín {j.palacio}: no encontré la casa {j.casaId}`)
+		end
+	end
+	local af = carpeta(raiz, "Arboles_Caminos")
+	local na, sa = plantarLista(DATOS.ARBOLES, af, true)
+	local vf = carpeta(raiz, "Vegetacion_Huecos")
+	local nv, sv = plantarLista(DATOS.VEGETACION, vf, true)
+	log(`árboles de caminos: {na} ({sa} saltados); vegetación de huecos: {nv} ({sv} saltados)`)
+	log("LISTO v9 (continuación).")
+end
+
 local function deshacer()
 	local n = 0
 	if casas then
@@ -711,6 +759,8 @@ end
 local ok, err = pcall(function()
 	if ACCION == "aplicar" then
 		ensayoOAplicar(true)
+	elseif ACCION == "continuar" then
+		continuar()
 	elseif ACCION == "deshacer" then
 		deshacer()
 	else
