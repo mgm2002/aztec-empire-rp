@@ -30,6 +30,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
+local HouseRules = require(Shared.HouseRules)
 local Strings = require(Shared.Strings)
 local Tags = require(Shared.Tags)
 local Signal = require(Shared.Util.Signal)
@@ -37,6 +38,8 @@ local Net = require(script.Parent.Parent.Util.Net)
 local DataService = require(script.Parent.DataService)
 local TimeService = require(script.Parent.TimeService)
 local WeatherService = require(script.Parent.WeatherService)
+
+local canUseInHouse: (player: Player, point: Instance) -> boolean
 
 local Needs = Config.Needs
 local MAX = Needs.Max
@@ -282,6 +285,12 @@ local function isStudying(state: LifeState, pose: any): boolean
 	return model ~= nil and Needs.Furniture.StudyModels[model.Name] == true
 end
 
+-- Puede usar un mueble o petate (los de las casas tienen reglas de dueño).
+function canUseInHouse(player: Player, point: Instance): boolean
+	local house = HouseRules.HouseOf(point)
+	return house == nil or HouseRules.CanEnter(house, player.UserId)
+end
+
 local function tickPlayer(player: Player, state: LifeState, dt: number)
 	adoptExternal(player, state)
 	local humanoid = getHumanoid(player)
@@ -291,6 +300,10 @@ local function tickPlayer(player: Player, state: LifeState, dt: number)
 	local character = humanoid.Parent :: Model
 	local pose = character:GetAttribute("PoseMueble")
 	local sleeping = pose == "acostado"
+	-- Dormir en un petate de casa ajena (sin llave) no da energía.
+	if sleeping and state.posePoint and not canUseInHouse(player, state.posePoint) then
+		sleeping = false
+	end
 	local sitting = (pose ~= nil and not sleeping) or humanoid.Sit
 
 	-- Necesidades
@@ -416,6 +429,11 @@ end
 local function onFurnitureUsed(player: Player, point: Instance)
 	local state = states[player]
 	if not state or not getHumanoid(player) then
+		return
+	end
+	-- Muebles de una casa con dueño: solo el dueño, sus llaves o si está
+	-- "abierta para todos" (HouseService).
+	if not canUseInHouse(player, point) then
 		return
 	end
 	local kind = point:GetAttribute("Tipo")

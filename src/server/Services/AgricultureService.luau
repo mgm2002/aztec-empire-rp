@@ -10,8 +10,10 @@
 --   Sembrador UserId de quien sembró (solo él cosecha)
 --
 -- Reglas (Max, 12-dic):
---   * Siembran todos menos los Criminales: en los sembríos de su casa (dueño
---     = atributo OwnerUserId de la casa) o rentando uno comunal.
+--   * Siembran todos menos los Criminales: en los sembríos de su casa (quien
+--     vive ahí = atributo OwnerUserId, o quien tiene llave con permiso de
+--     sembrar) o rentando uno comunal si no tiene casa con sembríos.
+--   * Cuando la casa cambia de dueño se borra lo sembrado en ella.
 --   * Se siembra con la bolsita de semillas en la mano: 1 bolsita = 1 sembrío.
 --   * La planta sale del suelo al 60% de su tamaño y crece hasta el 100%
 --     (60 s maíz, 90 frijol, 120 calabaza, 180 chile).
@@ -33,6 +35,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local GameState = require(Shared.GameState)
+local HouseRules = require(Shared.HouseRules)
 local Strings = require(Shared.Strings)
 local Net = require(script.Parent.Parent.Util.Net)
 local DataService = require(script.Parent.DataService)
@@ -89,8 +92,21 @@ end
 
 local function houseOwner(casaId: number): number?
 	local house = findHouse(casaId)
-	local owner = house and house:GetAttribute("OwnerUserId")
-	return if type(owner) == "number" and owner > 0 then owner else nil
+	return if house then HouseRules.Owner(house) else nil
+end
+
+-- Vive en una casa que tiene sembríos (entonces no renta comunales).
+local function hasFarmHouse(userId: number): boolean
+	local folder = HouseRules.Folder()
+	if not folder then
+		return false
+	end
+	for _, house in folder:GetChildren() do
+		if HouseRules.Owner(house) == userId and (house:GetAttribute("NumSembrios") or 0) > 0 then
+			return true
+		end
+	end
+	return false
 end
 
 ---------------------------------------------------------------- planta
@@ -250,12 +266,16 @@ local function sow(player: Player, entry: Entry)
 	end
 
 	if entry.casaId then
-		local owner = houseOwner(entry.casaId)
-		if owner ~= player.UserId then
-			notify(player, if owner then "FARM_NOT_YOURS" else "FARM_HOUSE_FREE")
+		local house = findHouse(entry.casaId)
+		if not (house and HouseRules.CanFarm(house, player.UserId)) then
+			notify(player, if houseOwner(entry.casaId) then "FARM_NOT_YOURS" else "FARM_HOUSE_FREE")
 			return
 		end
 	elseif entry.comunal then
+		if hasFarmHouse(player.UserId) then
+			notify(player, "FARM_COMUNAL_HAS_HOUSE")
+			return
+		end
 		if comunalCount(player.UserId) >= Plot.ComunalMaxPerPlayer then
 			notify(player, "FARM_COMUNAL_MAX", { max = Plot.ComunalMaxPerPlayer })
 			return
@@ -513,6 +533,31 @@ function AgricultureService.Start()
 
 	Players.PlayerRemoving:Connect(function(player)
 		clearPlanter(player.UserId)
+	end)
+	-- La casa cambió de dueño (se compró, se rentó o quedó libre): lo
+	-- sembrado en sus sembríos se pierde.
+	local function watchHouse(house: Instance)
+		local id = house:GetAttribute("CasaId")
+		if type(id) ~= "number" then
+			return
+		end
+		housesById[id] = house
+		house:GetAttributeChangedSignal("OwnerUserId"):Connect(function()
+			for _, entry in entries do
+				if entry.casaId == id and entry.crop then
+					clearPlot(entry)
+				end
+			end
+		end)
+	end
+	task.spawn(function()
+		local casas = Workspace:WaitForChild("Casas", 30)
+		if casas then
+			for _, house in casas:GetChildren() do
+				watchHouse(house)
+			end
+			casas.ChildAdded:Connect(watchHouse)
+		end
 	end)
 	LifeService.NewLife:Connect(function(player: Player)
 		clearPlanter(player.UserId)
