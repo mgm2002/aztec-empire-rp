@@ -101,7 +101,7 @@ _G.CAMP = function(ACCION)
 	end
 	local CASA_X = x + 10 + 40 -- centro de la casa (la casa N mide ~79 x 87)
 	local FRENTE = Vector3.new(-1, 0, 0) -- la puerta mira a los sembríos
-	local APARICION = Vector3.new(-142, 0, ZC)
+	local APARICION = Vector3.new(CASA_X, 0, ZC + 68) -- al norte de la casa, entre la casa y la orilla
 
 	-- Suelo: solo el Terrain.
 	local rp = RaycastParams.new()

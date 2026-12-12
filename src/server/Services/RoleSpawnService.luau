@@ -5,10 +5,14 @@
 -- rol (por ejemplo "PeasantSpawn" junto a la casa del capataz), se le pone en
 -- una de ellas al azar. Si el rol no tiene piezas en el mapa, se queda donde
 -- Roblox lo puso (los SpawnLocation de siempre).
+--
+-- Quien entra sin Team recibe el del rol inicial (Config.Roles.StartingRole,
+-- Campesino), igual que lo que ya muestran el HUD y la tabla de jugadores.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Teams = game:GetService("Teams")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
@@ -17,10 +21,23 @@ local RoleSpawnService = {
 	Priority = 90,
 }
 
+local function teamFor(role: any): Team
+	local team = Teams:FindFirstChild(role.Team)
+	if team and team:IsA("Team") then
+		return team
+	end
+	local newTeam = Instance.new("Team")
+	newTeam.Name = role.Team
+	newTeam.TeamColor = BrickColor.new(role.Color)
+	newTeam.AutoAssignable = false
+	newTeam.Parent = Teams
+	return newTeam
+end
+
 local function roleOf(player: Player): any
 	local team = player.Team
 	if not team then
-		return nil
+		return Config.Roles.ById[Config.Roles.StartingRole]
 	end
 	for _, role in Config.Roles.List do
 		if role.Team == team.Name then
@@ -57,6 +74,9 @@ end
 
 function RoleSpawnService.Start()
 	local function hook(player: Player)
+		if not player.Team then
+			player.Team = teamFor(Config.Roles.ById[Config.Roles.StartingRole])
+		end
 		player.CharacterAdded:Connect(function(character)
 			onCharacter(player, character)
 		end)

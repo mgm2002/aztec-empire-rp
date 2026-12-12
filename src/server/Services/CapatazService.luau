@@ -41,7 +41,7 @@ function CapatazService.SackPrice(crop: any): number
 end
 
 local function sellAll(player: Player, spot: BasePart)
-	if not (player.Team and player.Team.Name == PEASANT_TEAM) then
+	if player.Team and player.Team.Name ~= PEASANT_TEAM then -- sin Team = rol inicial (campesino)
 		notify(player, "CAPATAZ_ONLY_PEASANTS")
 		return
 	end
@@ -130,7 +130,7 @@ local function setupSpot(instance: Instance)
 	prompt.Name = "CapatazPrompt"
 	prompt.ActionText = Strings.Get("CAPATAZ_ACTION")
 	prompt.ObjectText = Strings.Get("CAPATAZ_TITLE")
-	prompt.MaxActivationDistance = 10
+	prompt.MaxActivationDistance = 12
 	prompt.RequiresLineOfSight = false
 	prompt.Triggered:Connect(function(player)
 		sellAll(player, spot)

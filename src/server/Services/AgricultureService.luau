@@ -324,7 +324,7 @@ local function harvest(player: Player, entry: Entry)
 		return
 	end
 	if entry.auto then
-		if not (player.Team and player.Team.Name == PEASANT_TEAM) then
+		if player.Team and player.Team.Name ~= PEASANT_TEAM then -- sin Team = rol inicial (campesino)
 			notify(player, "FARM_ONLY_PEASANTS")
 			return
 		end
