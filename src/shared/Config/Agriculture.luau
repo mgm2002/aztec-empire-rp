@@ -127,11 +127,34 @@ return {
 	Granero = {
 		Tag = "Granero", -- opcional; si no, se busca Workspace.Granero
 		MaxDistance = 24, -- para comprar y vender hay que estar junto al Granero
-		StartFraction = 0.25, -- existencias al abrir el servidor (parte del tope)
+		-- Existencias al abrir el servidor (parte del tope): costales sin moler
+		-- y comida ya hecha.
+		StartRawFraction = 0.15,
+		StartFraction = 0.10,
 		WarnFraction = 0.8, -- desde aquí avisa "hay mucho maíz"
-		-- La ciudad se come algo cada minuto (en costales de cada cultivo),
-		-- para que el Granero no se quede lleno para siempre.
+		-- La ciudad se come algo cada minuto (en costales de cada cultivo; primero
+		-- de los costales sin moler), para que el Granero no se quede lleno.
 		CityEatsSacksPerMinute = 1,
+		-- Sin encargado el Granero muele solo esto por minuto (en total).
+		AutoSacksPerMinute = 1,
 		BuyAmounts = { 1, 5 }, -- botones de compra de semillas y porciones
+
+		-- Encargado del Granero (Max, 12-dic: "las dos cosas"): un jugador a la
+		-- vez, cualquiera menos los Criminales. Muele costales en el metate
+		-- (mantener [E]) y cobra por costal; mientras está en turno además se
+		-- lleva una comisión de lo que otros compran y venden. Paga el imperio,
+		-- no el cliente.
+		Encargado = {
+			GrindSeconds = 5, -- mantener [E] para moler un costal
+			PayPerSack = 4, -- cacao por costal molido (fijo, sin inflación)
+			Commission = 0.10, -- parte de cada compra y venta de otros
+			PromptDistance = 10,
+			LeaveDistance = 60, -- más lejos del Granero...
+			LeaveAfterSeconds = 20, -- ...por este tiempo, pierde el puesto
+			IdleSeconds = 180, -- sin moler habiendo costales, pierde el puesto
+			-- Dónde va el [E] si el Granero no trae una pieza "Metate_Encargado":
+			-- encima del primer metate del taller, medido desde Granero_Piso.
+			MetateOffset = Vector3.new(3, 2, 6.7),
+		},
 	},
 }

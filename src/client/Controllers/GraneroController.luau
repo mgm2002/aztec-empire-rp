@@ -198,6 +198,35 @@ local function build(): ScreenGui
 		return order
 	end
 
+	-- Encargado ----------------------------------------------------------
+	local jobLine = row(body, nextOrder(), 34)
+	local jobLabel = Kit.label({
+		Size = UDim2.fromScale(1, 1),
+		Text = "",
+		TextColor3 = Theme.Gold,
+		TextSize = 13,
+		TextWrapped = true,
+		ZIndex = 3,
+	})
+	jobLabel.Parent = jobLine
+	table.insert(refreshers, function()
+		local job = Agriculture.Granero.Encargado
+		local name = GameState.Get("GraneroEncargado") or ""
+		if name ~= "" then
+			local raw = 0
+			for _, crop in Agriculture.Crops do
+				raw += GameState.Get("GraneroCrudo" .. crop.Id) or 0
+			end
+			jobLabel.Text = Strings.Get("GRANERO_JOB_LINE", { name = name, raw = raw })
+		else
+			jobLabel.Text = Strings.Get("GRANERO_NO_JOB_LINE", {
+				auto = Agriculture.Granero.AutoSacksPerMinute,
+				pay = job.PayPerSack,
+				percent = math.floor(job.Commission * 100 + 0.5),
+			})
+		end
+	end)
+
 	-- Cultivos -----------------------------------------------------------
 	sectionTitle(body, nextOrder(), "GRANERO_CROPS")
 	local header = row(body, nextOrder(), 20)
@@ -235,9 +264,11 @@ local function build(): ScreenGui
 			local tax = GameState.Get("Tax") or 0
 			local net = sack - math.floor(sack * tax)
 			local perHour = math.floor((net - seed) * 3600 / crop.GrowSeconds)
+			-- Existencias = costales sin moler + comida molida (en costales).
 			local stock = GameState.Get("Granero" .. crop.Id) or 0
-			local sacks = math.floor(stock / crop.Portions)
-			local full = stock >= crop.CapSacks * crop.Portions * Agriculture.Granero.WarnFraction
+			local total = (GameState.Get("GraneroCrudo" .. crop.Id) or 0) + stock / crop.Portions
+			local sacks = math.floor(total)
+			local full = total >= crop.CapSacks * Agriculture.Granero.WarnFraction
 			seedLabel.Text = Strings.Get("GRANERO_CACAO", { amount = seed })
 			sackLabel.Text = Strings.Get("GRANERO_CACAO", { amount = sack })
 			hourLabel.Text = Strings.Get("GRANERO_PER_HOUR", { amount = perHour })
@@ -329,7 +360,9 @@ function GraneroController.Start()
 
 	for _, crop in Agriculture.Crops do
 		GameState.Changed("Granero" .. crop.Id):Connect(refresh)
+		GameState.Changed("GraneroCrudo" .. crop.Id):Connect(refresh)
 	end
+	GameState.Changed("GraneroEncargado"):Connect(refresh)
 	GameState.Changed("PriceIndex"):Connect(refresh)
 	GameState.Changed("Tax"):Connect(refresh)
 	player:GetAttributeChangedSignal(Inventory.Attribute):Connect(refresh)
