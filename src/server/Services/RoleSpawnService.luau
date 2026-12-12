@@ -47,6 +47,21 @@ local function roleOf(player: Player): any
 	return nil
 end
 
+-- Cambia el rol (Team) de un jugador. Devuelve false si el rol no existe.
+function RoleSpawnService.SetRole(player: Player, roleId: string): boolean
+	local role = Config.Roles.ById[roleId]
+	if not role then
+		return false
+	end
+	player.Team = teamFor(role)
+	return true
+end
+
+-- El rol del jugador (sin Team = rol inicial).
+function RoleSpawnService.RoleOf(player: Player): any
+	return roleOf(player)
+end
+
 local function onCharacter(player: Player, character: Model)
 	local role = roleOf(player)
 	local tag = role and role.SpawnTag

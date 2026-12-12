@@ -215,6 +215,14 @@ local es: { [string]: string } = {
 	CAPATAZ_NO_SACKS = "No traes costales",
 	CAPATAZ_SOLD = "El capataz te pagó {price} cacao por {count} costal(es)",
 	CAPATAZ_FULL = "El capataz ya no recibe {crop}: el Granero está lleno",
+	CITIZEN_NPC = "Señor azteca",
+	CITIZEN_ACTION = "Hacerme ciudadano",
+	CITIZEN_OBJECT = "Ciudadanía: {price} cacao",
+	CITIZEN_DONE = "¡Ya eres ciudadano! Pagaste {price} cacao",
+	CITIZEN_ALREADY = "Ya eres ciudadano",
+	CITIZEN_HIGHER_ROLE = "Ya eres {role}: no necesitas la ciudadanía",
+	CITIZEN_NO_CRIMINALS = "Los criminales no pueden hacerse ciudadanos",
+	CITIZEN_NO_CACAO = "La ciudadanía cuesta {price} cacao: te faltan {missing}",
 
 	-- Granero
 	GRANERO_TITLE = "Granero",

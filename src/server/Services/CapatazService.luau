@@ -11,13 +11,13 @@
 -- tools/campesinos). Aquí se pone encima un personaje y el [E] "Vender costales".
 
 local CollectionService = game:GetService("CollectionService")
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Strings = require(Shared.Strings)
 local Net = require(script.Parent.Parent.Util.Net)
+local Npc = require(script.Parent.Parent.Util.Npc)
 local DataService = require(script.Parent.DataService)
 local EconomyService = require(script.Parent.EconomyService)
 local GraneroService = require(script.Parent.GraneroService)
@@ -77,50 +77,6 @@ local function sellAll(player: Player, spot: BasePart)
 	end
 end
 
--- Un personaje sencillo parado en la pieza del capataz.
-local function makeNpc(spot: BasePart)
-	if spot:FindFirstChild("CapatazPersonaje") then
-		return
-	end
-	local description = Instance.new("HumanoidDescription")
-	local skin = Color3.fromRGB(150, 100, 66)
-	description.HeadColor = skin
-	description.LeftArmColor = skin
-	description.RightArmColor = skin
-	description.LeftLegColor = skin
-	description.RightLegColor = skin
-	description.TorsoColor = Color3.fromRGB(226, 214, 186) -- manta
-	local ok, npc = pcall(function()
-		return Players:CreateHumanoidModelFromDescription(description, Enum.HumanoidRigType.R15)
-	end)
-	if not ok or not npc then
-		warn("[Capataz] No se pudo crear el personaje:", npc)
-		return
-	end
-	local model = npc :: Model
-	model.Name = "CapatazPersonaje"
-	local humanoid = model:FindFirstChildOfClass("Humanoid")
-	if humanoid then
-		humanoid.DisplayName = Strings.Get("CAPATAZ_TITLE")
-		humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.Viewer
-		humanoid.NameDisplayDistance = 40
-	end
-	for _, part in model:GetDescendants() do
-		if part:IsA("BasePart") then
-			part.Anchored = true
-			part.CanCollide = false
-			part.CanQuery = false
-			part.CanTouch = false
-		end
-	end
-	-- De pie sobre la pieza, mirando hacia donde mira la pieza.
-	local _, size = model:GetBoundingBox()
-	local floor = spot.Position - Vector3.new(0, spot.Size.Y / 2, 0)
-	local look = spot.CFrame.LookVector
-	model:PivotTo(CFrame.lookAt(floor + Vector3.new(0, size.Y / 2, 0), floor + Vector3.new(0, size.Y / 2, 0) + Vector3.new(look.X, 0, look.Z)))
-	model.Parent = spot
-end
-
 local function setupSpot(instance: Instance)
 	if not instance:IsA("BasePart") or instance:FindFirstChild("CapatazPrompt") then
 		return
@@ -136,7 +92,7 @@ local function setupSpot(instance: Instance)
 		sellAll(player, spot)
 	end)
 	prompt.Parent = spot
-	task.spawn(makeNpc, spot)
+	task.spawn(Npc.Spawn, spot, "CapatazPersonaje", Strings.Get("CAPATAZ_TITLE"))
 end
 
 function CapatazService.Start()

@@ -12,6 +12,7 @@
 --     Casa_Capataz    copia de ServerStorage.Casas_Plantillas.CASA_N con la puerta hacia los sembríos
 --     Capataz         pieza invisible frente a la puerta (etiqueta "Capataz"; el juego pone ahí al capataz)
 --     Aparicion       pieza invisible con etiqueta "PeasantSpawn"
+--     Ciudadania      pieza invisible con etiqueta "CitizenGate" (el juego pone ahí al señor que vende la ciudadanía)
 --   Plantas y árboles que estorban -> ServerStorage._Respaldo_Flora_Campesinos (deshacer los regresa)
 
 _G.CAMP = function(ACCION)
@@ -341,6 +342,20 @@ _G.CAMP = function(ACCION)
 	ap.CFrame = CFrame.lookAt(Vector3.new(APARICION.X, apY + 0.5, APARICION.Z), Vector3.new(APARICION.X - 1, apY + 0.5, APARICION.Z))
 	CS:AddTag(ap, "PeasantSpawn")
 	ap.Parent = raiz
+
+	-- Señor de la ciudadanía (Max, 12-dic): frente a donde aparecen, mirándolos.
+	local ciuPos = Vector3.new(APARICION.X - 12, 0, APARICION.Z)
+	local cy = suelo(ciuPos.X, ciuPos.Z) or apY
+	local ciu = Instance.new("Part")
+	ciu.Name = "Ciudadania"
+	ciu.Anchored = true
+	ciu.CanCollide = false
+	ciu.CanTouch = false
+	ciu.Transparency = 1
+	ciu.Size = Vector3.new(2, 1, 2)
+	ciu.CFrame = CFrame.lookAt(Vector3.new(ciuPos.X, cy + 0.5, ciuPos.Z), Vector3.new(ciuPos.X + 1, cy + 0.5, ciuPos.Z))
+	CS:AddTag(ciu, "CitizenGate")
+	ciu.Parent = raiz
 
 	raiz.Parent = workspace
 	log(`LISTO: {#plots} sembríos, casa del capataz, capataz y aparición en Workspace.Campesinos; {floraN} plantas a ServerStorage._Respaldo_Flora_Campesinos. Guarda tú el lugar cuando lo revises.`)
