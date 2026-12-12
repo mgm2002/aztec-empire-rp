@@ -16,7 +16,7 @@
 --     con fuego, humo de copal y luz, y fuego en los 2 sahumadores. El fuego sagrado no se apaga.
 --
 -- Medidas tomadas de las cajas de Colisiones de MALLAS.rbxl (8 dic 2026). Lo que cambió después
--- (calmécac, Casa de Águilas, palacios, Casa de Jaguar) va en PENDIENTES y se mide en vivo.
+-- (calmécac, Sala de Guerra) va en POR_RAYO: el script encuentra el muro solo.
 
 local CollectionService = game:GetService("CollectionService")
 local ChangeHistoryService = game:GetService("ChangeHistoryService")
@@ -25,7 +25,8 @@ local Workspace = game:GetService("Workspace")
 
 local SOLO_LISTAR = true
 local CARPETA = "Arte_de_los_Dioses" -- en Workspace (el modelo importado se llama Arte_Dioses)
-local GIRO = 0 -- 180 si las piezas quedan de espaldas al cuarto (frente contra el muro)
+local GIRO = 180 -- el importador deja el frente de las mallas hacia -Z (comprobado en MALLAS el 11 dic)
+local ALTAR_SOBRE_PISO = 0.12 -- el piso de malla queda un poco arriba de las cajas; así se ve el petate
 
 local function V(x: number, y: number, z: number): Vector3
 	return Vector3.new(x, y, z)
@@ -56,10 +57,15 @@ local MURALES = {
 	{ nombre = "Mural_Ehecatl_Norte", pieza = "Mural_Serpiente_Emplumada", pos = muroEhecatl(240, 20.1, 125.5), mira = mirarHacia(60), lado = 10 },
 	{ nombre = "Mural_Ehecatl_Sur", pieza = "Mural_Serpiente_Emplumada", pos = muroEhecatl(120, 20.1, 125.5), mira = mirarHacia(-60), lado = 10 },
 	-- Templos de la calzada: el dios va con el color del templo.
-	{ nombre = "Mural_Calzada_Rojo", pieza = "Mural_Serpiente_Emplumada", pos = V(1126.35, 94.3, 151.46), mira = MIRA_E, lado = 10 },
-	{ nombre = "Mural_Calzada_Azul", pieza = "Mural_Tlaloc", pos = V(1126.35, 94.3, 322.89), mira = MIRA_E, lado = 10 },
-	{ nombre = "Mural_Calzada_Turquesa", pieza = "Mural_Quetzalcoatl", pos = V(1126.35, 94.3, 765.75), mira = MIRA_E, lado = 10 },
-	{ nombre = "Mural_Calzada_Guinda", pieza = "Mural_Lucero_B", pos = V(1126.35, 94.3, 937.18), mira = MIRA_E, lado = 10 },
+	{ nombre = "Mural_Calzada_Rojo", pieza = "Mural_Serpiente_Emplumada", pos = V(1126.35, 95.9, 151.46), mira = MIRA_E, lado = 9 },
+	{ nombre = "Mural_Calzada_Azul", pieza = "Mural_Tlaloc", pos = V(1126.35, 95.9, 322.89), mira = MIRA_E, lado = 9 },
+	{ nombre = "Mural_Calzada_Turquesa", pieza = "Mural_Quetzalcoatl", pos = V(1126.35, 95.9, 765.75), mira = MIRA_E, lado = 9 },
+	{ nombre = "Mural_Calzada_Guinda", pieza = "Mural_Lucero_B", pos = V(1126.35, 95.9, 937.18), mira = MIRA_E, lado = 9 },
+	-- Calzada: arriba de la repisa de vasijas (Y 92.4)
+	-- Calmécac, Amoxcalli: el muro poniente tiene los nichos de códices; van en el muro oriente (X 795.2)
+	{ nombre = "Mural_Amoxcalli_1", pieza = "Mural_Serpiente_Emplumada", pos = V(795.2, 68.4, 295), mira = MIRA_O, lado = 8 },
+	{ nombre = "Mural_Amoxcalli_2", pieza = "Mural_Quetzalcoatl", pos = V(795.2, 68.9, 317.5), mira = MIRA_O, lado = 9 },
+	{ nombre = "Mural_Amoxcalli_3", pieza = "Mural_Lucero_A", pos = V(795.2, 68.9, 344), mira = MIRA_O, lado = 9 },
 	{ nombre = "Mural_Templo_Aguilas", pieza = "Mural_Huitzilopochtli", pos = V(1639.8, 137.5, 44.85), mira = MIRA_S, lado = 16 },
 	{ nombre = "Mural_Templo_Jaguar", pieza = "Mural_Guerrero_Rojo", pos = V(1639.8, 137.5, 1043.75), mira = MIRA_N, lado = 16 },
 }
@@ -74,15 +80,38 @@ local ALTARES = {
 }
 
 -- TAPICES: pos = punto del muro donde se cuelga (la estaca del cordón).
-local TAPICES: { { nombre: string, pieza: string, pos: Vector3, mira: Vector3, escala: number } } = {}
+local TAPICES: { { nombre: string, pieza: string, pos: Vector3, mira: Vector3, escala: number } } = {
+	-- Casa de Águilas, Gran Salón del Trono: muros norte (Z 236.1) y sur (Z 310.9), entre los escudos
+	-- (los rayos desde el centro pegan en las columnas, por eso van fijos). Piso 63.3.
+	{ nombre = "Tapiz_GranSalon_N1", pieza = "Tapiz_Plumario_Huitzilopochtli_Rojo", pos = V(1395, 78.6, 236.1), mira = MIRA_S, escala = 1 },
+	{ nombre = "Tapiz_GranSalon_N2", pieza = "Tapiz_Plumario_Tlaloc_Rojo", pos = V(1465, 78.6, 236.1), mira = MIRA_S, escala = 1 },
+	{ nombre = "Tapiz_GranSalon_S1", pieza = "Tapiz_Plumario_Tlaloc_Rojo", pos = V(1395, 78.6, 310.9), mira = MIRA_N, escala = 1 },
+	{ nombre = "Tapiz_GranSalon_S2", pieza = "Tapiz_Plumario_Huitzilopochtli_Rojo", pos = V(1465, 78.6, 310.9), mira = MIRA_N, escala = 1 },
+}
+
+-- Salas que cambiaron después del 8 dic: el script busca el muro solo. "desde" es un punto dentro
+-- del cuarto y "hacia" la dirección del muro. Con rayos contra las cajas Colision encuentra el muro,
+-- el piso y el techo, y avisa si a los lados del punto hay una puerta o un hueco.
+-- (mural: lado en studs; tapiz: escala 1 = 9 x 12.7 studs)
+local POR_RAYO = {
+	-- Calmécac, Sala de los Sabios (X 921..939, Z 289..351): altar de Lucero contra el muro oriente
+	-- y los 2 Luceros en espejo a sus lados, mirando hacia el altar.
+	{ tipo = "Altar", nombre = "Altar_Calmecac_Lucero", pieza = "Altar_Lucero", dios = "Lucero", desde = V(930, 66, 320.4), hacia = MIRA_E },
+	{ tipo = "Mural", nombre = "Mural_Sabios_Norte", pieza = "Mural_Lucero_A", desde = V(930, 66, 303.4), hacia = MIRA_E, lado = 10 },
+	{ tipo = "Mural", nombre = "Mural_Sabios_Sur", pieza = "Mural_Lucero_B", desde = V(930, 66, 337.4), hacia = MIRA_E, lado = 10 },
+	-- Calmécac, Gran Patio: en el fondo de las galerías oriente y poniente
+	{ tipo = "Tapiz", nombre = "Tapiz_Patio_Oriente", pieza = "Tapiz_Tejido_Quetzalcoatl", desde = V(912, 66, 312), hacia = MIRA_E, escala = 1 },
+	{ tipo = "Tapiz", nombre = "Tapiz_Patio_Poniente", pieza = "Tapiz_Tejido_Serpiente", desde = V(804, 66, 312), hacia = MIRA_O, escala = 1 },
+	-- Casa de Águilas, Sala de Guerra (X 1576..1638, Z 292..329): a los lados de la mesa
+	{ tipo = "Tapiz", nombre = "Tapiz_SalaGuerra_O", pieza = "Tapiz_Plumario_Guerrero_Rojo", desde = V(1607, 66, 310.5), hacia = MIRA_O, escala = 1 },
+	{ tipo = "Tapiz", nombre = "Tapiz_SalaGuerra_E", pieza = "Tapiz_Plumario_Guerrero_Rojo", desde = V(1607, 66, 310.5), hacia = MIRA_E, escala = 1 },
+}
 
 local PENDIENTES = {
-	"Calmécac, pasillo del Amoxcalli: 3 murales (Serpiente_Emplumada, Quetzalcoatl, Lucero_A)",
-	"Calmécac, Sala de los Sabios: 2 murales (Lucero_A y Lucero_B) y el altar de Lucero",
-	"Calmécac, Gran Patio: 2 tapices tejidos (Quetzalcoatl, Serpiente)",
-	"Casa de Águilas: Gran Salón 4 tapices, Sala de Guerra 2, Salones de Estado 3",
-	"Palacio privado: 2 tapices; 4 palacios nobles: 1 cada uno",
-	"Casa de Jaguar: 1 tapiz tejido (Guerrero_Rojo)",
+	"Casa de Águilas, 3 Salones de Estado: tapices Quetzalcoatl_Turquesa, Serpiente_Verde, Tlaloc_Azul (crujía X 1412..1452)",
+	"Palacio privado: 2 tapices plumario (Serpiente_Verde, Tlaloc_Azul)",
+	"4 palacios nobles: 1 tapiz plumario cada uno",
+	"Casa de Jaguar, sala principal: 1 tapiz tejido (Guerrero_Rojo)",
 }
 
 -- Medidas de diseño (studs) de cada tipo de plantilla y puntos del altar medidos desde la orilla
@@ -109,12 +138,18 @@ local function buscarPlantillas(): { [string]: MeshPart }
 	recinto.Name = "Recinto"
 	local guardadas = recinto:FindFirstChild("Arte_Dioses") or Instance.new("Folder")
 	guardadas.Name = "Arte_Dioses"
+	local usadas = {}
+	for _, lista in { MURALES, ALTARES, TAPICES, POR_RAYO } do
+		for _, e in lista do
+			usadas[e.pieza] = true
+		end
+	end
 	local plantillas: { [string]: MeshPart } = {}
 	local colocadas = Workspace:FindFirstChild(CARPETA) or Instance.new("Folder")
 	for _, raiz in { guardadas, Workspace } do
 		for _, d in raiz:GetDescendants() do
 			local tipo = d:IsA("MeshPart") and tipoDe(d.Name)
-			if tipo and ANCHO[tipo] and not plantillas[d.Name] and not d:IsDescendantOf(colocadas) then
+			if tipo and ANCHO[tipo] and usadas[d.Name] and not plantillas[d.Name] and not d:IsDescendantOf(colocadas) then
 				plantillas[d.Name] = d :: MeshPart
 			end
 		end
@@ -127,13 +162,19 @@ local function buscarPlantillas(): { [string]: MeshPart }
 			if p.Parent ~= guardadas then
 				local antes = p.Parent
 				p.Parent = guardadas
-				if antes and antes:IsA("Model") and #antes:GetChildren() == 0 then
+				if antes and antes:IsA("Model") and antes ~= Workspace then
 					table.insert(modelosVacios, antes)
 				end
 			end
 		end
 		for _, m in modelosVacios do
-			m:Destroy()
+			local arriba = m.Parent
+			if m.Parent and #m:GetChildren() == 0 then
+				m:Destroy()
+				if arriba and arriba:IsA("Model") and #arriba:GetChildren() == 0 then
+					arriba:Destroy()
+				end
+			end
 		end
 	end
 	return plantillas
@@ -212,7 +253,7 @@ end
 
 local plantillas = buscarPlantillas()
 local faltan = {}
-for _, lista in { MURALES, ALTARES, TAPICES } do
+for _, lista in { MURALES, ALTARES, TAPICES, POR_RAYO } do
 	for _, e in lista do
 		if not plantillas[e.pieza] and not table.find(faltan, e.pieza) then
 			table.insert(faltan, e.pieza)
@@ -229,6 +270,66 @@ local function escalaDe(p: MeshPart): number
 		warn(`[Arte] {p.Name} se importó girada (más fondo que ancho); revisa GIRO`)
 	end
 	return ANCHO[tipo] / p.Size.X
+end
+
+-- Rayos contra las cajas Colision para las salas de POR_RAYO
+local cajas = {}
+for _, d in Workspace:GetDescendants() do
+	if d:IsA("BasePart") and string.find(d.Name, "^Colision") then
+		table.insert(cajas, d)
+	end
+end
+local rayos = RaycastParams.new()
+rayos.FilterType = Enum.RaycastFilterType.Include
+rayos.FilterDescendantsInstances = cajas
+
+local function rayo(origen: Vector3, dir: Vector3): RaycastResult?
+	return Workspace:Raycast(origen, dir, rayos)
+end
+
+for _, e in POR_RAYO do
+	local abajo = rayo(e.desde, V(0, -30, 0))
+	local arriba = rayo(e.desde, V(0, 40, 0))
+	local piso = if abajo then abajo.Position.Y else nil
+	if not piso then
+		warn(`[Arte] {e.nombre}: no encontré el piso abajo de {e.desde}; se salta`)
+		continue
+	end
+	local techo = if arriba then arriba.Position.Y else piso + 20
+	local origen = V(e.desde.X, piso + 6, e.desde.Z)
+	local hit = rayo(origen, e.hacia * 80)
+	if not hit then
+		warn(`[Arte] {e.nombre}: no encontré muro hacia {e.hacia}; se salta`)
+		continue
+	end
+	local mira = V(hit.Normal.X, 0, hit.Normal.Z)
+	if mira.Magnitude < 0.5 then
+		warn(`[Arte] {e.nombre}: el muro no es vertical; se salta`)
+		continue
+	end
+	mira = mira.Unit
+	local ancho = if e.tipo == "Altar" then 21 elseif e.tipo == "Tapiz" then 9 * e.escala else e.lado
+	local lateral = Vector3.yAxis:Cross(mira)
+	local d0 = (hit.Position - origen).Magnitude
+	for _, sx in { -1, 1 } do
+		local o = origen + lateral * (sx * ancho / 2)
+		local h = rayo(o, e.hacia * 80)
+		if not h or math.abs((h.Position - o).Magnitude - d0) > 0.6 then
+			warn(`[Arte] {e.nombre}: el muro no sigue parejo a {ancho / 2} studs del centro (puerta o hueco); revisar`)
+		end
+	end
+	local p = V(hit.Position.X, piso, hit.Position.Z)
+	if e.tipo == "Altar" then
+		table.insert(ALTARES, { nombre = e.nombre, dios = e.dios, pieza = e.pieza, pos = p, mira = mira, escala = 1 })
+	elseif e.tipo == "Mural" then
+		local lado = math.min(e.lado, techo - piso - 3.5)
+		table.insert(MURALES, { nombre = e.nombre, pieza = e.pieza, pos = p + V(0, 2.5 + lado / 2, 0), mira = mira, lado = lado })
+	else
+		local escala = math.min(e.escala, (techo - piso - 2) / 13)
+		local estaca = math.min(techo - 1, piso + 2.5 + 12.8 * escala)
+		table.insert(TAPICES, { nombre = e.nombre, pieza = e.pieza, pos = V(p.X, estaca, p.Z), mira = mira, escala = escala })
+	end
+	print(`[Arte] {e.nombre}: muro a {math.round(d0 * 10) / 10} studs; piso {math.round(piso * 10) / 10}, techo {math.round(techo * 10) / 10}`)
 end
 
 local grabacion = if SOLO_LISTAR then nil else ChangeHistoryService:TryBeginRecording("Colocar arte de los dioses")
@@ -289,7 +390,7 @@ local ok, err = pcall(function()
 				local modelo = Instance.new("Model")
 				modelo.Name = e.nombre
 				local cuerpo = copiar(p, "Cuerpo", t)
-				local centro = base * CFrame.new(0, t.Y / 2, t.Z / 2 + SEPARACION)
+				local centro = base * CFrame.new(0, t.Y / 2 + ALTAR_SOBRE_PISO, t.Z / 2 + SEPARACION)
 				cuerpo.CFrame = centro * ROT
 				cuerpo.CollisionFidelity = Enum.CollisionFidelity.PreciseConvexDecomposition
 				cuerpo.Parent = modelo
