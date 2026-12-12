@@ -25,7 +25,7 @@ local Net = require(script.Parent.Parent.Util.Net)
 local TimeService = require(script.Parent.TimeService)
 
 local Weather = Config.Weather
-local DAY_START = Config.Time.DayStartHour
+local DAY_START = Config.Time.Segments[1].FromHour -- el día del juego empieza a las 5:00
 
 local WeatherService = {
 	Priority = 20,
@@ -75,42 +75,42 @@ local function pickWeighted(weights: { [string]: number }): string
 	return last
 end
 
--- Horas del plan: 0 = amanecer (6:00), 6 = mediodía, 12 = anochecer (18:00).
+-- Horas del plan: 0 = inicio del día (5:00), 7 = mediodía, 13 = anochecer (18:00).
 local function makePlan(kind: string): { Segment }
 	if kind == "Lluvia" or kind == "Tormenta" then
-		local start = between(6, 8.5) -- aguacero entre las 12:00 y las 14:30
+		local start = between(7, 9.5) -- aguacero entre las 12:00 y las 14:30
 		local finish = start + between(2, 3.5)
 		return {
 			{ From = 0, State = "Despejado" },
 			{ From = start - 1.5, State = "Nublado" },
 			{ From = start, State = kind },
 			{ From = finish, State = "Nublado" },
-			{ From = math.max(finish + 1.5, 14), State = "Despejado" },
+			{ From = math.max(finish + 1.5, 15), State = "Despejado" },
 		}
 	elseif kind == "Neblina" then
 		return {
 			{ From = 0, State = "Neblina" },
-			{ From = between(2.5, 4), State = "Despejado" },
+			{ From = between(3, 4.5), State = "Despejado" },
 		}
 	elseif kind == "Granizo" then
-		local start = between(6, 8)
+		local start = between(7, 9)
 		return {
 			{ From = 0, State = "Despejado" },
 			{ From = start - 1.5, State = "Nublado" },
 			{ From = start, State = "Granizo" },
 			{ From = start + between(0.6, 1), State = "Lluvia" },
 			{ From = start + 2.2, State = "Nublado" },
-			{ From = 14, State = "Despejado" },
+			{ From = 15, State = "Despejado" },
 		}
 	elseif kind == "Nieve" then
 		return {
 			{ From = 0, State = "Nublado" },
 			{ From = 0.5, State = "Nieve" },
 			{ From = between(3, 4.5), State = "Nublado" },
-			{ From = 7, State = "Despejado" },
+			{ From = 8, State = "Despejado" },
 		}
 	elseif kind == "Tolvanera" then
-		local start = between(5, 7)
+		local start = between(6, 8)
 		return {
 			{ From = 0, State = "Despejado" },
 			{ From = start, State = "Tolvanera" },
@@ -126,8 +126,8 @@ local function makePlan(kind: string): { Segment }
 	elseif kind == "Eclipse" then
 		return {
 			{ From = 0, State = "Despejado" },
-			{ From = 6, State = "Eclipse" }, -- a mediodía
-			{ From = 7.2, State = "Despejado" },
+			{ From = 7, State = "Eclipse" }, -- a mediodía
+			{ From = 8.2, State = "Despejado" },
 		}
 	end
 	return { { From = 0, State = "Despejado" } } -- "Despejado" y "Terremoto"
@@ -155,7 +155,7 @@ local function setPlan(kind: string)
 		local count = random:NextInteger(Weather.Quake.Count[1], Weather.Quake.Count[2])
 		local now = sinceDawn()
 		for _ = 1, count do
-			table.insert(quakes, between(math.min(now + 0.5, 11), 12)) -- de día
+			table.insert(quakes, between(math.min(now + 0.5, 12), 13)) -- de día
 		end
 	end
 	GameState.Set("WeatherDay", kind)
