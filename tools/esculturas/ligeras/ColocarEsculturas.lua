@@ -68,15 +68,12 @@ local function asignar(p)
 	if n == "TQ_Marca_idolo_Ehecatl" then return "Idolo_Ehecatl", "X+", "Quetzalcoatl" end
 	if n == "TQ_Marca_portada_serpiente" then return "Portada_Serpiente", "X+" end
 	if n == "CM_Marca_idolo_oratorio" then return "Quetzalcoatl_Enroscado", "Z+", "Serpiente" end
-	-- casas de guerreros: RA_ = Casa de Aguilas, RJ_ = Casa de Jaguares; miran a la plaza (hacia ZMID)
-	local mira = norte and "Z+" or "Z-"
-	if n:match("^RA_") then
-		if n:match("idolo") then return "Guerrero_Aguila", mira, "Guerrero" end
-		return "Cabeza_Aguila", mira
-	end
-	if n:match("^RJ_") then
-		if n:match("idolo") then return "Jaguar_Monumental", mira, "Guerrero" end
-		return "Cabeza_Jaguar", mira
+	-- casas de guerreros: por EDIFICIO (Max 12-dic): norte (Z bajo) = Casa_Aguila, sur = Casa_Jaguar; miran a la plaza
+	-- (los prefijos RA_/RJ_ de los marcadores estan al reves de los edificios)
+	if n:match("^R[AJ]_") then
+		local mira = norte and "Z+" or "Z-"
+		if n:match("idolo") then return norte and "Guerrero_Aguila" or "Jaguar_Monumental", mira, "Guerrero" end
+		return norte and "Cabeza_Aguila" or "Cabeza_Jaguar", mira
 	end
 	return nil
 end
