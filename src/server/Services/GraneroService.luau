@@ -106,6 +106,20 @@ local function roomSacks(crop: any): number
 	return math.max(0, math.floor(crop.CapSacks - totalSacks(crop) + 1e-6))
 end
 
+-- Cuántos costales de este cultivo caben todavía (para el capataz).
+function GraneroService.Room(crop: any): number
+	return roomSacks(crop)
+end
+
+-- Mete costales sin moler (el capataz se los manda). Devuelve cuántos cupieron.
+function GraneroService.AddRaw(crop: any, amount: number): number
+	local accepted = math.min(math.floor(amount), roomSacks(crop))
+	if accepted > 0 then
+		setRaw(crop, GraneroService.GetRaw(crop) + accepted)
+	end
+	return math.max(accepted, 0)
+end
+
 -- El cultivo que conviene moler: tiene costales y su comida está más baja.
 local function cropToGrind(): any
 	local best: any = nil

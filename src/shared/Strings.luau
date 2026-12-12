@@ -208,6 +208,13 @@ local es: { [string]: string } = {
 	FARM_SOWN = "Sembraste {crop}: estará listo en {seconds} s",
 	FARM_GROWING = "{crop}: faltan {seconds} s",
 	FARM_HARVESTED = "Cosechaste un costal de {crop}",
+	FARM_ONLY_PEASANTS = "Solo los campesinos cosechan en esta chinampa",
+	CAPATAZ_TITLE = "Capataz",
+	CAPATAZ_ACTION = "Vender costales",
+	CAPATAZ_ONLY_PEASANTS = "El capataz solo le compra a los campesinos",
+	CAPATAZ_NO_SACKS = "No traes costales",
+	CAPATAZ_SOLD = "El capataz te pagó {price} cacao por {count} costal(es)",
+	CAPATAZ_FULL = "El capataz ya no recibe {crop}: el Granero está lleno",
 
 	-- Granero
 	GRANERO_TITLE = "Granero",

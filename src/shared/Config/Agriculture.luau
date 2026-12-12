@@ -124,6 +124,17 @@ return {
 	-- Objetos con los que nace cada jugador (en cada vida nueva).
 	StartItems = { Coa = 1 },
 
+	-- Chinampa de los campesinos (Max, 12-dic): sembríos que crecen solos
+	-- (nadie siembra); solo los campesinos cosechan, y venden los costales a
+	-- un capataz que paga menos que el Granero. Lo que compra el capataz va a
+	-- las existencias del Granero (con su tope).
+	Campesinos = {
+		Attribute = "Campesino", -- atributo del sembrío: cultivo fijo ("Maiz"...)
+		CapatazTag = "Capataz", -- pieza donde está el capataz (con [E])
+		PayFraction = 0.5, -- parte del precio del costal del Granero
+		MaxDistance = 14, -- para venderle hay que estar junto a él
+	},
+
 	Granero = {
 		Tag = "Granero", -- opcional; si no, se busca Workspace.Granero
 		MaxDistance = 24, -- para comprar y vender hay que estar junto al Granero
