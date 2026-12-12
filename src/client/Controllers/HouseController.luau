@@ -1251,6 +1251,7 @@ local function photoCamera()
 	end
 	pcall(function()
 		StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.All, false)
+		StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Chat, true) -- para pedir la siguiente
 	end)
 	local box, size = house:GetBoundingBox()
 	local pivot = house:GetPivot()
