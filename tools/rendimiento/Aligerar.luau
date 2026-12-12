@@ -16,6 +16,15 @@ local ORIG = {
 	L_Repisa_Adobe_0 = 10202, L_Repisa_Adobe_1 = 9794, L_Banca_Adosada = 10660,
 }
 
+-- solo se revisan mallas con estos nombres (leer todas tarda ~13 min)
+local function FILTRO(n)
+	n = n:lower()
+	for _, k in ipairs({"columna", "tlecuilli", "pebetero", "repisa", "banca"}) do
+		if n:find(k, 1, true) then return true end
+	end
+	return false
+end
+
 local rep = {}
 local function log(s) table.insert(rep, "-- " .. s) end
 local function reporte()
@@ -101,7 +110,7 @@ local function mapa()
 	end
 	local ids = {}
 	for _, p in ipairs(workspace:GetDescendants()) do
-		if p:IsA("MeshPart") and not p:GetAttribute("Aligerada") and p.MeshId ~= "" then
+		if p:IsA("MeshPart") and not p:GetAttribute("Aligerada") and p.MeshId ~= "" and FILTRO(p.Name) then
 			ids[p.MeshId] = (ids[p.MeshId] or 0) + 1
 		end
 	end
