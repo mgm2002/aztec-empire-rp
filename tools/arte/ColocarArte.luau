@@ -87,6 +87,21 @@ local TAPICES: { { nombre: string, pieza: string, pos: Vector3, mira: Vector3, e
 	{ nombre = "Tapiz_GranSalon_N2", pieza = "Tapiz_Plumario_Tlaloc_Rojo", pos = V(1465, 78.6, 236.1), mira = MIRA_S, escala = 1 },
 	{ nombre = "Tapiz_GranSalon_S1", pieza = "Tapiz_Plumario_Tlaloc_Rojo", pos = V(1395, 78.6, 310.9), mira = MIRA_N, escala = 1 },
 	{ nombre = "Tapiz_GranSalon_S2", pieza = "Tapiz_Plumario_Huitzilopochtli_Rojo", pos = V(1465, 78.6, 310.9), mira = MIRA_N, escala = 1 },
+	-- Salones de Estado (crujía X 1412..1452): muro sur, tramo oriente, sobre el pedestal de ofrenda
+	-- (el tramo poniente tiene un lienzo y el salón de en medio tiene el penacho enfrente). Piso 63.3.
+	{ nombre = "Tapiz_Estado1_E", pieza = "Tapiz_Plumario_Quetzalcoatl_Turquesa", pos = V(1444.5, 75.0, 180.1), mira = MIRA_N, escala = 0.806 },
+	{ nombre = "Tapiz_Estado3_E", pieza = "Tapiz_Plumario_Tlaloc_Azul", pos = V(1444.5, 75.0, 235.1), mira = MIRA_N, escala = 0.806 },
+	-- Palacio de descanso, Salón de Banquetes: muro norte, frente a los 2 tapices rojos (piso 60.8)
+	{ nombre = "Tapiz_Banquetes_O", pieza = "Tapiz_Plumario_Serpiente_Verde", pos = V(1906, 72.5, 132.1), mira = MIRA_S, escala = 0.806 },
+	{ nombre = "Tapiz_Banquetes_E", pieza = "Tapiz_Plumario_Tlaloc_Azul", pos = V(1949, 72.5, 132.1), mira = MIRA_S, escala = 0.806 },
+	-- Palacios nobles: detrás del icpalli del señor
+	-- Norte: arriba de la puerta con cortinas (la puerta llega a Y 74.2)
+	{ nombre = "Tapiz_Noble_Norte", pieza = "Tapiz_Plumario_Huitzilopochtli_Rojo", pos = V(1933.6, 81.2, 491.7), mira = MIRA_N, escala = 0.52 },
+	{ nombre = "Tapiz_Noble_Oriente", pieza = "Tapiz_Plumario_Tlaloc_Azul", pos = V(1607.8, 83.2, -191.3), mira = MIRA_E, escala = 0.774 },
+	{ nombre = "Tapiz_Noble_Poniente", pieza = "Tapiz_Plumario_Quetzalcoatl_Turquesa", pos = V(1937.2, 82.1, -182.2), mira = MIRA_S, escala = 0.8 },
+	{ nombre = "Tapiz_Noble_Sur", pieza = "Tapiz_Plumario_Serpiente_Verde", pos = V(1406.8, 72.1, -110.0), mira = MIRA_E, escala = 0.663 },
+	-- Casa de Jaguar, Sala de Guerra: muro sur, sobre la tribuna del General, bajo la greca
+	{ nombre = "Tapiz_Jaguar_Guerra", pieza = "Tapiz_Tejido_Guerrero_Rojo", pos = V(1537.9, 79.0, 934.4), mira = MIRA_N, escala = 1.05 },
 }
 
 -- Salas que cambiaron después del 8 dic: el script busca el muro solo. "desde" es un punto dentro
@@ -107,12 +122,7 @@ local POR_RAYO = {
 	{ tipo = "Tapiz", nombre = "Tapiz_SalaGuerra_E", pieza = "Tapiz_Plumario_Guerrero_Rojo", desde = V(1607, 66, 310.5), hacia = MIRA_E, escala = 1 },
 }
 
-local PENDIENTES = {
-	"Casa de Águilas, 3 Salones de Estado: tapices Quetzalcoatl_Turquesa, Serpiente_Verde, Tlaloc_Azul (crujía X 1412..1452)",
-	"Palacio privado: 2 tapices plumario (Serpiente_Verde, Tlaloc_Azul)",
-	"4 palacios nobles: 1 tapiz plumario cada uno",
-	"Casa de Jaguar, sala principal: 1 tapiz tejido (Guerrero_Rojo)",
-}
+local PENDIENTES: { string } = {}
 
 -- Medidas de diseño (studs) de cada tipo de plantilla y puntos del altar medidos desde la orilla
 -- trasera (atras) y desde el piso (arriba). Frente del modelo = +Z local.
