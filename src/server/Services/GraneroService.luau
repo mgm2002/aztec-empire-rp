@@ -60,7 +60,6 @@ local signNote: TextLabel? = nil
 local signJob: TextLabel? = nil
 
 local jobPrompt: ProximityPrompt? = nil
-local grindPrompt: ProximityPrompt? = nil
 local encargado: Player? = nil
 local lastGrind = 0
 local awaySince: number? = nil
@@ -243,9 +242,6 @@ local function refreshJobPrompts()
 			then Strings.Get("GRANERO_JOB_OF", { name = current.DisplayName })
 			else Strings.Get("GRANERO_JOB_TITLE")
 	end
-	if grindPrompt then
-		grindPrompt.Enabled = current ~= nil
-	end
 end
 
 local function setEncargado(player: Player?, messageKey: string?)
@@ -289,7 +285,7 @@ end
 local function onJobPrompt(player: Player)
 	local current = encargado
 	if current == player then
-		setEncargado(nil, "GRANERO_JOB_LEFT")
+		return -- su aviso es "Moler"; deja el puesto desde la ventana
 	elseif current then
 		notify(player, "GRANERO_JOB_TAKEN", { name = current.DisplayName })
 	elseif isCriminal(player) then
@@ -394,6 +390,9 @@ local function setupMetate(model: Instance)
 		part.Parent = model
 		spot = part
 	end
+	-- Los dos avisos van en el mismo lugar; cada cliente deja ver solo uno
+	-- (GraneroController): "Moler" al encargado y "Ser encargado" a los demás.
+	-- El encargado deja el puesto desde la ventana del Granero.
 	local anchor = spot :: BasePart
 	for _, name in { "PuestoPrompt", "MolerPrompt" } do
 		local old = anchor:FindFirstChild(name)
@@ -404,11 +403,8 @@ local function setupMetate(model: Instance)
 
 	local take = Instance.new("ProximityPrompt")
 	take.Name = "PuestoPrompt"
-	take.KeyboardKeyCode = Enum.KeyCode.F
-	take.GamepadKeyCode = Enum.KeyCode.ButtonY
 	take.MaxActivationDistance = Job.PromptDistance
 	take.RequiresLineOfSight = false
-	take.UIOffset = Vector2.new(0, 60)
 	take.Triggered:Connect(onJobPrompt)
 	take.Parent = anchor
 	jobPrompt = take
@@ -422,7 +418,6 @@ local function setupMetate(model: Instance)
 	grind.RequiresLineOfSight = false
 	grind.Triggered:Connect(onGrindPrompt)
 	grind.Parent = anchor
-	grindPrompt = grind
 
 	refreshJobPrompts()
 end
@@ -526,6 +521,12 @@ local function sell(player: Player, item: any, amount: number)
 end
 
 local function onRequest(player: Player, data: any)
+	if type(data) == "table" and data.op == "dejar" then
+		if encargado == player then
+			setEncargado(nil, "GRANERO_JOB_LEFT")
+		end
+		return
+	end
 	if type(data) ~= "table" or type(data.op) ~= "string" or type(data.item) ~= "string" then
 		return
 	end
