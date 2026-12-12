@@ -17,6 +17,11 @@ local ORIG = {
 }
 
 -- solo se revisan mallas con estos nombres (leer todas tarda ~13 min)
+-- Empates exactos (Roja y Jade tienen las mismas UV visibles): se deciden por el nombre en Studio.
+local FORZAR = {
+	["94211931820577"] = "L_Columna_Aguilas_Roja", -- Columna_Aguilas_Roja x83
+	["88337090498428"] = "L_Columna_Aguilas_Jade", -- x3
+}
 local function FILTRO(n)
 	n = n:lower()
 	for _, k in ipairs({"columna", "tlecuilli", "pebetero", "repisa", "banca"}) do
@@ -88,7 +93,14 @@ local function leer(meshId, conFirma)
 			local fv, fu = em:GetFaceVertices(f), em:GetFaceUVs(f)
 			for i = 1, #fv do
 				local uv = fu[i] and em:GetUV(fu[i])
-				if uv then firma[k(em:GetPosition(fv[i]))] = uv end
+				if uv then
+					local kk = k(em:GetPosition(fv[i]))
+					local l = firma[kk] or {}
+					firma[kk] = l
+					local esta = false
+					for _, u in ipairs(l) do if (u - uv).Magnitude < 1e-4 then esta = true break end end
+					if not esta then table.insert(l, uv) end
+				end
 			end
 		end
 		res.firma = firma
@@ -123,11 +135,15 @@ local function mapa()
 			for _, t in ipairs(porCaras[r.caras]) do
 				local rt = leer(t.MeshId, true)
 				local tot, igual = 0, 0
-				for kk, uv in pairs(rt.firma) do
-					local uo = ro.firma[kk]
-					if uo then
-						tot += 1
-						if math.abs(uo.X - uv.X) < 0.002 and math.abs(uo.Y - uv.Y) < 0.002 then igual += 1 end
+				for kk, lt in pairs(rt.firma) do
+					local lo = ro.firma[kk]
+					if lo then
+						for _, uv in ipairs(lt) do
+							tot += 1
+							for _, uo in ipairs(lo) do
+								if math.abs(uo.X - uv.X) < 0.002 and math.abs(uo.Y - uv.Y) < 0.002 then igual += 1 break end
+							end
+						end
 					end
 				end
 				local pct = tot > 0 and igual / tot or 0
@@ -135,11 +151,15 @@ local function mapa()
 			end
 			-- la variante correcta coincide casi toda (las diferencias son redondeos); las otras casi nada
 			-- la variante correcta coincide ~100%; las de otro color comparten casi todas las UV (89-98%)
-			if mejor and mejorP > 0.97 and mejorP - segP > 0.005 then
+			local f = FORZAR[(id:gsub("%D", ""))]
+			if f and mejorP > 0.97 and pl:FindFirstChild(f) then
+				M[id] = pl[f]
+				log(string.format("%.1f/%.1f %s x%d -> %s (empate, por nombre)", mejorP * 100, segP * 100, id:gsub("%D", ""), n, f))
+			elseif mejor and mejorP > 0.97 and mejorP - segP > 0.005 then
 				M[id] = mejor
-				log(string.format("%s (%d copias, %d tris) -> %s  coincide %.1f%% (otra %.1f%%)", id, n, r.caras, mejor.Name, mejorP * 100, segP * 100))
+				log(string.format("%.1f/%.1f %s x%d -> %s", mejorP * 100, segP * 100, id:gsub("%D", ""), n, mejor.Name))
 			else
-				log(string.format("%s (%d copias, %d tris) SIN pareja (mejor %.1f%%, otra %.1f%%)", id, n, r.caras, mejorP * 100, segP * 100))
+				log(string.format("SIN %.1f/%.1f %s x%d (%s)", mejorP * 100, segP * 100, id:gsub("%D", ""), n, mejor and mejor.Name or "-"))
 			end
 		end
 	end
