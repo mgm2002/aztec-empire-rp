@@ -20,6 +20,7 @@ Remotes.Names = {
 	EmperorCommand = "cliente → servidor: salario, tributo, nombrar, decreto (solo el Emperador)",
 	Notify = "servidor → cliente: aviso o decreto en pantalla",
 	PromptRequest = "servidor → cliente: mostrar una solicitud con Aceptar y Rechazar",
+	NeedGain = "servidor → cliente: letrero flotante \"+1% Alimentación\" cuando sube una necesidad",
 }
 
 local FOLDER_NAME = "Remotes"

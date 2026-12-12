@@ -222,6 +222,7 @@ local function onPray(idol: Instance, aviso: Instance, player: Player)
 		return
 	end
 	LifeService.AddNeed(player, god.Need, god.Amount)
+	Net.Fire(player, "NeedGain", god.Need, god.Amount)
 	Net.Fire(player, "Notify", "IDOL_PRAYED", { god = Strings.Get(god.Name), gift = IdolService.GiftText(god) })
 end
 
