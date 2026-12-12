@@ -16,10 +16,12 @@
 -- reconstrucciones de Thomas Kole), con estos ajustes pedidos por Max:
 --   * la luz de luna sube un 5 % (noche un poco menos oscura, sigue siendo noche)
 --   * menos Bloom de día (el estuco blanco ya no "brilla") y más de noche (los fuegos sí)
---   * amaneceres y atardeceres más impresionantes (Max, 2026-12-10): hora azul,
---     aurora rosa, sol grande y naranja con halo, nubes teñidas y resplandor
---     morado después del ocaso. Sky.SunAngularSize agranda el sol cerca del
---     horizonte y Clouds.Color tiñe las nubes (las aplica SkyController).
+--   * amaneceres y atardeceres con hora azul, aurora, nubes teñidas y resplandor
+--     después del ocaso (Max, 2026-12-10). El 2026-12-12 Max dijo que
+--     quedaron muy intensos: "que haya atardeceres bonitos, pero no tan
+--     intensos". Valores a medio camino: naranjas y rosas suaves, poca
+--     saturación, menos destello y un sol algo más grande en el horizonte. Sky.SunAngularSize agranda el sol cerca
+--     del horizonte y Clouds.Color tiñe las nubes (las aplica SkyController).
 
 local C = Color3.fromRGB
 
@@ -69,56 +71,56 @@ local Lighting = {
 			Sky = { SunAngularSize = 21 },
 			Clouds = { Color = C(90, 100, 140) },
 		},
-		{ -- aurora: el horizonte se pinta de rosa y violeta
+		{ -- aurora: rosa suave entre la bruma
 			Hour = 5.75,
 			Lighting = {
 				Brightness = 1.0,
 				ExposureCompensation = 0.15,
-				Ambient = C(52, 42, 58),
-				OutdoorAmbient = C(120, 96, 128),
-				ColorShift_Top = C(230, 140, 170),
-				ColorShift_Bottom = C(30, 22, 32),
+				Ambient = C(48, 44, 58),
+				OutdoorAmbient = C(112, 100, 124),
+				ColorShift_Top = C(215, 150, 172),
+				ColorShift_Bottom = C(28, 24, 32),
 			},
-			Atmosphere = { Color = C(214, 120, 150), Decay = C(96, 52, 92), Density = 0.44, Offset = 0.24, Glare = 0.6, Haze = 2.6 },
-			ColorCorrection = { Saturation = 0.12, TintColor = C(255, 222, 232), Contrast = 0.12, Brightness = 0 },
-			Bloom = { Intensity = 0.45, Threshold = 1.3, Size = 28 },
-			SunRays = { Intensity = 0.06, Spread = 0.7 },
-			Sky = { SunAngularSize = 24 },
-			Clouds = { Color = C(235, 160, 185) },
+			Atmosphere = { Color = C(182, 122, 140), Decay = C(84, 56, 86), Density = 0.42, Offset = 0.22, Glare = 0.45, Haze = 2.3 },
+			ColorCorrection = { Saturation = 0.03, TintColor = C(248, 226, 234), Contrast = 0.1, Brightness = 0 },
+			Bloom = { Intensity = 0.4, Threshold = 1.3, Size = 28 },
+			SunRays = { Intensity = 0.05, Spread = 0.65 },
+			Sky = { SunAngularSize = 23 },
+			Clouds = { Color = C(215, 165, 182) },
 		},
-		{ -- sale el sol: disco grande y naranja, halo en la bruma del lago
+		{ -- sale el sol: disco naranja con halo suave en la bruma del lago
 			Hour = 6.3,
 			Lighting = {
 				Brightness = 1.6,
 				ExposureCompensation = 0.1,
-				Ambient = C(66, 48, 40),
-				OutdoorAmbient = C(132, 96, 74),
-				ColorShift_Top = C(255, 150, 70),
-				ColorShift_Bottom = C(64, 44, 36),
+				Ambient = C(60, 50, 44),
+				OutdoorAmbient = C(126, 104, 86),
+				ColorShift_Top = C(248, 166, 98),
+				ColorShift_Bottom = C(60, 46, 38),
 			},
-			Atmosphere = { Color = C(255, 150, 72), Decay = C(168, 82, 60), Density = 0.46, Offset = 0.3, Glare = 2.2, Haze = 3.0 },
-			ColorCorrection = { Saturation = 0.2, TintColor = C(255, 226, 206), Contrast = 0.18, Brightness = 0 },
-			Bloom = { Intensity = 0.5, Threshold = 1.2, Size = 30 },
-			SunRays = { Intensity = 0.24, Spread = 0.85 },
-			Sky = { SunAngularSize = 32 },
-			Clouds = { Color = C(255, 180, 130) },
+			Atmosphere = { Color = C(240, 160, 96), Decay = C(154, 92, 70), Density = 0.44, Offset = 0.28, Glare = 1.6, Haze = 2.7 },
+			ColorCorrection = { Saturation = 0.08, TintColor = C(255, 230, 210), Contrast = 0.15, Brightness = 0 },
+			Bloom = { Intensity = 0.44, Threshold = 1.3, Size = 28 },
+			SunRays = { Intensity = 0.18, Spread = 0.7 },
+			Sky = { SunAngularSize = 27 },
+			Clouds = { Color = C(248, 194, 154) },
 		},
 		{ -- mañana dorada
 			Hour = 7.2,
 			Lighting = {
 				Brightness = 2.2,
 				ExposureCompensation = 0.05,
-				Ambient = C(66, 54, 44),
-				OutdoorAmbient = C(128, 106, 86),
-				ColorShift_Top = C(255, 200, 130),
-				ColorShift_Bottom = C(64, 52, 44),
+				Ambient = C(66, 56, 46),
+				OutdoorAmbient = C(128, 108, 90),
+				ColorShift_Top = C(255, 206, 146),
+				ColorShift_Bottom = C(64, 54, 46),
 			},
-			Atmosphere = { Color = C(240, 192, 124), Decay = C(150, 112, 82), Density = 0.4, Offset = 0.26, Glare = 1.2, Haze = 2.2 },
-			ColorCorrection = { Saturation = 0.08, TintColor = C(255, 234, 214), Contrast = 0.14, Brightness = 0 },
-			Bloom = { Intensity = 0.35, Threshold = 1.6, Size = 26 },
-			SunRays = { Intensity = 0.14, Spread = 0.7 },
-			Sky = { SunAngularSize = 24 },
-			Clouds = { Color = C(255, 225, 195) },
+			Atmosphere = { Color = C(232, 192, 136), Decay = C(146, 118, 92), Density = 0.38, Offset = 0.24, Glare = 1.0, Haze = 2.1 },
+			ColorCorrection = { Saturation = 0.03, TintColor = C(255, 236, 220), Contrast = 0.12, Brightness = 0 },
+			Bloom = { Intensity = 0.3, Threshold = 1.8, Size = 26 },
+			SunRays = { Intensity = 0.11, Spread = 0.65 },
+			Sky = { SunAngularSize = 23 },
+			Clouds = { Color = C(252, 230, 204) },
 		},
 		{ -- mañana
 			Hour = 8.5,
@@ -171,56 +173,56 @@ local Lighting = {
 			Sky = { SunAngularSize = 22 },
 			Clouds = { Color = C(255, 235, 210) },
 		},
-		{ -- hora dorada intensa: todo se vuelve ámbar
+		{ -- hora dorada: todo se vuelve ámbar, sin exagerar
 			Hour = 17.6,
 			Lighting = {
-				Brightness = 2.3,
+				Brightness = 2.4,
 				ExposureCompensation = 0.1,
-				Ambient = C(66, 50, 40),
-				OutdoorAmbient = C(136, 104, 82),
-				ColorShift_Top = C(255, 180, 100),
-				ColorShift_Bottom = C(70, 50, 40),
+				Ambient = C(64, 52, 44),
+				OutdoorAmbient = C(134, 110, 92),
+				ColorShift_Top = C(255, 188, 116),
+				ColorShift_Bottom = C(70, 54, 44),
 			},
-			Atmosphere = { Color = C(250, 172, 92), Decay = C(166, 108, 80), Density = 0.36, Offset = 0.22, Glare = 1.6, Haze = 2.4 },
-			ColorCorrection = { Saturation = 0.14, TintColor = C(255, 228, 204), Contrast = 0.15, Brightness = 0 },
-			Bloom = { Intensity = 0.4, Threshold = 1.5, Size = 28 },
-			SunRays = { Intensity = 0.18, Spread = 0.75 },
-			Sky = { SunAngularSize = 26 },
-			Clouds = { Color = C(255, 200, 150) },
+			Atmosphere = { Color = C(242, 176, 110), Decay = C(160, 114, 88), Density = 0.34, Offset = 0.22, Glare = 1.3, Haze = 2.3 },
+			ColorCorrection = { Saturation = 0.06, TintColor = C(255, 230, 208), Contrast = 0.14, Brightness = 0 },
+			Bloom = { Intensity = 0.36, Threshold = 1.6, Size = 26 },
+			SunRays = { Intensity = 0.15, Spread = 0.7 },
+			Sky = { SunAngularSize = 24 },
+			Clouds = { Color = C(252, 208, 166) },
 		},
-		{ -- ocaso: sol enorme y rojo-naranja, cielo encendido
+		{ -- ocaso: sol naranja con halo y cielo encendido, pero suave
 			Hour = 18.3,
 			Lighting = {
 				Brightness = 1.5,
 				ExposureCompensation = 0.12,
-				Ambient = C(60, 40, 36),
-				OutdoorAmbient = C(128, 84, 70),
-				ColorShift_Top = C(255, 118, 58),
-				ColorShift_Bottom = C(58, 36, 32),
+				Ambient = C(54, 42, 38),
+				OutdoorAmbient = C(122, 88, 74),
+				ColorShift_Top = C(250, 138, 78),
+				ColorShift_Bottom = C(56, 40, 34),
 			},
-			Atmosphere = { Color = C(255, 120, 62), Decay = C(160, 58, 70), Density = 0.44, Offset = 0.26, Glare = 2.6, Haze = 3.0 },
-			ColorCorrection = { Saturation = 0.24, TintColor = C(255, 214, 198), Contrast = 0.18, Brightness = 0 },
-			Bloom = { Intensity = 0.55, Threshold = 1.1, Size = 30 },
-			SunRays = { Intensity = 0.26, Spread = 0.9 },
-			Sky = { SunAngularSize = 34 },
-			Clouds = { Color = C(255, 140, 100) },
+			Atmosphere = { Color = C(236, 134, 82), Decay = C(136, 66, 68), Density = 0.4, Offset = 0.24, Glare = 1.9, Haze = 2.7 },
+			ColorCorrection = { Saturation = 0.1, TintColor = C(255, 222, 206), Contrast = 0.15, Brightness = 0 },
+			Bloom = { Intensity = 0.46, Threshold = 1.25, Size = 28 },
+			SunRays = { Intensity = 0.19, Spread = 0.75 },
+			Sky = { SunAngularSize = 29 },
+			Clouds = { Color = C(242, 156, 122) },
 		},
-		{ -- resplandor: rosas y morados después de que se mete el sol
+		{ -- resplandor: rosa y morado suaves después de que se mete el sol
 			Hour = 18.9,
 			Lighting = {
 				Brightness = 0.95,
 				ExposureCompensation = 0.12,
-				Ambient = C(50, 38, 54),
-				OutdoorAmbient = C(112, 84, 118),
-				ColorShift_Top = C(210, 110, 150),
-				ColorShift_Bottom = C(34, 24, 36),
+				Ambient = C(46, 40, 52),
+				OutdoorAmbient = C(108, 88, 116),
+				ColorShift_Top = C(194, 122, 150),
+				ColorShift_Bottom = C(30, 24, 34),
 			},
-			Atmosphere = { Color = C(200, 92, 124), Decay = C(80, 40, 80), Density = 0.42, Offset = 0.2, Glare = 0.8, Haze = 2.2 },
-			ColorCorrection = { Saturation = 0.18, TintColor = C(255, 212, 236), Contrast = 0.14, Brightness = 0 },
-			Bloom = { Intensity = 0.5, Threshold = 1.2, Size = 30 },
-			SunRays = { Intensity = 0.06, Spread = 0.7 },
-			Sky = { SunAngularSize = 26 },
-			Clouds = { Color = C(220, 120, 160) },
+			Atmosphere = { Color = C(170, 98, 122), Decay = C(72, 44, 76), Density = 0.4, Offset = 0.2, Glare = 0.6, Haze = 2.0 },
+			ColorCorrection = { Saturation = 0.06, TintColor = C(248, 218, 236), Contrast = 0.11, Brightness = 0 },
+			Bloom = { Intensity = 0.46, Threshold = 1.2, Size = 28 },
+			SunRays = { Intensity = 0.045, Spread = 0.65 },
+			Sky = { SunAngularSize = 24 },
+			Clouds = { Color = C(186, 120, 150) },
 		},
 		{ -- crepúsculo azul
 			Hour = 19.6,
@@ -274,6 +276,9 @@ local Lighting = {
 		-- Titileo de la luz (solo en el cliente, solo fuegos cercanos).
 		FlickerDistance = 160,
 		FlickerAmount = 0.14, -- ±14 % del brillo
+		-- Más allá de esta distancia (más el alcance de cada luz) el cliente quita
+		-- los Fire y PointLight lejanos para subir los FPS de noche. 0 = apagado.
+		CullDistance = 380,
 	},
 }
 
