@@ -1,0 +1,65 @@
+# --- dos xiuhcoatl (serpientes de fuego) con cuerpo en placas, llamas, nudos, cola con cascabel y cabezas abajo
+def arco(r, a0, a1, w, n=40):       # linea curva en coordenadas polares
+    return lambda d: d.line([P(r, a0 + (a1 - a0)*i/n) for i in range(n + 1)], fill=255, width=max(1, int(w*K)), joint='curve')
+for s in (1, -1):
+    def S(a): return s*a
+    a0, a1 = 13.5, 141.0
+    nseg = 14; paso = (a1 - a0)/nseg
+    capa(sector(0.712, 0.918, min(S(a0), S(a1)), max(S(a0), S(a1)), 80), ALTO - 0.08, 5, 'set')
+    capa(arco(0.722, S(a0), S(a1), 9), ALTO, 5, 'max'); capa(arco(0.908, S(a0), S(a1), 9), ALTO, 5, 'max')
+    for i in range(nseg):
+        aa = a0 + i*paso; am = S(aa + paso/2)
+        capa(sector(0.725, 0.905, min(S(aa) - 0.35, S(aa) + 0.35), max(S(aa) - 0.35, S(aa) + 0.35), 4), MEDIO - 0.06, None, 'min')   # junta
+        b = Caja(0.815, am, 0.155)
+        G(b.rect(-0.36, -0.27, 0.36, 0.27), h=ALTO, z=5); hueco(b.rect(-0.29, -0.2, 0.29, 0.2), h=MEDIO - 0.03)
+        for u in (-0.15, 0.15):
+            G(b.elip(u, 0.04, 0.085, 0.085), h=ALTO + 0.02, z=5); hueco(b.elip(u, 0.04, 0.035, 0.035), h=MEDIO)
+        G(b.rect(-0.2, -0.15, 0.2, -0.1), h=ALTO - 0.02, z=5)
+        for u in (-0.4, -0.3, 0.3, 0.4): G(b.elip(u, -0.38, 0.035, 0.035), h=ALTO - 0.02, z=5)          # cuentas
+        nb = Caja(0.815, S(aa + paso), 0.06)                                                             # nudo entre placas
+        if i < nseg - 1:
+            G(nb.rect(-0.18, -0.55, 0.18, 0.55), h=ALTO - 0.02, z=5)
+            for v in (-0.3, 0.0, 0.3): hueco(nb.elip(0, v, 0.08, 0.08), h=MEDIO)
+        # llama doble hacia afuera
+        f = Caja(0.948, am, 0.07)
+        G(f.pol([(-0.45, -0.55), (0.35, -0.55), (0.45, 0.0), (0.2, 0.42), (-0.1, 0.55), (0.05, 0.2), (-0.25, 0.25), (-0.15, -0.05), (-0.45, -0.1)]), h=ALTO - 0.06, z=10)
+        hueco(f.elip(0.12, -0.15, 0.1, 0.12), h=MEDIO - 0.04)
+        # llama chica hacia adentro
+        f2 = Caja(0.688, am, 0.045); G(f2.pol([(-0.45, 0.55), (0.45, 0.55), (0.1, -0.2), (0.0, -0.55), (-0.15, -0.1)]), h=MEDIO + 0.04, z=10)
+    # cola: cascabel de 5 anillos y punta con plumas hacia la fecha
+    for k in range(5):
+        ca, cb = a0 - 1.6 - k*1.15, a0 - 0.65 - k*1.15
+        capa(sector(0.745, 0.885, min(S(ca), S(cb)), max(S(ca), S(cb)), 3), ALTO, 5, 'set')
+    t = Caja(0.815, S(6.6), 0.09, giro=-s*90)
+    G(t.pol([(-0.5, -0.45), (0.5, 0.0), (-0.5, 0.45)]), h=ALTO - 0.04, z=10)
+    # ---------- cabeza ----------
+    def q(r, a): return P(r, 180 - s*a)
+    cab = [q(0.69, 38), q(0.93, 38), q(0.978, 30), q(0.978, 17), q(0.955, 9), q(0.9, 5.2), q(0.84, 4.6), q(0.82, 7.5), q(0.76, 8),
+           q(0.75, 5.0), q(0.70, 5.5), q(0.69, 14)]
+    capa(poly(cab), ALTO - 0.06, 5, 'set')
+    capa(poly([q(0.76, 8), q(0.82, 7.5), q(0.815, 22), q(0.765, 22)]), FONDO, 1, 'set')                  # fauces abiertas
+    capa(arco(0.82, 180 - s*7, 180 - s*24, 7), ALTO, 5, 'max'); capa(arco(0.757, 180 - s*7, 180 - s*24, 7), ALTO, 5, 'max')
+    for k in range(5):                                                                                    # dientes arriba y abajo
+        ak = 9 + k*2.6
+        G(poly([q(0.817, ak), q(0.817, ak + 1.6), q(0.795, ak + 0.8)]), h=ALTO + 0.06, z=6)
+        G(poly([q(0.761, ak + 1.2), q(0.761, ak + 2.8), q(0.781, ak + 2.0)]), h=ALTO + 0.06, z=6)
+    G(poly([q(0.82, 7.6), q(0.83, 9.6), q(0.765, 9.4)]), h=ALTO + 0.08, z=6)                              # colmillo grande
+    # hocico enroscado hacia arriba con estrellas
+    for k in range(3):
+        c = Caja(0.94 - k*0.012, 180 - s*(11 + k*3.2), 0.05)
+        G(c.elip(0, 0, 0.5, 0.5), h=ALTO + 0.02, z=5); hueco(c.elip(0, 0, 0.2, 0.2), h=MEDIO)
+    capa(arco(0.965, 180 - s*8, 180 - s*20, 10), ALTO + 0.04, 5, 'max')
+    # ojo con ceja y orejera
+    e = Caja(0.885, 180 - s*25, 0.075)
+    G(e.elip(0, 0, 0.5, 0.42), h=ALTO + 0.04, z=5); hueco(e.elip(0, 0, 0.3, 0.25), h=MEDIO); G(e.elip(0.05, 0, 0.12, 0.12), h=ALTO, z=5)
+    capa(arco(0.935, 180 - s*20, 180 - s*31, 12), ALTO + 0.06, 5, 'max')
+    o = Caja(0.79, 180 - s*31, 0.07); G(o.elip(0, 0, 0.5, 0.5), h=ALTO, z=6); hueco(o.elip(0, 0, 0.3, 0.3), h=MEDIO); G(o.elip(0, 0, 0.12, 0.12), h=ALTO, z=6)
+    for k in range(4):                                                                                    # placas del craneo
+        pk = Caja(0.955, 180 - s*(22 + k*4), 0.035); G(pk.rect(-0.4, -0.4, 0.4, 0.4), h=ALTO + 0.02, z=5); hueco(pk.elip(0, 0, 0.15, 0.15), h=MEDIO)
+    # rostro humano de perfil saliendo de las fauces (mira al centro de abajo)
+    fc = Caja(0.788, 180 - s*4.0, 0.07, giro=-s*90)
+    G(fc.elip(0, 0, 0.42, 0.5), h=ALTO, z=7)
+    hueco(fc.elip(0.1, 0.12, 0.1, 0.06), h=MEDIO); G(fc.pol([(0.38, 0.05), (0.55, -0.05), (0.38, -0.15)]), h=ALTO, z=7)
+    hueco(fc.rect(0.12, -0.3, 0.38, -0.24), h=MEDIO)
+    G(fc.rect(-0.45, 0.32, 0.4, 0.52), h=ALTO + 0.05, z=7)
+    G(fc.elip(-0.25, -0.05, 0.13, 0.13), h=ALTO + 0.04, z=7); hueco(fc.elip(-0.25, -0.05, 0.05, 0.05), h=MEDIO)
