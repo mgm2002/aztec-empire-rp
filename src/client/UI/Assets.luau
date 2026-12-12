@@ -30,7 +30,7 @@ return {
 	-- Pergamino con botón de cerrar: historia de cada dios junto a los
 	-- ídolos (UI/GodScroll). Archivo: assets/ui/pergamino.png
 	-- Vacío = panel de piedra dibujado por código.
-	Scroll = "",
+	Scroll = "rbxassetid://83056824339894",
 	-- Columna derecha: marco con Tributo/Salario/Inflación y Aprobación
 	-- (assets/ui/marco_imperio.png) y barra con - y + (barra_aprobacion.png).
 	DockFrame = "rbxassetid://90398613785817",
