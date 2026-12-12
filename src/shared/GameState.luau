@@ -18,6 +18,7 @@ GameState.Defaults = {
 	PriceIndex = 1, -- índice de precios (inflación)
 	EmperorUserId = 0, -- 0 = nadie en el trono
 	GodsJoy = 80, -- Felicidad de los Dioses, de 0 a 100
+	GodWanting = "", -- dios que pide ofrenda ahora (Config.Altars.Gods), lo escribe AltarService
 	Reputation = 80, -- Reputación del Imperio, de 0 a 100
 	Approval = 50, -- aprobación del Emperador: promedio de los votos, de 0 a 100
 	ApprovalVoters = 0, -- cuántos jugadores han votado
