@@ -20,6 +20,8 @@
 -- Comandos en Studio:
 --   /casalibre       suelta todas tus casas
 --   /cobrar          cobra ya la renta de tu casa
+--   /foto <letra>    cámara fija a una casa de esa letra sin HUD (fotos del
+--                    menú); /foto solo regresa la cámara normal
 --   /casa 12         te da la casa 12 (sin pagar)
 
 local CollectionService = game:GetService("CollectionService")
@@ -886,6 +888,30 @@ local function onPlayerAdded(player: Player)
 end
 
 local function onDevChat(player: Player, message: string)
+	local letter = string.match(message, "^/foto%s*(%a?)$")
+	if letter then
+		-- Cámara de foto para el menú: apunta a una casa de esa letra (cliente).
+		letter = string.upper(letter)
+		local chosen: Model? = nil
+		for id, house in housesById do
+			if letter ~= "" and HouseRules.Letter(house) == letter
+				and (chosen == nil or id < (chosen:GetAttribute("CasaId") :: number))
+			then
+				chosen = house
+			end
+		end
+		if chosen then
+			pcall(function()
+				player:RequestStreamAroundAsync((chosen :: Model):GetPivot().Position, 5)
+			end)
+			player:SetAttribute("FotoCasa", chosen:GetAttribute("CasaId"))
+			print(`[Dev] /foto {letter}: {chosen.Name}`)
+		else
+			player:SetAttribute("FotoCasa", nil)
+			print("[Dev] /foto: cámara normal")
+		end
+		return
+	end
 	if message == "/casalibre" then
 		releaseAll(player)
 		print(`[Dev] /casalibre: {player.Name} ya no tiene casas`)
@@ -968,7 +994,7 @@ function HouseService.Start()
 		for _, player in Players:GetPlayers() do
 			hook(player)
 		end
-		print("[Dev] Casas: /casa <n>, /casalibre, /cobrar")
+		print("[Dev] Casas: /casa <n>, /casalibre, /cobrar, /foto <letra>")
 	end
 
 	loop()

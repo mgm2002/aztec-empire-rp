@@ -17,6 +17,7 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local StarterGui = game:GetService("StarterGui")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
@@ -1205,9 +1206,66 @@ local function watchHouse(house: Instance)
 	end
 end
 
+---------------------------------------------------------------- fotos (Studio)
+
+-- /foto <letra> (solo Studio, HouseService) pone el atributo FotoCasa: la
+-- cámara se queda fija viendo esa casa y se esconde el HUD para tomar la foto
+-- del menú. /foto solo lo regresa todo.
+local photoHidden: { ScreenGui } = {}
+
+local function photoCamera()
+	local camera = Workspace.CurrentCamera
+	local id = player:GetAttribute("FotoCasa")
+	if type(id) ~= "number" then
+		camera.CameraType = Enum.CameraType.Custom
+		for _, screen in photoHidden do
+			screen.Enabled = true
+		end
+		table.clear(photoHidden)
+		pcall(function()
+			StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.All, true)
+		end)
+		return
+	end
+	local casas = Workspace:FindFirstChild("Casas")
+	local house: Instance? = nil
+	for _ = 1, 20 do
+		for _, child in (if casas then casas:GetChildren() else {}) do
+			if child:GetAttribute("CasaId") == id then
+				house = child
+			end
+		end
+		if house then
+			break
+		end
+		task.wait(0.25)
+	end
+	if not (house and house:IsA("Model")) then
+		return
+	end
+	for _, screen in player:WaitForChild("PlayerGui"):GetChildren() do
+		if screen:IsA("ScreenGui") and screen.Enabled then
+			screen.Enabled = false
+			table.insert(photoHidden, screen)
+		end
+	end
+	pcall(function()
+		StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.All, false)
+	end)
+	local box, size = house:GetBoundingBox()
+	local pivot = house:GetPivot()
+	local d = math.max(size.X, size.Z) * 0.95
+	local from = box.Position + pivot.LookVector * d + pivot.RightVector * d * 0.55 + Vector3.new(0, d * 0.55, 0)
+	camera.CameraType = Enum.CameraType.Scriptable
+	camera.CFrame = CFrame.lookAt(from, box.Position - Vector3.new(0, size.Y * 0.15, 0))
+end
+
 ---------------------------------------------------------------- arranque
 
 function HouseController.Start()
+	player:GetAttributeChangedSignal("FotoCasa"):Connect(function()
+		task.spawn(photoCamera)
+	end)
 	infoFolder = ReplicatedStorage:WaitForChild("CasasInfo", 60)
 	if infoFolder then
 		local function watchInfo(info: Instance)
