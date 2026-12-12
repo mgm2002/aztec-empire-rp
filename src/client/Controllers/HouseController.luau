@@ -34,6 +34,7 @@ local Theme = require(script.Parent.Parent.UI.Theme)
 
 local make = Kit.make
 local Houses = Config.Houses
+local Needs = Config.Needs
 
 local HouseController = {}
 
@@ -43,6 +44,10 @@ local PHOTO = 62
 local FURNITURE_TAG = "MuebleInteractivo"
 local RED = Color3.fromRGB(122, 42, 34)
 local MARK_SECONDS = 120
+
+-- Tras comprar o rentar, el menú pasa solo a "Mi casa" (y así no queda otro
+-- botón de Comprar bajo el ratón).
+local switchToMine = false
 
 local player = Players.LocalPlayer
 local infoFolder: Instance? = nil
@@ -500,6 +505,7 @@ local function searchRow(order: number, info: Instance)
 	end
 	if buyable then
 		local b = textButton(Strings.Get("HOUSE_BTN_BUY"), Theme.GoldDark, UDim2.new(), function()
+			switchToMine = true
 			request("comprar", { casa = id })
 		end)
 		b.LayoutOrder = 2
@@ -507,6 +513,7 @@ local function searchRow(order: number, info: Instance)
 	end
 	if rentable then
 		local r = textButton(Strings.Get("HOUSE_BTN_RENT"), Theme.TurquoiseDark, UDim2.new(), function()
+			switchToMine = true
 			request("rentar", { casa = id })
 		end)
 		r.LayoutOrder = 3
@@ -789,7 +796,8 @@ local function buildMine()
 		}
 		if mode == "renta" then
 			table.insert(items, { key = Strings.Get("HOUSE_BTN_BUY_IT", { price = priceOf(info) }), color = Theme.GoldDark, onClick = function()
-				request("comprar", { casa = id })
+				switchToMine = true
+			request("comprar", { casa = id })
 			end })
 		end
 		local made = buttonRow(nextOrder(), items)
@@ -831,16 +839,20 @@ local function buildMine()
 		sectionTitle(nextOrder(), Strings.Get("HOUSE_KEYS", { n = #keys, max = Houses.MaxKeys }))
 		for _, userId in keys do
 			local keyRow = rowFrame(nextOrder(), 34)
-			text(keyRow, nameOf(userId), UDim2.fromOffset(12, 0), UDim2.new(0.4, 0, 1, 0), { TextSize = 14 })
-			text(keyRow, Strings.Get("HOUSE_KEY_FARM"), UDim2.new(0.4, 0, 0, 0), UDim2.new(0.32, 0, 1, 0), {
-				TextColor3 = Theme.TextDim,
-				TextSize = 13,
-				TextXAlignment = Enum.TextXAlignment.Right,
-			})
-			local farm = HouseRules.KeyCanFarm(info, userId)
-			toggle(keyRow, farm, UDim2.new(0.84, -6, 0.5, 0), function()
-				request("llaveSiembra", { casa = id, userId = userId, on = not farm })
-			end)
+			text(keyRow, nameOf(userId), UDim2.fromOffset(12, 0), UDim2.new(0.28, -12, 1, 0), { TextSize = 14 })
+			-- Permisos de la llave: sembrar en los sembríos y comer de la casa.
+			local function permission(labelKey: string, x: number, on: boolean, op: string)
+				text(keyRow, Strings.Get(labelKey), UDim2.new(x - 0.12, 0, 0, 0), UDim2.new(0.12, -6, 1, 0), {
+					TextColor3 = Theme.TextDim,
+					TextSize = 13,
+					TextXAlignment = Enum.TextXAlignment.Right,
+				})
+				toggle(keyRow, on, UDim2.new(x, 70, 0.5, 0), function()
+					request(op, { casa = id, userId = userId, on = not on })
+				end)
+			end
+			permission("HOUSE_KEY_FARM", 0.4, HouseRules.KeyCanFarm(info, userId), "llaveSiembra")
+			permission("HOUSE_KEY_EAT", 0.62, HouseRules.KeyCanEat(info, userId), "llaveComida")
 			local remove = textButton(Strings.Get("HOUSE_BTN_REMOVE_KEY"), RED, UDim2.new(0.15, -10, 0, 24), function()
 				request("quitarLlave", { casa = id, userId = userId })
 			end)
@@ -1089,6 +1101,10 @@ function HouseController.Refresh()
 		return
 	end
 	-- Al redibujar la misma pestaña se queda donde ibas en la lista.
+	if switchToMine and tab == "buscar" and residence() then
+		switchToMine = false
+		tab = "mia"
+	end
 	local keep = if shownTab == tab then frame.CanvasPosition else Vector2.zero
 	shownTab = tab
 	setTabLook()
@@ -1134,12 +1150,23 @@ end
 -- Muebles y petates de casas ajenas: se apagan solo para este jugador.
 local disabledByUs: { [ProximityPrompt]: boolean } = {}
 
+-- Muebles con comida o bebida (Config.Needs): piden permiso de comer.
+local function isFood(point: Instance): boolean
+	local model = point:FindFirstAncestorOfClass("Model")
+	local kind = point:GetAttribute("Tipo")
+	local effects = (model and Needs.Furniture.ByModel[model.Name])
+		or (type(kind) == "string" and Needs.Furniture.ByType[kind])
+		or nil
+	return effects ~= nil and (effects.Hunger ~= nil or effects.Thirst ~= nil)
+end
+
 local function applyFurniture(point: Instance)
 	local house = HouseRules.HouseOf(point)
 	if not house then
 		return
 	end
 	local allowed = HouseRules.CanEnter(house, player.UserId)
+		and (not isFood(point) or HouseRules.CanEat(house, player.UserId))
 	for _, prompt in point:GetDescendants() do
 		if prompt:IsA("ProximityPrompt") then
 			if not allowed and prompt.Enabled then
@@ -1171,7 +1198,7 @@ local function applyHouseFurniture(house: Instance)
 end
 
 local function watchHouse(house: Instance)
-	for _, name in { "OwnerUserId", "Llaves", "AbiertaTodos" } do
+	for _, name in { "OwnerUserId", "Llaves", "LlavesComida", "AbiertaTodos" } do
 		house:GetAttributeChangedSignal(name):Connect(function()
 			applyHouseFurniture(house)
 		end)

@@ -291,6 +291,13 @@ function canUseInHouse(player: Player, point: Instance): boolean
 	return house == nil or HouseRules.CanEnter(house, player.UserId)
 end
 
+-- Comer o beber de un mueble de una casa: el dueño, llaves con permiso de
+-- comer o casa abierta para todos (HouseRules.CanEat).
+local function canEatInHouse(player: Player, point: Instance): boolean
+	local house = HouseRules.HouseOf(point)
+	return house == nil or HouseRules.CanEat(house, player.UserId)
+end
+
 local function tickPlayer(player: Player, state: LifeState, dt: number)
 	adoptExternal(player, state)
 	local humanoid = getHumanoid(player)
@@ -446,6 +453,11 @@ local function onFurnitureUsed(player: Player, point: Instance)
 		or (type(kind) == "string" and Needs.Furniture.ByType[kind])
 		or nil
 	if not effects then
+		return
+	end
+	local food = effects :: { [string]: number }
+	if (food.Hunger or food.Thirst) and not canEatInHouse(player, point) then
+		notify(player, "HOUSE_NO_EAT")
 		return
 	end
 	local now = os.clock()

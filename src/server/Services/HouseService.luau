@@ -50,13 +50,13 @@ local PLOT_TAG = Config.Agriculture.Plot.Tag
 -- Atributos de la casa que se copian a CasasInfo.
 local MIRRORED = {
 	"CasaId", "Plantilla", "Chinampa", "OwnerUserId", "OwnerName", "TitularUserId", "TitularName",
-	"Modo", "RentaElite", "EnRenta", "ProximoCobro", "Deuda", "Llaves", "LlavesSiembra", "AbiertaTodos",
+	"Modo", "RentaElite", "EnRenta", "ProximoCobro", "Deuda", "Llaves", "LlavesSiembra", "LlavesComida", "AbiertaTodos",
 	"Residencia", "NumSembrios", "SembriosVacios", "SembriosCreciendo", "SembriosListos",
 }
 -- Lo que se borra cuando la casa queda libre.
 local DYNAMIC = {
 	"OwnerUserId", "OwnerName", "TitularUserId", "TitularName", "Modo", "RentaElite", "EnRenta",
-	"ProximoCobro", "Deuda", "Llaves", "LlavesSiembra", "AbiertaTodos",
+	"ProximoCobro", "Deuda", "Llaves", "LlavesSiembra", "LlavesComida", "AbiertaTodos",
 	"SembriosVacios", "SembriosCreciendo", "SembriosListos",
 }
 
@@ -243,7 +243,7 @@ local function updateSign(house: Model)
 			billboard.StudsOffsetWorldSpace = Vector3.new(0, Houses.Sign.Height, 0)
 			billboard.MaxDistance = Houses.Sign.MaxDistance
 			billboard.LightInfluence = 0
-			billboard.AlwaysOnTop = false
+			billboard.AlwaysOnTop = true -- que el muro o el techo no lo tapen
 			local label = Instance.new("TextLabel")
 			label.Name = "Texto"
 			label.BackgroundColor3 = Color3.fromRGB(28, 28, 30)
@@ -341,7 +341,7 @@ local function releaseAll(player: Player)
 			dropTitle(house)
 		end
 		-- Sus llaves en otras casas también se borran.
-		for _, attr in { "Llaves", "LlavesSiembra" } do
+		for _, attr in { "Llaves", "LlavesSiembra", "LlavesComida" } do
 			local ids = HouseRules.ParseIds(house:GetAttribute(attr))
 			local index = table.find(ids, player.UserId)
 			if index then
@@ -535,7 +535,7 @@ local function removeKey(player: Player, house: Model, targetId: any)
 	if HouseRules.Owner(house) ~= player.UserId or type(targetId) ~= "number" then
 		return
 	end
-	for _, attr in { "Llaves", "LlavesSiembra" } do
+	for _, attr in { "Llaves", "LlavesSiembra", "LlavesComida" } do
 		local ids = HouseRules.ParseIds(house:GetAttribute(attr))
 		local index = table.find(ids, targetId)
 		if index then
@@ -549,21 +549,22 @@ local function removeKey(player: Player, house: Model, targetId: any)
 	end
 end
 
-local function setKeyFarm(player: Player, house: Model, targetId: any, on: any)
+-- Permisos de cada llave: sembrar (LlavesSiembra) y comer (LlavesComida).
+local function setKeyPermission(player: Player, house: Model, attr: string, targetId: any, on: any)
 	if HouseRules.Owner(house) ~= player.UserId or type(targetId) ~= "number" then
 		return
 	end
 	if not HouseRules.HasKey(house, targetId) then
 		return
 	end
-	local ids = HouseRules.ParseIds(house:GetAttribute("LlavesSiembra"))
+	local ids = HouseRules.ParseIds(house:GetAttribute(attr))
 	local index = table.find(ids, targetId)
 	if on == true and not index then
 		table.insert(ids, targetId)
 	elseif on ~= true and index then
 		table.remove(ids, index)
 	end
-	setKeys(house, "LlavesSiembra", ids)
+	setKeys(house, attr, ids)
 end
 
 local function playersInside(house: Model): { Player }
@@ -712,7 +713,9 @@ local function onAction(player: Player, data: any)
 	elseif op == "quitarLlave" then
 		removeKey(player, house, data.userId)
 	elseif op == "llaveSiembra" then
-		setKeyFarm(player, house, data.userId, data.on)
+		setKeyPermission(player, house, "LlavesSiembra", data.userId, data.on)
+	elseif op == "llaveComida" then
+		setKeyPermission(player, house, "LlavesComida", data.userId, data.on)
 	elseif op == "abierta" then
 		if HouseRules.Owner(house) == player.UserId then
 			set(house, "AbiertaTodos", if data.on == true then true else nil)

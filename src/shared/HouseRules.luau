@@ -16,6 +16,7 @@
 --   ProximoCobro    hora del servidor del siguiente cobro de renta
 --   Llaves          "123,456": UserIds con llave
 --   LlavesSiembra   "123": de ellos, los que pueden sembrar
+--   LlavesComida    "123": de ellos, los que pueden comer de la casa
 --   AbiertaTodos    true = cualquiera abre la puerta y usa los muebles
 --   Residencia      "Noble" en las residencias del recinto
 
@@ -86,6 +87,10 @@ function HouseRules.KeyCanFarm(house: Instance, userId: number): boolean
 	return table.find(parseIds(house:GetAttribute("LlavesSiembra")), userId) ~= nil
 end
 
+function HouseRules.KeyCanEat(house: Instance, userId: number): boolean
+	return table.find(parseIds(house:GetAttribute("LlavesComida")), userId) ~= nil
+end
+
 -- Puede abrir la puerta y usar los muebles y petates.
 function HouseRules.CanEnter(house: Instance, userId: number): boolean
 	local owner = HouseRules.Owner(house)
@@ -102,6 +107,17 @@ function HouseRules.CanFarm(house: Instance, userId: number): boolean
 		return false
 	end
 	return owner == userId or (HouseRules.HasKey(house, userId) and HouseRules.KeyCanFarm(house, userId))
+end
+
+-- Puede comer y beber de los muebles con comida de la casa (mesas, charolas,
+-- jarras). El dueño siempre; las llaves solo con permiso de comer; si la
+-- casa está "abierta para todos" (fiesta, tienda), cualquiera.
+function HouseRules.CanEat(house: Instance, userId: number): boolean
+	local owner = HouseRules.Owner(house)
+	if owner == nil or owner == userId or house:GetAttribute("AbiertaTodos") == true then
+		return true
+	end
+	return HouseRules.HasKey(house, userId) and HouseRules.KeyCanEat(house, userId)
 end
 
 -- La carpeta Workspace.Casas (o nil).
