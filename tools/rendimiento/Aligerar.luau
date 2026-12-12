@@ -119,7 +119,7 @@ local function mapa()
 		local r = leer(id, false)
 		if r and porCaras[r.caras] then
 			local ro = leer(id, true)
-			local mejor, mejorP = nil, 0
+			local mejor, mejorP, segP = nil, 0, 0
 			for _, t in ipairs(porCaras[r.caras]) do
 				local rt = leer(t.MeshId, true)
 				local tot, igual = 0, 0
@@ -128,13 +128,14 @@ local function mapa()
 					if ro.firma[kk] == uv then igual += 1 end
 				end
 				local pct = tot > 0 and igual / tot or 0
-				if pct > mejorP then mejor, mejorP = t, pct end
+				if pct > mejorP then mejor, mejorP, segP = t, pct, mejorP elseif pct > segP then segP = pct end
 			end
-			if mejor and mejorP > 0.9 then
+			-- la variante correcta coincide casi toda (las diferencias son redondeos); las otras casi nada
+			if mejor and mejorP > 0.5 and mejorP - segP > 0.3 then
 				M[id] = mejor
-				log(string.format("%s (%d copias, %d tris) -> %s  coincide %.0f%%", id, n, r.caras, mejor.Name, mejorP * 100))
+				log(string.format("%s (%d copias, %d tris) -> %s  coincide %.0f%% (otra %.0f%%)", id, n, r.caras, mejor.Name, mejorP * 100, segP * 100))
 			else
-				log(string.format("%s (%d copias, %d tris) SIN pareja (mejor %.0f%%)", id, n, r.caras, mejorP * 100))
+				log(string.format("%s (%d copias, %d tris) SIN pareja (mejor %.0f%%, otra %.0f%%)", id, n, r.caras, mejorP * 100, segP * 100))
 			end
 		end
 	end
