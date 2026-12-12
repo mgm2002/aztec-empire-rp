@@ -42,13 +42,19 @@ log("marcadores:", #lista)
 
 -- linea norte-sur del Templo Mayor: promedio Z de las cabezas de serpiente (Z bajo = norte = Tlaloc)
 local zs, nz = 0, 0
-for _, p in ipairs(lista) do if p.Name:match("^Marca_cabeza_serpiente") then zs += p.Position.Z; nz += 1 end end
+for _, p in ipairs(lista) do
+	local n = p.Name
+	if n:match("^Marca_cabeza_serpiente_plat_sup") or n:match("^Marca_cabeza_serpiente_cen") or n:match("^Marca_cabeza_serpiente_ext") then
+		zs += p.Position.Z; nz += 1
+	end
+end
 local ZMID = nz > 0 and zs / nz or 544.5
 log(string.format("ZMID (linea Tlaloc|Huitzilopochtli) = %.1f con %d cabezas", ZMID, nz))
 -- plaza entre la Casa de Aguilas (norte) y la de Jaguares (sur)
 local function asignar(p)
 	local n, z = p.Name, p.Position.Z
 	local norte = z < ZMID
+	if n:match("^Marca_cabeza_serpiente_embarcadero") then return "Cabeza_Serpiente_Tlaloc", "X+" end
 	if n:match("^Marca_cabeza_serpiente") then return norte and "Cabeza_Serpiente_Tlaloc" or "Cabeza_Serpiente_Huitzilopochtli", "X-" end
 	if n:match("^Marca_medallon") then return norte and "Medallon_Tlaloc" or "Medallon_Solar", "X-" end
 	if n == "Marca_chac_mool" then return "Chac_Mool", "X-" end
@@ -62,12 +68,15 @@ local function asignar(p)
 	if n == "TQ_Marca_idolo_Ehecatl" then return "Idolo_Ehecatl", "X+", "Quetzalcoatl" end
 	if n == "TQ_Marca_portada_serpiente" then return "Portada_Serpiente", "X+" end
 	if n == "CM_Marca_idolo_oratorio" then return "Quetzalcoatl_Enroscado", "Z+", "Serpiente" end
-	-- casas de guerreros: por edificio (norte = Aguilas, sur = Jaguares), miran a la plaza
-	if n:match("cabeza_aguila") or n:match("cabeza_jaguar") then
-		return norte and "Cabeza_Aguila" or "Cabeza_Jaguar", norte and "Z+" or "Z-"
+	-- casas de guerreros: RA_ = Casa de Aguilas, RJ_ = Casa de Jaguares; miran a la plaza (hacia ZMID)
+	local mira = norte and "Z+" or "Z-"
+	if n:match("^RA_") then
+		if n:match("idolo") then return "Guerrero_Aguila", mira, "Guerrero" end
+		return "Cabeza_Aguila", mira
 	end
-	if n:match("^R[AJ]_Marca_idolo") then
-		return norte and "Guerrero_Aguila" or "Jaguar_Monumental", norte and "Z+" or "Z-", "Guerrero"
+	if n:match("^RJ_") then
+		if n:match("idolo") then return "Jaguar_Monumental", mira, "Guerrero" end
+		return "Cabeza_Jaguar", mira
 	end
 	return nil
 end
@@ -132,6 +141,7 @@ for nombre, m in pairs(plant) do
 		local vieja = pf:FindFirstChild(nombre); if vieja then vieja:Destroy() end
 		m.Name = nombre; m.Anchored = true; m.Size = DATOS[nombre].tam
 		m.CollisionFidelity = Enum.CollisionFidelity.Box
+		m.RenderFidelity = Enum.RenderFidelity.Automatic
 		m.Parent = pf
 	end
 end
