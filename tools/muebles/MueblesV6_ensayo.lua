@@ -597,7 +597,7 @@ if d:IsA("Seat") or (d.Name == "Interaccion" and d:IsA("Folder")) then d:Destroy
 end
 if not cfg then return 0 end
 local piv = m:GetPivot()
-local f, der = piv.LookVector, piv.RightVector
+local f, der = -piv.LookVector, piv.RightVector   -- el frente visual de los muebles de lujo es su -LookVector
 local fol = Instance.new("Folder"); fol.Name = "Interaccion"; fol.Parent = m
 local ancho = cfg[5] * k
 for i = 1, cfg[2] do
@@ -610,7 +610,7 @@ p.CFrame = CFrame.fromMatrix(base + f * 0.3 - Vector3.yAxis * 0.12, f:Cross(Vect
 else
 p = Instance.new("Part"); p.Name = "Punto_" .. i; p.Size = Vector3.new(1.6, 0.2, 1.6)
 if cfg[4] == "acostado" then
-p.CFrame = CFrame.fromMatrix(base - Vector3.yAxis * 0.1, der, Vector3.yAxis, f)
+p.CFrame = CFrame.fromMatrix(base - Vector3.yAxis * 0.1, der, Vector3.yAxis, -f)
 else
 p.CFrame = CFrame.fromMatrix(base - Vector3.yAxis * 0.1, f:Cross(Vector3.yAxis), Vector3.yAxis, -f)
 end
