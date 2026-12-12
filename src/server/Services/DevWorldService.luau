@@ -5,8 +5,9 @@
 --   /hora 18            mueve el reloj a las 18:00 (no cumple años)
 --   /año                adelanta al siguiente año: todos cumplen uno
 --   /fecha              imprime la hora, el día y el año aztecas
---   /clima Lluvia       el clima de hoy pasa a ser ese día (Despejado, Lluvia, Tormenta,
---                       Neblina, Granizo, Nieve, Tolvanera, Sequia, Inundacion, Eclipse, Terremoto)
+--   /clima Lluvia       ese clima empieza ya y luego sigue variable (Despejado, MedioNublado,
+--                       Nublado, Llovizna, Lluvia, Tormenta, Neblina, Granizo, Nieve, Tolvanera,
+--                       Variable) o castigo de todo el día (Sequia, Inundacion, Eclipse, Terremoto)
 --   /temblor            una sacudida ahora
 --   /enfermar  /curar   enferma o cura a quien lo escribe
 --   /salario 5          fija el salario (0 a 25)

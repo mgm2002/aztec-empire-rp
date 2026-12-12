@@ -1,14 +1,17 @@
 --!strict
 -- WeatherService: clima del Valle de México (ver Config.Weather).
 --
--- Cada amanecer elige el tipo de día y arma un plan por horas, por ejemplo
--- un día de lluvia: despejado en la mañana, nubes al mediodía, aguacero en
--- la tarde y cielo limpio en la noche. El clima de cada momento queda en
+-- Cada amanecer arma el plan del día por horas. En un día normal el clima es
+-- variable (Config.Weather.Variable): cambia cada 1.5 a 4 horas al azar, de
+-- despejado a medio nublado, a nublado, a llovizna... y sigue desde donde se
+-- quedó el día anterior, así nunca da un salto. Con los dioses enojados el
+-- día puede ser un castigo. El clima de cada momento queda en
 -- GameState.Weather y los clientes lo dibujan (WeatherController).
 --
 --   WeatherService.GetWeather()          --> "Lluvia"
 --   WeatherService.GetNeedRate("Thirst") --> 1.6 en sequía (lo usa LifeService)
---   WeatherService.ForceDay("Sequia")    --> cambia el plan del día (pruebas)
+--   WeatherService.ForceDay("Lluvia")    --> ese clima ya, luego sigue variable (pruebas)
+--   WeatherService.ForceDay("Sequia")    --> castigo de todo el día (pruebas)
 --   WeatherService.Quake()               --> una sacudida ahora (pruebas)
 --
 -- Con la Felicidad de los Dioses (GameState.GodsJoy) baja llegan los
@@ -76,47 +79,10 @@ local function pickWeighted(weights: { [string]: number }): string
 end
 
 -- Horas del plan: 0 = inicio del día (5:00), 7 = mediodía, 13 = anochecer (18:00).
-local function makePlan(kind: string): { Segment }
-	if kind == "Lluvia" or kind == "Tormenta" then
-		local start = between(7, 9.5) -- aguacero entre las 12:00 y las 14:30
-		local finish = start + between(2, 3.5)
-		return {
-			{ From = 0, State = "Despejado" },
-			{ From = start - 1.5, State = "Nublado" },
-			{ From = start, State = kind },
-			{ From = finish, State = "Nublado" },
-			{ From = math.max(finish + 1.5, 15), State = "Despejado" },
-		}
-	elseif kind == "Neblina" then
-		return {
-			{ From = 0, State = "Neblina" },
-			{ From = between(3, 4.5), State = "Despejado" },
-		}
-	elseif kind == "Granizo" then
-		local start = between(7, 9)
-		return {
-			{ From = 0, State = "Despejado" },
-			{ From = start - 1.5, State = "Nublado" },
-			{ From = start, State = "Granizo" },
-			{ From = start + between(0.6, 1), State = "Lluvia" },
-			{ From = start + 2.2, State = "Nublado" },
-			{ From = 15, State = "Despejado" },
-		}
-	elseif kind == "Nieve" then
-		return {
-			{ From = 0, State = "Nublado" },
-			{ From = 0.5, State = "Nieve" },
-			{ From = between(3, 4.5), State = "Nublado" },
-			{ From = 8, State = "Despejado" },
-		}
-	elseif kind == "Tolvanera" then
-		local start = between(6, 8)
-		return {
-			{ From = 0, State = "Despejado" },
-			{ From = start, State = "Tolvanera" },
-			{ From = start + between(1.5, 2.5), State = "Despejado" },
-		}
-	elseif kind == "Sequia" then
+
+-- Castigos de los dioses (Terremoto usa el clima variable y suma sacudidas).
+local function makeOmenPlan(kind: string): { Segment }
+	if kind == "Sequia" then
 		return { { From = 0, State = "Sequia" } }
 	elseif kind == "Inundacion" then
 		return {
@@ -130,7 +96,57 @@ local function makePlan(kind: string): { Segment }
 			{ From = 8.2, State = "Despejado" },
 		}
 	end
-	return { { From = 0, State = "Despejado" } } -- "Despejado" y "Terremoto"
+	return { { From = 0, State = "Despejado" } }
+end
+
+local function clockBetween(clock: number, range: { number }): boolean
+	return clock >= range[1] and clock < range[2]
+end
+
+-- Siguiente clima al azar según el de ahora, la hora y la humedad del día.
+local function nextState(from: string, hour: number, wetness: number): string
+	local variable = Weather.Variable
+	local options = variable.Next[from] or variable.Next.Despejado
+	local clock = (hour + DAY_START) % 24
+	local afternoon = clockBetween(clock, variable.Afternoon)
+	local weights: { [string]: number } = {}
+	local any = false
+	for name, weight in options do
+		if variable.Wet[name] then
+			weight *= wetness
+			if afternoon then
+				weight *= variable.Afternoon[3]
+			end
+		end
+		local only = variable.OnlyBetween[name]
+		if only and not clockBetween(clock, only) then
+			weight = 0
+		end
+		if weight > 0 then
+			weights[name] = weight
+			any = true
+		end
+	end
+	return if any then pickWeighted(weights) else "Despejado"
+end
+
+-- Plan variable desde la hora `from` (desde el amanecer) hasta el siguiente
+-- amanecer, empezando con `first`.
+local function makeVariablePlan(first: string, from: number): { Segment }
+	local variable = Weather.Variable
+	local wetness = between(variable.Wetness[1], variable.Wetness[2])
+	local segments: { Segment } = {}
+	if from > 0 then
+		table.insert(segments, { From = 0, State = first })
+	end
+	local state, hour = first, from
+	while hour < 24 do
+		table.insert(segments, { From = hour, State = state })
+		local range = if variable.Short[state] then variable.ShortHours else variable.Hours
+		hour += between(range[1], range[2])
+		state = nextState(state, hour, wetness)
+	end
+	return segments
 end
 
 local function chooseDay(): string
@@ -138,22 +154,29 @@ local function chooseDay(): string
 	if type(joy) == "number" and joy < Weather.OmenBelow and random:NextNumber() < Weather.OmenChance then
 		return pickWeighted(Weather.Omens)
 	end
-	if random:NextNumber() < Weather.RareChance then
-		return pickWeighted(Weather.Rare)
-	end
-	return if random:NextNumber() < Weather.RainDayChance then "Lluvia" else "Despejado"
+	return "Variable"
 end
 
 local function sinceDawn(): number
 	return (Clock.GetHours() - DAY_START) % 24
 end
 
-local function setPlan(kind: string)
-	plan = makePlan(kind)
+-- kind: "Variable", un castigo de Weather.Omens o un clima de Weather.Looks
+-- (ese clima primero y luego variable). Con startNow el plan arranca ya.
+local function setPlan(kind: string, startNow: boolean?)
+	local now = sinceDawn()
+	if Weather.Omens[kind] and kind ~= "Terremoto" then
+		plan = makeOmenPlan(kind)
+	else
+		-- Sigue desde el clima de ahora (si venía de un castigo, despejado).
+		local first = if Weather.Looks[kind] then kind
+			elseif Weather.Variable.Next[current] then current
+			else "Despejado"
+		plan = makeVariablePlan(first, if startNow then now else 0)
+	end
 	quakes = {}
 	if kind == "Terremoto" then
 		local count = random:NextInteger(Weather.Quake.Count[1], Weather.Quake.Count[2])
-		local now = sinceDawn()
 		for _ = 1, count do
 			table.insert(quakes, between(math.min(now + 0.5, 12), 13)) -- de día
 		end
@@ -213,14 +236,13 @@ function WeatherService.GetNeedRate(stat: string): number
 end
 
 function WeatherService.ForceDay(kind: string): boolean
-	if kind ~= "Despejado" and kind ~= "Lluvia" and kind ~= "Terremoto" and not Weather.Looks[kind] then
+	if kind ~= "Variable" and not Weather.Omens[kind] and not Weather.Looks[kind] then
 		return false
 	end
 	planDay = Clock.GetDay()
-	setPlan(kind)
-	-- Para probar: que el clima empiece ya, sin esperar su hora.
-	if kind ~= "Terremoto" and kind ~= "Despejado" then
-		-- Se recorre el plan para que ese clima empiece ahora y dure lo mismo.
+	setPlan(kind, true)
+	-- Para probar: que el castigo empiece ya, sin esperar su hora.
+	if Weather.Omens[kind] and kind ~= "Terremoto" then
 		local hour = sinceDawn()
 		local first: number? = nil
 		for index, segment in plan do
@@ -234,8 +256,6 @@ function WeatherService.ForceDay(kind: string): boolean
 			for index = first, #plan do
 				plan[index].From += delta
 			end
-		else
-			plan = { { From = 0, State = kind } }
 		end
 	end
 	update()
@@ -256,9 +276,9 @@ end
 -- Ciclo de vida -------------------------------------------------------------
 
 function WeatherService.Start()
-	-- El primer día de un servidor nuevo siempre es tranquilo.
+	-- Un servidor nuevo empieza despejado y de ahí el clima varía.
 	planDay = Clock.GetDay()
-	setPlan("Despejado")
+	setPlan("Despejado", true)
 	TimeService.NewDay:Connect(function()
 		update()
 	end)
