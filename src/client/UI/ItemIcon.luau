@@ -47,7 +47,10 @@ function ItemIcon.new(parent: GuiObject): Icon
 			return
 		end
 		local copy = template:Clone()
-		copy.CFrame = CFrame.new()
+		-- Las piezas largas (la coa) se ven en diagonal para que llenen la casilla.
+		local size = copy.Size
+		local long = size.Y > 2.5 * math.max(size.X, size.Z)
+		copy.CFrame = if long then CFrame.Angles(0, 0, math.rad(-40)) else CFrame.new()
 		copy.Parent = frame
 		piece = copy
 		-- Encuadre: de frente y un poco desde arriba, a la distancia que
