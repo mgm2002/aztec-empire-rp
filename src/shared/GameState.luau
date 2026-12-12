@@ -30,6 +30,12 @@ GameState.Defaults = {
 	GraneroFrijol = 0,
 	GraneroCalabaza = 0,
 	GraneroChile = 0,
+	-- Costales que el Granero compró y aún no se muelen.
+	GraneroCrudoMaiz = 0,
+	GraneroCrudoFrijol = 0,
+	GraneroCrudoCalabaza = 0,
+	GraneroCrudoChile = 0,
+	GraneroEncargado = "", -- nombre del Encargado del Granero ("" = nadie)
 }
 
 local FOLDER_NAME = "GameState"

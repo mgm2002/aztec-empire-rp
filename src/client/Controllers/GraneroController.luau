@@ -198,6 +198,41 @@ local function build(): ScreenGui
 		return order
 	end
 
+	-- Encargado ----------------------------------------------------------
+	local jobLine = row(body, nextOrder(), 34)
+	local jobLabel = Kit.label({
+		Size = UDim2.fromScale(1, 1),
+		Text = "",
+		TextColor3 = Theme.Gold,
+		TextSize = 13,
+		TextWrapped = true,
+		ZIndex = 3,
+	})
+	jobLabel.Parent = jobLine
+	local leaveButton = button(jobLine, Strings.Get("GRANERO_JOB_LEAVE"), 0.76, 0.24, function()
+		Remotes.Get("RequestAction"):FireServer("Granero", { op = "dejar" })
+	end)
+	table.insert(refreshers, function()
+		local mine = player:GetAttribute("EncargadoGranero") == true
+		leaveButton.Visible = mine
+		jobLabel.Size = if mine then UDim2.fromScale(0.74, 1) else UDim2.fromScale(1, 1)
+		local job = Agriculture.Granero.Encargado
+		local name = GameState.Get("GraneroEncargado") or ""
+		if name ~= "" then
+			local raw = 0
+			for _, crop in Agriculture.Crops do
+				raw += GameState.Get("GraneroCrudo" .. crop.Id) or 0
+			end
+			jobLabel.Text = Strings.Get("GRANERO_JOB_LINE", { name = name, raw = raw })
+		else
+			jobLabel.Text = Strings.Get("GRANERO_NO_JOB_LINE", {
+				auto = Agriculture.Granero.AutoSacksPerMinute,
+				pay = job.PayPerSack,
+				percent = math.floor(job.Commission * 100 + 0.5),
+			})
+		end
+	end)
+
 	-- Cultivos -----------------------------------------------------------
 	sectionTitle(body, nextOrder(), "GRANERO_CROPS")
 	local header = row(body, nextOrder(), 20)
@@ -235,9 +270,11 @@ local function build(): ScreenGui
 			local tax = GameState.Get("Tax") or 0
 			local net = sack - math.floor(sack * tax)
 			local perHour = math.floor((net - seed) * 3600 / crop.GrowSeconds)
+			-- Existencias = costales sin moler + comida molida (en costales).
 			local stock = GameState.Get("Granero" .. crop.Id) or 0
-			local sacks = math.floor(stock / crop.Portions)
-			local full = stock >= crop.CapSacks * crop.Portions * Agriculture.Granero.WarnFraction
+			local total = (GameState.Get("GraneroCrudo" .. crop.Id) or 0) + stock / crop.Portions
+			local sacks = math.floor(total)
+			local full = total >= crop.CapSacks * Agriculture.Granero.WarnFraction
 			seedLabel.Text = Strings.Get("GRANERO_CACAO", { amount = seed })
 			sackLabel.Text = Strings.Get("GRANERO_CACAO", { amount = sack })
 			hourLabel.Text = Strings.Get("GRANERO_PER_HOUR", { amount = perHour })
@@ -314,7 +351,48 @@ local function open(prompt: ProximityPrompt)
 	refresh()
 end
 
+-- Avisos del metate: el encargado solo ve "Moler un costal" y los demás
+-- solo "Ser encargado" (el cambio de Enabled es solo en este cliente; el
+-- servidor igual revisa quién es el encargado).
+local metatePrompts: { ProximityPrompt } = {}
+
+local function applyMetatePrompts()
+	local mine = player:GetAttribute("EncargadoGranero") == true
+	for _, prompt in metatePrompts do
+		local want = if prompt.Name == "MolerPrompt" then mine else not mine
+		if prompt.Enabled ~= want then
+			prompt.Enabled = want
+		end
+	end
+end
+
+local function watchMetatePrompt(instance: Instance)
+	if instance:IsA("ProximityPrompt") and (instance.Name == "MolerPrompt" or instance.Name == "PuestoPrompt") then
+		table.insert(metatePrompts, instance)
+		instance:GetPropertyChangedSignal("Enabled"):Connect(applyMetatePrompts)
+		instance.Destroying:Connect(function()
+			local index = table.find(metatePrompts, instance)
+			if index then
+				table.remove(metatePrompts, index)
+			end
+		end)
+		applyMetatePrompts()
+	end
+end
+
 function GraneroController.Start()
+	local granero = Workspace:FindFirstChild("Granero")
+	if granero then
+		for _, instance in granero:GetDescendants() do
+			watchMetatePrompt(instance)
+		end
+	end
+	Workspace.DescendantAdded:Connect(watchMetatePrompt)
+	player:GetAttributeChangedSignal("EncargadoGranero"):Connect(function()
+		applyMetatePrompts()
+		refresh()
+	end)
+
 	ProximityPromptService.PromptTriggered:Connect(function(prompt)
 		if prompt.Name ~= "GraneroPrompt" then
 			return
@@ -329,7 +407,9 @@ function GraneroController.Start()
 
 	for _, crop in Agriculture.Crops do
 		GameState.Changed("Granero" .. crop.Id):Connect(refresh)
+		GameState.Changed("GraneroCrudo" .. crop.Id):Connect(refresh)
 	end
+	GameState.Changed("GraneroEncargado"):Connect(refresh)
 	GameState.Changed("PriceIndex"):Connect(refresh)
 	GameState.Changed("Tax"):Connect(refresh)
 	player:GetAttributeChangedSignal(Inventory.Attribute):Connect(refresh)
