@@ -7,10 +7,12 @@
 --     casillas, el número y el objeto van por código encima de cada hueco.
 --   * dibujada (sin imagen): casillas de piedra por código (UI/Kit).
 --
--- Por ahora no hay inventario: las casillas quedan vacías y solo se marca
--- la elegida (teclas 1-8 o tocándola).
+-- Cada casilla muestra el objeto del inventario (icono 3D de la pieza, su
+-- nombre corto y cuántos hay). La casilla elegida es lo que se trae en la
+-- mano: HudController le avisa al servidor.
 
 local Assets = require(script.Parent.Assets)
+local ItemIcon = require(script.Parent.ItemIcon)
 local Kit = require(script.Parent.Kit)
 local Theme = require(script.Parent.Theme)
 
@@ -26,9 +28,14 @@ export type Hotbar = {
 	InventoryButton: GuiButton,
 	-- Imagen del objeto en la casilla ("" la deja vacía).
 	SetItem: (index: number, image: string) -> (),
-	-- Marca la casilla elegida (nil = ninguna).
-	Select: (index: number?) -> (),
+	-- Objeto del inventario: pieza 3D (ReplicatedStorage.ObjetosVista), nombre
+	-- corto y cantidad. model = nil deja la casilla vacía.
+	SetStack: (index: number, model: string?, name: string, count: number) -> (),
+	-- Marca la casilla elegida (nil = ninguna). silent = no avisar a OnSelect.
+	Select: (index: number?, silent: boolean?) -> (),
 	Selected: () -> number?,
+	-- Se llama cuando el jugador elige o suelta una casilla.
+	OnSelect: (callback: (index: number?) -> ()) -> (),
 }
 
 type Layout = {
@@ -100,6 +107,30 @@ local function newSlot(index: number): (TextButton, ImageLabel, UIStroke)
 		Kit.corner(6),
 		stroke,
 		icon,
+		Kit.label({
+			Name = "Count",
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, -3, 0, 1),
+			Size = UDim2.fromOffset(30, 14),
+			Text = "",
+			TextColor3 = Theme.Text,
+			TextSize = 13,
+			TextStrokeTransparency = 0,
+			TextXAlignment = Enum.TextXAlignment.Right,
+			ZIndex = 5,
+		}),
+		Kit.label({
+			Name = "ItemName",
+			AnchorPoint = Vector2.new(0.5, 1),
+			Position = UDim2.new(0.5, 0, 1, -1),
+			Size = UDim2.new(1, -2, 0, 12),
+			Text = "",
+			TextColor3 = Theme.Gold,
+			TextSize = 10,
+			TextStrokeTransparency = 0,
+			TextXAlignment = Enum.TextXAlignment.Center,
+			ZIndex = 5,
+		}),
 		Kit.label({
 			Name = "Number",
 			Position = UDim2.fromOffset(4, 1),
@@ -198,12 +229,18 @@ function Hotbar.new(count: number): Hotbar
 		(inventoryButton:FindFirstChild("Number") :: TextLabel).Visible = false
 	end
 
+	local views: { [number]: any } = {}
 	local selected: number? = nil
-	local function select(index: number?)
+	local onSelect: ((number?) -> ())? = nil
+	local function select(index: number?, silent: boolean?)
 		if index == count then -- el "+" no se selecciona
 			return
 		end
+		local changed = index ~= selected
 		selected = index
+		if changed and not silent and onSelect then
+			task.spawn(onSelect, index)
+		end
 		for i, stroke in strokes do
 			stroke.Enabled = i == index
 			slots[i].BackgroundTransparency = if i == index then 0.75 else (if useImage then 1 else 0.2)
@@ -231,9 +268,28 @@ function Hotbar.new(count: number): Hotbar
 				icon.Image = image
 			end
 		end,
+		SetStack = function(index: number, model: string?, name: string, amount: number)
+			local button = slots[index]
+			if not button or index == count then
+				return
+			end
+			local view = views[index]
+			if not view then
+				view = ItemIcon.new(button)
+				views[index] = view
+			end
+			view.Set(model)
+			local nameLabel = button:FindFirstChild("ItemName") :: TextLabel
+			local countLabel = button:FindFirstChild("Count") :: TextLabel
+			nameLabel.Text = if model then name else ""
+			countLabel.Text = if model and amount > 1 then tostring(amount) else ""
+		end,
 		Select = select,
 		Selected = function()
 			return selected
+		end,
+		OnSelect = function(callback: (number?) -> ())
+			onSelect = callback
 		end,
 	}
 end

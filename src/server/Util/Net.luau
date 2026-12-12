@@ -8,6 +8,8 @@
 -- tumbar el servidor. Cada función debe revisar sus propios argumentos:
 -- todo lo que llega del cliente puede venir alterado.
 --
+-- Net.OnAction("Nombre", function(player, datos) ... end) escucha una acción de RequestAction.
+--
 -- Net.Fire(player, "Notify", ...) / Net.FireAll("Notify", ...) envían al cliente.
 
 local Players = game:GetService("Players")
@@ -61,6 +63,26 @@ end
 
 function Net.FireAll(remoteName: string, ...: any)
 	Remotes.Get(remoteName):FireAllClients(...)
+end
+
+-- Varias acciones comparten el RemoteEvent RequestAction (nombre, datos).
+-- Net.OnAction("Granero", function(player, data) ... end)
+local actions: { [string]: (Player, any) -> () } = {}
+local actionsHooked = false
+
+function Net.OnAction(actionName: string, handler: (Player, any) -> ())
+	assert(actions[actionName] == nil, `Acción repetida: {actionName}`)
+	actions[actionName] = handler
+	if actionsHooked then
+		return
+	end
+	actionsHooked = true
+	Net.On("RequestAction", function(player: Player, name: any, data: any)
+		local handle = if type(name) == "string" then actions[name] else nil
+		if handle then
+			handle(player, data)
+		end
+	end)
 end
 
 Players.PlayerRemoving:Connect(function(player)

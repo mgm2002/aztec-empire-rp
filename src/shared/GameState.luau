@@ -25,6 +25,11 @@ GameState.Defaults = {
 	Weather = "Despejado", -- clima actual (Config.Weather.Looks)
 	WeatherDay = "Despejado", -- tipo de día que eligió el servidor al amanecer
 	Quake = false, -- true mientras tiembla
+	-- Existencias del Granero en porciones procesadas (las escribe GraneroService).
+	GraneroMaiz = 0,
+	GraneroFrijol = 0,
+	GraneroCalabaza = 0,
+	GraneroChile = 0,
 }
 
 local FOLDER_NAME = "GameState"
