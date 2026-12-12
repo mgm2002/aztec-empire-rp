@@ -904,9 +904,12 @@ local function onDevChat(player: Player, message: string)
 			pcall(function()
 				player:RequestStreamAroundAsync((chosen :: Model):GetPivot().Position, 5)
 			end)
+			-- Que el streaming cargue alrededor de la casa y no del personaje.
+			player.ReplicationFocus = chosen.PrimaryPart or chosen:FindFirstChildWhichIsA("BasePart", true)
 			player:SetAttribute("FotoCasa", chosen:GetAttribute("CasaId"))
 			print(`[Dev] /foto {letter}: {chosen.Name}`)
 		else
+			player.ReplicationFocus = nil
 			player:SetAttribute("FotoCasa", nil)
 			print("[Dev] /foto: cámara normal")
 		end
