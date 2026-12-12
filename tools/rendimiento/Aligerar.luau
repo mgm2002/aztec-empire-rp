@@ -88,7 +88,7 @@ local function leer(meshId, conFirma)
 			local fv, fu = em:GetFaceVertices(f), em:GetFaceUVs(f)
 			for i = 1, #fv do
 				local uv = fu[i] and em:GetUV(fu[i])
-				if uv then firma[k(em:GetPosition(fv[i]))] = string.format("%.3f,%.3f", uv.X, uv.Y) end
+				if uv then firma[k(em:GetPosition(fv[i]))] = uv end
 			end
 		end
 		res.firma = firma
@@ -124,18 +124,22 @@ local function mapa()
 				local rt = leer(t.MeshId, true)
 				local tot, igual = 0, 0
 				for kk, uv in pairs(rt.firma) do
-					tot += 1
-					if ro.firma[kk] == uv then igual += 1 end
+					local uo = ro.firma[kk]
+					if uo then
+						tot += 1
+						if math.abs(uo.X - uv.X) < 0.002 and math.abs(uo.Y - uv.Y) < 0.002 then igual += 1 end
+					end
 				end
 				local pct = tot > 0 and igual / tot or 0
 				if pct > mejorP then mejor, mejorP, segP = t, pct, mejorP elseif pct > segP then segP = pct end
 			end
 			-- la variante correcta coincide casi toda (las diferencias son redondeos); las otras casi nada
-			if mejor and mejorP > 0.5 and mejorP - segP > 0.3 then
+			-- la variante correcta coincide ~100%; las de otro color comparten casi todas las UV (89-98%)
+			if mejor and mejorP > 0.97 and mejorP - segP > 0.005 then
 				M[id] = mejor
-				log(string.format("%s (%d copias, %d tris) -> %s  coincide %.0f%% (otra %.0f%%)", id, n, r.caras, mejor.Name, mejorP * 100, segP * 100))
+				log(string.format("%s (%d copias, %d tris) -> %s  coincide %.1f%% (otra %.1f%%)", id, n, r.caras, mejor.Name, mejorP * 100, segP * 100))
 			else
-				log(string.format("%s (%d copias, %d tris) SIN pareja (mejor %.0f%%, otra %.0f%%)", id, n, r.caras, mejorP * 100, segP * 100))
+				log(string.format("%s (%d copias, %d tris) SIN pareja (mejor %.1f%%, otra %.1f%%)", id, n, r.caras, mejorP * 100, segP * 100))
 			end
 		end
 	end
