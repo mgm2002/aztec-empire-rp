@@ -7,6 +7,7 @@
 --   Config.Time     reloj del día y la noche, calendario azteca
 --   Config.Weather  clima del Valle de México
 --   Config.Lighting luz por hora del día, agua del lago y fuegos
+--   Config.Agriculture cultivos, objetos del inventario y Granero
 -- Cambiar números aquí no requiere tocar el código de los sistemas.
 
 local Config = {
@@ -37,6 +38,7 @@ local Config = {
 		Default = { Max = 10, Window = 1 },
 		EmperorCommand = { Max = 4, Window = 1 },
 		ApprovalVote = { Max = 4, Window = 1 },
+		RequestAction = { Max = 12, Window = 1 },
 	},
 
 	-- Aprobación del Emperador: cada jugador mueve su voto con - y + en
@@ -50,6 +52,7 @@ local Config = {
 	Time = require(script.Time),
 	Weather = require(script.Weather),
 	Lighting = require(script.Lighting),
+	Agriculture = require(script.Agriculture),
 }
 
 return Config

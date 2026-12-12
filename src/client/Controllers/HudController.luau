@@ -40,6 +40,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local GameState = require(Shared.GameState)
+local Inventory = require(Shared.Inventory)
 local PlayerState = require(Shared.PlayerState)
 local Strings = require(Shared.Strings)
 local Assets = require(script.Parent.Parent.UI.Assets)
@@ -285,6 +286,33 @@ function HudController.Start()
 			HudController.ShowToast(Strings.Get("INVENTORY_SOON"))
 		end)
 	end
+
+	-- Inventario (InventoryService): lo que trae el jugador en cada casilla.
+	-- La casilla elegida es lo que tiene en la mano; el servidor decide.
+	local function refreshInventory()
+		local slots = Inventory.Read(player)
+		local held = Inventory.Held(player)
+		for _, bar in hotbars do
+			for index = 1, bar.Count - 1 do
+				local stack = slots[index]
+				local item = stack and Config.Agriculture.ItemsById[stack.Id]
+				if stack and item then
+					bar.SetStack(index, item.Model, Strings.Get(item.Short), stack.Count)
+				else
+					bar.SetStack(index, nil, "", 0)
+				end
+			end
+			bar.Select(if held > 0 then held else nil, true)
+		end
+	end
+	for _, bar in hotbars do
+		bar.OnSelect(function(index)
+			Remotes.Get("RequestAction"):FireServer("Sostener", index or 0)
+		end)
+	end
+	player:GetAttributeChangedSignal(Inventory.Attribute):Connect(refreshInventory)
+	player:GetAttributeChangedSignal(Inventory.HeldAttribute):Connect(refreshInventory)
+	refreshInventory()
 
 	------------------------------------------------- columna derecha
 
