@@ -19,7 +19,10 @@ local Kit = require(script.Parent.Parent.UI.Kit)
 
 local I = Config.Idols
 local PROMPT_NAME = "RezarIdolo"
-local BOTTOM_GAP = 128 -- px sobre la orilla de abajo (arriba de la barra de objetos)
+-- El pergamino va a la izquierda, a media pantalla: el aviso [E] sale a los pies
+-- del jugador y el mural/ídolo queda al centro, así que ninguno de los dos se tapa.
+local SIDE_GAP = 16 -- px desde la orilla izquierda
+local CENTER_Y = 0.46 -- altura del centro del pergamino (fracción de la pantalla)
 
 local IdolController = {}
 
@@ -38,21 +41,21 @@ function IdolController.Start()
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 	})
 	local scroll = GodScroll.new()
-	scroll.Frame.AnchorPoint = Vector2.new(0.5, 1)
-	scroll.Frame.Position = UDim2.new(0.5, 0, 1, -BOTTOM_GAP)
+	scroll.Frame.AnchorPoint = Vector2.new(0, 0.5)
+	scroll.Frame.Position = UDim2.new(0, SIDE_GAP, CENTER_Y, 0)
 	scroll.Frame.Parent = gui
 	gui.Parent = player:WaitForChild("PlayerGui")
 
-	-- Cabe en celular: nunca más ancho que la pantalla ni más alto que un tercio.
+	-- Cabe en celular: a lo más 42% del ancho y 32% del alto de la pantalla.
 	local function fit()
 		local camera = Workspace.CurrentCamera
 		if not camera then
 			return
 		end
 		local view = camera.ViewportSize
-		local s = math.min(1, (view.X - 24) / scroll.BaseSize.X, view.Y * 0.3 / scroll.BaseSize.Y)
-		scroll.Scale.Scale = math.max(0.45, s)
-		scroll.Frame.Position = UDim2.new(0.5, 0, 1, -math.round(BOTTOM_GAP * math.max(0.6, s)))
+		local s = math.min(1, view.X * 0.42 / scroll.BaseSize.X, view.Y * 0.32 / scroll.BaseSize.Y)
+		scroll.Scale.Scale = math.max(0.5, s)
+		scroll.Frame.Position = UDim2.new(0, math.round(SIDE_GAP * math.max(0.6, s)), CENTER_Y, 0)
 	end
 	fit()
 	local function watchCamera()
