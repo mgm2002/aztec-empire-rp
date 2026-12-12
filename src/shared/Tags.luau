@@ -17,4 +17,5 @@ return {
 	HouseDoor = "HouseDoor", -- Model "Puerta_Principal" dentro de una casa (lo pone tools/puertas/ColocarPuertas.luau)
 	Bath = "Bath", -- baño público abierto
 	Altar = "Altar", -- Model de altar de ofrenda (atributo Dios) con Part Aviso (lo pone tools/arte/ColocarArte.luau)
+	Idol = "Idolo", -- ídolo o figura de un dios en un templo (atributo Dios, ver Config.Idols)
 }

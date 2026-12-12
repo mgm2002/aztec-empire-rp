@@ -15,7 +15,7 @@ esté vacío, esa pieza se dibuja por código.
 | barra_objetos_8.png | Barra de objetos en computadora (decisión de Max) | Assets.Hotbar8 |
 | ventana.png | Ventana con plumas en las 4 esquinas | Para tienda, mapa, etc. |
 | ventana_plumas_izq.png | Ventana con plumas a la izquierda | Tabla de jugadores, Assets.Leaderboard |
-| pergamino.png | Pergamino con botón de cerrar (decretos, diálogos) | Para después |
+| pergamino.png | Pergamino con botón de cerrar: historia de los dioses junto a los ídolos (y luego decretos, diálogos) | Assets.Scroll (falta subirlo) |
 | rotulo.png | Aviso de interacción "[E] Hablar con ..." | En uso (Assets.ActionPrompt) |
 
 Barra de objetos: 6 casillas en celular y 8 en computadora; lo de las

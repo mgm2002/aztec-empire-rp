@@ -14,6 +14,8 @@
 --   * Cada altar es un Model con la etiqueta "Altar" y el atributo Dios, la Part invisible "Aviso"
 --     sobre el petate (AltarService le pone los avisos [E] Ofrendar / Rezar), el Attachment "Brasero"
 --     con fuego, humo de copal y luz, y fuego en los 2 sahumadores. El fuego sagrado no se apaga.
+--   * Los murales de los templos llevan la etiqueta "Idolo", el atributo Dios y una Attachment
+--     "Aviso": IdolService les pone el aviso [E] Rezar (ver Config.Idols).
 --
 -- Medidas tomadas de las cajas de Colisiones de MALLAS.rbxl (8 dic 2026). Lo que cambió después
 -- (calmécac, Sala de Guerra) va en POR_RAYO: el script encuentra el muro solo.
@@ -342,6 +344,31 @@ for _, e in POR_RAYO do
 	print(`[Arte] {e.nombre}: muro a {math.round(d0 * 10) / 10} studs; piso {math.round(piso * 10) / 10}, techo {math.round(techo * 10) / 10}`)
 end
 
+-- Murales de los templos = figuras a las que se reza (IdolService, Config.Idols):
+-- etiqueta "Idolo", atributo Dios y una Attachment "Aviso" abajo, frente al mural.
+-- Los del calmécac (Amoxcalli y Sala de los Sabios) no, porque no son templos.
+local DIOS_DE_MURAL = {
+	Mural_Tlaloc = "Tlaloc",
+	Mural_Huitzilopochtli = "Huitzilopochtli",
+	Mural_Quetzalcoatl = "Quetzalcoatl",
+	Mural_Serpiente_Emplumada = "Serpiente",
+	Mural_Lucero_A = "Lucero",
+	Mural_Lucero_B = "Lucero",
+	Mural_Guerrero_Rojo = "Guerrero",
+}
+local function hacerIdolo(c: BasePart, e: { nombre: string, pieza: string, pos: Vector3, mira: Vector3, lado: number })
+	local dios = DIOS_DE_MURAL[e.pieza]
+	if not dios or string.find(e.nombre, "Amoxcalli") or string.find(e.nombre, "Sabios") then
+		return
+	end
+	c:SetAttribute("Dios", dios)
+	CollectionService:AddTag(c, "Idolo")
+	local aviso = Instance.new("Attachment")
+	aviso.Name = "Aviso"
+	aviso.Position = c.CFrame:PointToObjectSpace(e.pos + e.mira * 3 - V(0, e.lado / 2, 0))
+	aviso.Parent = c
+end
+
 local grabacion = if SOLO_LISTAR then nil else ChangeHistoryService:TryBeginRecording("Colocar arte de los dioses")
 local ok, err = pcall(function()
 	local raiz: Instance? = nil
@@ -366,6 +393,7 @@ local ok, err = pcall(function()
 				local c = copiar(p, e.nombre, V(e.lado, e.lado, grosor))
 				c.CFrame = cf * ROT
 				sinColision(c)
+				hacerIdolo(c, e)
 				reemplazar(carpeta(raiz, "Murales"), c)
 			end
 			cuenta += 1
