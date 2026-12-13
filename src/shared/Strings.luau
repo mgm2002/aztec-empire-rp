@@ -261,7 +261,7 @@ local es: { [string]: string } = {
 	GRANERO_HELP = "Compra semillas, elige la bolsita en tu barra y siembra en los sembríos de tu casa (o renta uno comunal). Cosecha con la coa en la mano (ya la traes en tu barra) y trae aquí los costales. Si mueres pierdes lo que traes, menos el cacao.",
 
 	-- Casas (menú, letrero y avisos; HouseService y HouseController)
-	HOUSE_MENU_TITLE = "CASAS",
+	HOUSE_MENU_TITLE = "Casas",
 	HOUSE_TAB_SEARCH = "Buscar casa",
 	HOUSE_TAB_MINE = "Mi casa",
 	HOUSE_CLASS_BAJA = "Baja",

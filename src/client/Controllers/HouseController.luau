@@ -1405,9 +1405,9 @@ local function build(): ScreenGui
 		FontFace = Theme.Font,
 		Position = UDim2.new(1, -inset, 0, inset - 1),
 		Size = UDim2.fromOffset(34, 34),
-		Text = "✕",
+		Text = "X", -- las fuentes de Roblox no traen "✕"
 		TextColor3 = CREAM,
-		TextSize = 18,
+		TextSize = 17,
 		ZIndex = 3,
 	}, { Kit.corner(17), make("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = INK, Thickness = 2 }) })
 	closeButton.Activated:Connect(close)
