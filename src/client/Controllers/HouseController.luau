@@ -31,7 +31,27 @@ local Strings = require(Shared.Strings)
 local Tags = require(Shared.Tags)
 local Assets = require(script.Parent.Parent.UI.Assets)
 local Kit = require(script.Parent.Parent.UI.Kit)
-local Theme = require(script.Parent.Parent.UI.Theme)
+local BaseTheme = require(script.Parent.Parent.UI.Theme)
+
+-- Estilo de códice (papel amate, tinta negra, rojo, ocre y turquesa) solo para
+-- este menú (Max eligió la maqueta "A: códice de amate" el 13-dic). El HUD y
+-- los marcadores del mundo siguen con la piedra de BaseTheme.
+local Theme = table.clone(BaseTheme)
+Theme.Text = Color3.fromRGB(28, 20, 14) -- tinta
+Theme.TextDim = Color3.fromRGB(96, 64, 38) -- tinta café
+Theme.Gold = Color3.fromRGB(28, 20, 14) -- contornos de tinta
+Theme.GoldDark = Color3.fromRGB(196, 140, 44) -- ocre
+Theme.Track = Color3.fromRGB(228, 208, 168) -- papel claro (botones apagados)
+Theme.Turquoise = Color3.fromRGB(56, 150, 140)
+Theme.TurquoiseDark = Color3.fromRGB(36, 120, 112)
+Theme.Good = Color3.fromRGB(30, 118, 104)
+Theme.Bad = Color3.fromRGB(158, 46, 32)
+Theme.StoneEdge = Color3.fromRGB(28, 20, 14)
+Theme.Font = Font.new("rbxasset://fonts/families/Merriweather.json", Enum.FontWeight.Bold)
+local INK = Theme.Text
+local CREAM = Color3.fromRGB(246, 234, 206)
+local PAPER = Color3.fromRGB(208, 182, 138)
+local SEAL_RED = Color3.fromRGB(158, 46, 32)
 
 local make = Kit.make
 local Houses = Config.Houses
@@ -49,9 +69,11 @@ local PHOTO = 80
 local SLICE = 0.45
 local FRAME_OUT = math.floor(118 * SLICE + 0.5)
 local INSET = 36
+local SHEET = 24 -- orilla de la hoja de amate dentro del marco de piedra
+local HEADER = 66 -- título + greca; la lista empieza abajo
 local BIG_PHOTO = 340
 local FURNITURE_TAG = "MuebleInteractivo"
-local RED = Color3.fromRGB(122, 42, 34)
+local RED = SEAL_RED
 local MARK_SECONDS = 120
 
 -- Tras comprar o rentar, el menú pasa solo a "Mi casa" (y así no queda otro
@@ -205,16 +227,16 @@ local function marker(name: string): Marker
 		Size = Vector3.new(1, 1, 1),
 	})
 	local label = Kit.label({
-		BackgroundColor3 = Theme.Stone,
+		BackgroundColor3 = BaseTheme.Stone,
 		BackgroundTransparency = 0.15,
 		Size = UDim2.fromScale(1, 1),
 		Text = "",
-		TextColor3 = if name == "TuCasa" then Theme.Gold else Theme.Turquoise,
+		TextColor3 = if name == "TuCasa" then BaseTheme.Gold else BaseTheme.Turquoise,
 		TextScaled = true,
 		TextXAlignment = Enum.TextXAlignment.Center,
 	})
 	make("UICorner", { CornerRadius = UDim.new(0, 6), Parent = label })
-	make("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = Theme.Gold, Thickness = 1.5, Parent = label })
+	make("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = BaseTheme.Gold, Thickness = 1.5, Parent = label })
 	make("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6), PaddingTop = UDim.new(0, 3), PaddingBottom = UDim.new(0, 3), Parent = label })
 	make("BillboardGui", {
 		AlwaysOnTop = true,
@@ -303,6 +325,31 @@ end
 
 ---------------------------------------------------------------- piezas
 
+-- En el códice todo es de orillas rectas, como sellos y recuadros pintados.
+local function corner(_radius: number): UICorner
+	return Kit.corner(0)
+end
+
+-- Texto de tinta sobre papel: sin el contorno oscuro de los textos del HUD.
+local function label(props: { [string]: any }): TextLabel
+	if props.TextStrokeTransparency == nil then
+		props.TextStrokeTransparency = 1
+	end
+	if props.FontFace == nil then
+		props.FontFace = Theme.Font
+	end
+	if props.TextColor3 == nil then
+		props.TextColor3 = INK
+	end
+	return Kit.label(props)
+end
+
+-- Tinta clara sobre sellos oscuros (rojo, turquesa) y tinta negra sobre los claros.
+local function inkOn(fill: Color3): Color3
+	local light = 0.299 * fill.R + 0.587 * fill.G + 0.114 * fill.B
+	return if light < 0.5 then CREAM else INK
+end
+
 local function textButton(text: string, color: Color3, size: UDim2, onClick: () -> ()): TextButton
 	local hit = make("TextButton", {
 		AutoButtonColor = true,
@@ -311,13 +358,13 @@ local function textButton(text: string, color: Color3, size: UDim2, onClick: () 
 		FontFace = Theme.Font,
 		Size = size,
 		Text = text,
-		TextColor3 = Theme.Text,
+		TextColor3 = inkOn(color),
 		TextSize = 14,
 		TextWrapped = true,
 		ZIndex = 4,
 	}, {
-		Kit.corner(6),
-		make("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = Theme.Gold, Thickness = 1 }),
+		corner(0),
+		make("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = INK, Thickness = 2 }),
 	})
 	hit.Activated:Connect(onClick)
 	return hit
@@ -326,24 +373,59 @@ end
 -- Renglón sin fondo ni borde (títulos de sección y filas de botones).
 local function bare(row: Frame)
 	row.BackgroundTransparency = 1
-	local stroke = row:FindFirstChildOfClass("UIStroke")
-	if stroke then
-		stroke:Destroy()
+	local line = row:FindFirstChild("Separador")
+	if line then
+		line:Destroy()
 	end
+end
+
+-- Separador de registro de códice: doble línea de tinta con puntos rojos.
+local function separator(): Frame
+	local dots = make("Frame", {
+		Name = "Puntos",
+		BackgroundTransparency = 1,
+		ClipsDescendants = true,
+		Position = UDim2.fromOffset(0, 1),
+		Size = UDim2.new(1, 0, 0, 4),
+		ZIndex = 3,
+	}, {
+		make("UIListLayout", {
+			FillDirection = Enum.FillDirection.Horizontal,
+			HorizontalAlignment = Enum.HorizontalAlignment.Center,
+			Padding = UDim.new(0, 34),
+		}),
+	})
+	for _ = 1, 26 do
+		make("Frame", {
+			BackgroundColor3 = SEAL_RED,
+			BorderSizePixel = 0,
+			Size = UDim2.fromOffset(4, 4),
+			ZIndex = 3,
+			Parent = dots,
+		})
+	end
+	return make("Frame", {
+		Name = "Separador",
+		AnchorPoint = Vector2.new(0, 1),
+		BackgroundTransparency = 1,
+		Position = UDim2.fromScale(0, 1),
+		Size = UDim2.new(1, 0, 0, 6),
+		ZIndex = 3,
+	}, {
+		make("Frame", { BackgroundColor3 = INK, BorderSizePixel = 0, Size = UDim2.new(1, 0, 0, 1), ZIndex = 3 }),
+		make("Frame", { BackgroundColor3 = INK, BorderSizePixel = 0, Position = UDim2.fromOffset(0, 5), Size = UDim2.new(1, 0, 0, 1), ZIndex = 3 }),
+		dots,
+	})
 end
 
 local function rowFrame(order: number, height: number): Frame
 	local frame = make("Frame", {
-		BackgroundColor3 = Theme.Track,
-		BackgroundTransparency = 0.2,
+		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		LayoutOrder = order,
 		Size = UDim2.new(1, -8, 0, height),
 		ZIndex = 3,
-	}, {
-		Kit.corner(8),
-		make("UIStroke", { Color = Theme.StoneEdge, Thickness = 1 }),
-	})
+	}, { separator() })
 	frame.Parent = body
 	return frame
 end
@@ -378,39 +460,39 @@ local function buildViewer(panel: Frame): Frame
 		Visible = false,
 		ZIndex = 20,
 	}, {
-		Kit.corner(10),
+		corner(10),
 		make("ImageLabel", {
 			Name = "Foto",
 			AnchorPoint = Vector2.new(0.5, 0.5),
-			BackgroundColor3 = Theme.Track,
+			BackgroundColor3 = PAPER,
 			BorderSizePixel = 0,
 			Position = UDim2.new(0.5, 0, 0.5, -14),
 			ScaleType = Enum.ScaleType.Crop,
 			Size = UDim2.fromOffset(BIG_PHOTO, BIG_PHOTO),
 			ZIndex = 21,
 		}, {
-			Kit.corner(10),
-			make("UIStroke", { Color = Theme.Gold, Thickness = 3 }),
+			make("UIStroke", { Color = SEAL_RED, Thickness = 6 }),
 		}),
-		Kit.label({
+		label({
 			Name = "Pie",
 			AnchorPoint = Vector2.new(0.5, 0),
 			Position = UDim2.new(0.5, 0, 0.5, BIG_PHOTO / 2 - 6),
 			Size = UDim2.fromOffset(BIG_PHOTO + 120, 24),
+			FontFace = Theme.FontTitle,
 			Text = "",
-			TextColor3 = Theme.Gold,
-			TextSize = 18,
-			TextStrokeTransparency = 0.2,
+			TextColor3 = CREAM,
+			TextSize = 22,
+			TextStrokeTransparency = 0.4,
 			TextXAlignment = Enum.TextXAlignment.Center,
 			ZIndex = 21,
 		}),
-		Kit.label({
+		label({
 			Name = "Ayuda",
 			AnchorPoint = Vector2.new(0.5, 0),
 			Position = UDim2.new(0.5, 0, 0.5, BIG_PHOTO / 2 + 18),
 			Size = UDim2.fromOffset(BIG_PHOTO, 18),
 			Text = Strings.Get("HOUSE_PHOTO_CLOSE"),
-			TextColor3 = Theme.TextDim,
+			TextColor3 = Color3.fromRGB(214, 198, 168),
 			TextSize = 12,
 			TextXAlignment = Enum.TextXAlignment.Center,
 			ZIndex = 21,
@@ -426,34 +508,43 @@ end
 local function photo(letter: string?, size: number, caption: string?): GuiObject
 	local id = letter and Houses.Photos[letter] or ""
 	if letter and id ~= "" then
+		-- Marco rojo con contorno de tinta, como las viñetas de los códices.
 		-- Se puede tocar para verla en grande.
 		local button = make("ImageButton", {
 			AutoButtonColor = true,
-			BackgroundColor3 = Theme.Track,
+			BackgroundColor3 = PAPER,
 			BorderSizePixel = 0,
 			Image = id,
+			Position = UDim2.fromOffset(4, 4),
 			ScaleType = Enum.ScaleType.Crop,
-			Size = UDim2.fromOffset(size, size),
-			ZIndex = 4,
+			Size = UDim2.new(1, -8, 1, -8),
+			ZIndex = 5,
 		}, {
-			Kit.corner(8),
-			make("UIStroke", { Color = Theme.Gold, Thickness = 1.5 }),
-			Kit.label({
+			make("UIStroke", { Color = INK, Thickness = 1.5 }),
+			label({
 				AnchorPoint = Vector2.new(1, 1),
-				BackgroundColor3 = Color3.new(0, 0, 0),
-				BackgroundTransparency = 0.35,
+				BackgroundColor3 = CREAM,
+				BackgroundTransparency = 0.1,
 				Position = UDim2.new(1, -3, 1, -3),
 				Size = UDim2.fromOffset(20, 20),
 				Text = "🔍",
 				TextSize = 11,
 				TextXAlignment = Enum.TextXAlignment.Center,
-				ZIndex = 5,
+				ZIndex = 6,
 			}),
 		} :: { any })
 		button.Activated:Connect(function()
 			showPhoto(letter, caption or "")
 		end)
-		return button
+		return make("Frame", {
+			BackgroundColor3 = SEAL_RED,
+			BorderSizePixel = 0,
+			Size = UDim2.fromOffset(size, size),
+			ZIndex = 4,
+		}, {
+			make("UIStroke", { Color = INK, Thickness = 2.5 }),
+			button,
+		})
 	end
 	-- Sin foto todavía: tarjeta con la letra y la clase.
 	return make("Frame", {
@@ -462,9 +553,8 @@ local function photo(letter: string?, size: number, caption: string?): GuiObject
 		Size = UDim2.fromOffset(size, size),
 		ZIndex = 4,
 	}, {
-		Kit.corner(8),
-		make("UIStroke", { Color = Theme.Gold, Thickness = 1.5 }),
-		Kit.label({
+		make("UIStroke", { Color = INK, Thickness = 2.5 }),
+		label({
 			FontFace = Theme.FontTitle,
 			Size = UDim2.fromScale(1, 0.72),
 			Text = letter or "?",
@@ -473,7 +563,7 @@ local function photo(letter: string?, size: number, caption: string?): GuiObject
 			TextXAlignment = Enum.TextXAlignment.Center,
 			ZIndex = 5,
 		}),
-		Kit.label({
+		label({
 			Position = UDim2.fromScale(0, 0.66),
 			Size = UDim2.fromScale(1, 0.3),
 			Text = className(letter),
@@ -498,9 +588,9 @@ local function text(parent: Instance, value: string, position: UDim2, size: UDim
 			base[k] = v
 		end
 	end
-	local label = Kit.label(base)
-	label.Parent = parent
-	return label
+	local made = label(base)
+	made.Parent = parent
+	return made
 end
 
 local function clearBody()
@@ -542,80 +632,183 @@ local function statusOf(info: Instance): (string, boolean, boolean)
 	return Strings.Get("HOUSE_STATUS_OF", { name = info:GetAttribute("OwnerName") or "?" }), false, false
 end
 
+-- Grano de cacao: imagen si ya está subida, si no un óvalo café por código.
+local function cacao(size: number, position: UDim2): GuiObject
+	if Assets.Cacao and Assets.Cacao ~= "" then
+		return make("ImageLabel", {
+			BackgroundTransparency = 1,
+			Image = Assets.Cacao,
+			Position = position,
+			Size = UDim2.fromOffset(size, size),
+			ZIndex = 5,
+		})
+	end
+	return make("Frame", {
+		BackgroundColor3 = Color3.fromRGB(122, 62, 30),
+		BorderSizePixel = 0,
+		Position = position + UDim2.fromOffset(math.floor(size * 0.18), 0),
+		Size = UDim2.fromOffset(math.floor(size * 0.64), size),
+		ZIndex = 5,
+	}, {
+		Kit.corner(size),
+		make("UIStroke", { Color = INK, Thickness = 1 }),
+	})
+end
+
+-- Hilera de puntos verdes, uno por sembrío (como las cuentas de los códices).
+local function plotDots(parent: Instance, count: number, position: UDim2)
+	local dots = make("Frame", {
+		BackgroundTransparency = 1,
+		ClipsDescendants = true,
+		Position = position,
+		Size = UDim2.fromOffset(190, 9),
+		ZIndex = 4,
+	}, {
+		make("UIListLayout", {
+			FillDirection = Enum.FillDirection.Horizontal,
+			Padding = UDim.new(0, 2),
+			VerticalAlignment = Enum.VerticalAlignment.Center,
+		}),
+	})
+	for _ = 1, math.min(count, 23) do
+		make("Frame", {
+			BackgroundColor3 = Theme.Good,
+			BorderSizePixel = 0,
+			Size = UDim2.fromOffset(6, 6),
+			ZIndex = 4,
+			Parent = dots,
+		}, {
+			Kit.corner(3),
+			make("UIStroke", { Color = Color3.fromRGB(16, 70, 60), Thickness = 1 }),
+		})
+	end
+	dots.Parent = parent
+end
+
+local function hexOf(color: Color3): string
+	return string.format("#%02X%02X%02X", math.floor(color.R * 255 + 0.5), math.floor(color.G * 255 + 0.5), math.floor(color.B * 255 + 0.5))
+end
+
+-- "Casa Baja N · Chinampa 80": nombre grande y la chinampa en chico.
+local function richTitle(info: Instance, size: number): string
+	local value = title(info)
+	local cut = string.find(value, " · ", 1, true)
+	if not cut then
+		return value
+	end
+	return `{string.sub(value, 1, cut - 1)}<font size="{size - 4}" color="{hexOf(Theme.TextDim)}"> {string.sub(value, cut + 1)}</font>`
+end
+
+local PRICE_W, BUTTON_W, BUTTON_GAP = 104, 74, 6
+
 local function searchRow(order: number, info: Instance)
 	local letter = HouseRules.Letter(info)
 	local row = rowFrame(order, ROW_HEIGHT)
 	local pic = photo(letter, PHOTO, title(info))
-	pic.Position = UDim2.fromOffset(6, 6)
+	pic.Position = UDim2.fromOffset(6, 4)
 	pic.Parent = row
 
 	local status, buyable, rentable = statusOf(info)
 	local allowed = canHave(letter)
-	local isFocus = focusId ~= nil and info:GetAttribute("CasaId") == focusId
-	if isFocus then
-		local stroke = row:FindFirstChildOfClass("UIStroke")
-		if stroke then
-			stroke.Color = Theme.Turquoise
-			stroke.Thickness = 2
-		end
+	if focusId ~= nil and info:GetAttribute("CasaId") == focusId then
+		-- La casa que se buscó desde su puerta: papel más claro.
+		row.BackgroundColor3 = CREAM
+		row.BackgroundTransparency = 0.35
 	end
 
-	text(row, title(info), UDim2.fromOffset(PHOTO + 16, 12), UDim2.new(0.5, -PHOTO - 20, 0, 22), { TextSize = 17 })
-	text(row, Strings.Get("HOUSE_PLOTS_DIST", {
-		plots = info:GetAttribute("NumSembrios") or 0,
-		m = meters(distanceTo(info)),
-	}), UDim2.fromOffset(PHOTO + 16, 38), UDim2.new(0.5, -PHOTO - 20, 0, 18), { TextColor3 = Theme.TextDim, TextSize = 14 })
-	text(row, status, UDim2.fromOffset(PHOTO + 16, 60), UDim2.new(0.5, -PHOTO - 20, 0, 18), {
-		TextColor3 = if buyable or rentable then Theme.Good else Theme.TextDim,
+	local buttonsW = 3 * BUTTON_W + 2 * BUTTON_GAP
+	local textW = -(PHOTO + 18 + PRICE_W + buttonsW + 22)
+	local left = PHOTO + 18
+	text(row, richTitle(info, 18), UDim2.fromOffset(left, 6), UDim2.new(1, textW, 0, 24), {
+		FontFace = Theme.FontTitle,
+		RichText = true,
+		TextSize = 18,
+	})
+	local plots = (info:GetAttribute("NumSembrios") or 0) :: number
+	text(row, Strings.Get("HOUSE_PLOTS", { plots = plots }), UDim2.fromOffset(left, 34), UDim2.fromOffset(92, 18), {
+		TextColor3 = Theme.TextDim,
+		TextSize = 13,
+	})
+	plotDots(row, plots, UDim2.fromOffset(left + 94, 39))
+
+	local blocked = (buyable or rentable) and not allowed
+	if blocked then
+		status = Strings.Get(if roleId() == "Criminal" then "HOUSE_BTN_NO_CRIMINAL" else "HOUSE_BTN_ONLY_LOW")
+	end
+	text(row, Strings.Get("HOUSE_DIST", { m = meters(distanceTo(info)) }), UDim2.fromOffset(left, 58), UDim2.fromOffset(80, 18), {
+		TextColor3 = Theme.TextDim,
+		TextSize = 13,
+	})
+	text(row, status, UDim2.fromOffset(left + 84, 58), UDim2.new(1, textW - 84, 0, 18), {
+		TextColor3 = if blocked then Theme.Bad elseif buyable or rentable then Theme.Good else Theme.TextDim,
 		TextSize = 14,
 	})
 
+	-- Precio: grano de cacao grande para comprar y chico para la renta.
+	local price = make("Frame", {
+		AnchorPoint = Vector2.new(1, 0.5),
+		BackgroundTransparency = 1,
+		Position = UDim2.new(1, -(buttonsW + 14), 0.5, -2),
+		Size = UDim2.fromOffset(PRICE_W, 70),
+		ZIndex = 4,
+	})
+	price.Parent = row
 	local isElite = (info:GetAttribute("EnRenta") or 0) :: number > 0 and HouseRules.Owner(info) ~= nil
-	local priceText = if HouseRules.IsNobleResidence(info)
-		then Strings.Get("HOUSE_FREE_FOR_NOBLES")
-		elseif isElite then Strings.Get("HOUSE_RENT_LINE", { rent = info:GetAttribute("EnRenta") })
-		else Strings.Get("HOUSE_PRICE_LINES", { price = priceOf(info), rent = cityRentOf(info) })
-	text(row, priceText, UDim2.new(0.5, -4, 0.5, -28), UDim2.new(0.22, -6, 0, 56), {
-		TextColor3 = Theme.Gold,
-		TextSize = 14,
-		TextWrapped = true,
-		TextTruncate = Enum.TextTruncate.None,
-		TextXAlignment = Enum.TextXAlignment.Right,
-	})
+	if HouseRules.IsNobleResidence(info) then
+		text(price, Strings.Get("HOUSE_FREE_FOR_NOBLES"), UDim2.fromOffset(0, 0), UDim2.fromScale(1, 1), {
+			TextColor3 = Theme.TurquoiseDark,
+			TextSize = 14,
+			TextWrapped = true,
+			TextTruncate = Enum.TextTruncate.None,
+		})
+	else
+		local rent = if isElite then info:GetAttribute("EnRenta") else cityRentOf(info)
+		if not isElite then
+			cacao(20, UDim2.fromOffset(0, 6)).Parent = price
+			text(price, tostring(priceOf(info)), UDim2.fromOffset(24, 2), UDim2.new(1, -24, 0, 26), {
+				FontFace = Theme.FontTitle,
+				TextSize = 22,
+			})
+			text(price, Strings.Get("HOUSE_PRICE_BUY"), UDim2.fromOffset(24, 27), UDim2.new(1, -24, 0, 14), {
+				TextColor3 = Theme.TextDim,
+				TextSize = 11,
+			})
+		end
+		local y = if isElite then 26 else 46
+		cacao(13, UDim2.fromOffset(4, y + 3)).Parent = price
+		text(price, Strings.Get("HOUSE_PRICE_RENT", { rent = rent }), UDim2.fromOffset(24, y), UDim2.new(1, -20, 0, 18), {
+			TextSize = 13,
+		})
+	end
 
+	-- Sellos: Ver, Comprar, Rentar (en ese orden, de izquierda a derecha).
 	local buttons = make("Frame", {
 		AnchorPoint = Vector2.new(1, 0.5),
 		BackgroundTransparency = 1,
-		Position = UDim2.new(1, -8, 0.5, 0),
-		Size = UDim2.new(0.27, 0, 0, 64),
+		Position = UDim2.new(1, -6, 0.5, -2),
+		Size = UDim2.fromOffset(buttonsW, 34),
 		ZIndex = 4,
 	}, {
-		make("UIGridLayout", {
-			CellPadding = UDim2.fromOffset(4, 4),
-			CellSize = UDim2.new(0.5, -2, 0.5, -2),
+		make("UIListLayout", {
+			FillDirection = Enum.FillDirection.Horizontal,
+			Padding = UDim.new(0, BUTTON_GAP),
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
 	})
 	buttons.Parent = row
 	local id = info:GetAttribute("CasaId")
-	local see = textButton(Strings.Get("HOUSE_BTN_SEE"), Theme.TurquoiseDark, UDim2.new(), function()
+	local size = UDim2.fromOffset(BUTTON_W, 34)
+	local see = textButton(Strings.Get("HOUSE_BTN_SEE"), Theme.Track, size, function()
 		mark(info)
 		updateMarkers()
 	end)
 	see.LayoutOrder = 1
 	see.Parent = buttons
-	if (buyable or rentable) and not allowed then
-		local no = textButton(Strings.Get(if roleId() == "Criminal" then "HOUSE_BTN_NO_CRIMINAL" else "HOUSE_BTN_ONLY_LOW"),
-			Theme.Track, UDim2.new(), function() end)
-		no.AutoButtonColor = false
-		no.TextColor3 = Theme.TextDim
-		no.TextSize = 11
-		no.LayoutOrder = 2
-		no.Parent = buttons
+	if blocked then
 		return
 	end
 	if buyable then
-		local b = textButton(Strings.Get("HOUSE_BTN_BUY"), Theme.GoldDark, UDim2.new(), function()
+		local b = textButton(Strings.Get("HOUSE_BTN_BUY"), Theme.GoldDark, size, function()
 			switchToMine = true
 			request("comprar", { casa = id })
 		end)
@@ -623,7 +816,7 @@ local function searchRow(order: number, info: Instance)
 		b.Parent = buttons
 	end
 	if rentable then
-		local r = textButton(Strings.Get("HOUSE_BTN_RENT"), Theme.TurquoiseDark, UDim2.new(), function()
+		local r = textButton(Strings.Get("HOUSE_BTN_RENT"), Theme.TurquoiseDark, size, function()
 			switchToMine = true
 			request("rentar", { casa = id })
 		end)
@@ -722,12 +915,12 @@ local function toggle(parent: Instance, on: boolean, position: UDim2, onClick: (
 		Position = position,
 		Size = UDim2.fromOffset(64, 24),
 		Text = Strings.Get(if on then "HOUSE_ON" else "HOUSE_OFF"),
-		TextColor3 = Theme.Text,
+		TextColor3 = if on then CREAM else INK,
 		TextSize = 13,
 		ZIndex = 4,
 	}, {
-		Kit.corner(12),
-		make("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = if on then Theme.Turquoise else Theme.GoldDark, Thickness = 1 }),
+		corner(0),
+		make("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = INK, Thickness = 1.5 }),
 	})
 	hit.Activated:Connect(onClick)
 	hit.Parent = parent
@@ -737,7 +930,11 @@ end
 local function sectionTitle(order: number, value: string)
 	local row = rowFrame(order, 26)
 	bare(row)
-	text(row, value, UDim2.fromOffset(4, 0), UDim2.new(1, -8, 1, 0), { TextColor3 = Theme.Gold, TextSize = 16 })
+	text(row, value, UDim2.fromOffset(4, 0), UDim2.new(1, -8, 1, 0), {
+		FontFace = Theme.FontTitle,
+		TextColor3 = SEAL_RED,
+		TextSize = 18,
+	})
 end
 
 local function buttonRow(order: number, items: { { key: string, color: Color3, onClick: () -> () } }): { TextButton }
@@ -761,7 +958,7 @@ end
 
 local function textBox(parent: Instance, placeholder: string, position: UDim2, size: UDim2): TextBox
 	local box = make("TextBox", {
-		BackgroundColor3 = Theme.Track,
+		BackgroundColor3 = CREAM,
 		BorderSizePixel = 0,
 		ClearTextOnFocus = false,
 		FontFace = Theme.Font,
@@ -774,8 +971,8 @@ local function textBox(parent: Instance, placeholder: string, position: UDim2, s
 		TextSize = 14,
 		ZIndex = 4,
 	}, {
-		Kit.corner(6),
-		make("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = Theme.GoldDark, Thickness = 1 }),
+		corner(0),
+		make("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = INK, Thickness = 1.5 }),
 	})
 	box.Parent = parent
 	return box
@@ -850,6 +1047,8 @@ local function buildMine()
 	plotBar.Track.Position = UDim2.fromOffset(134, 92)
 	plotBar.Track.Size = UDim2.new(1, -150, 0, 14)
 	plotBar.Track.ZIndex = 4
+	plotBar.Track.BackgroundColor3 = Theme.Track
+	make("UIStroke", { Color = INK, Thickness = 1.5, Parent = plotBar.Track })
 	plotBar.Track.Parent = card
 	table.insert(tickers, function()
 		local t = Workspace:GetServerTimeNow()
@@ -1091,8 +1290,9 @@ end
 local function setTabLook()
 	for id, b in tabButtons do
 		local on = id == tab
-		b.BackgroundColor3 = if on then Theme.TurquoiseDark else Theme.Track
-		b.TextColor3 = if on then Theme.Text else Theme.TextDim
+		-- Pestaña activa = sello rojo; la otra, papel claro.
+		b.BackgroundColor3 = if on then SEAL_RED else Theme.Track
+		b.TextColor3 = if on then CREAM else INK
 	end
 end
 
@@ -1134,37 +1334,82 @@ local function build(): ScreenGui
 			SliceCenter = Rect.new(210, 210, 814, 814), -- Ventana_piedra 1024x1024
 			SliceScale = SLICE,
 			Size = UDim2.new(1, FRAME_OUT * 2, 1, FRAME_OUT * 2),
-			ZIndex = 1,
+			ZIndex = 0,
 			Parent = panel,
 		})
 	end
+	-- Hoja de papel amate dentro del marco (assets/casas/Amate.png, se repite).
+	-- Sin imagen subida queda como papel liso.
+	local hasAmate = Assets.Amate ~= nil and Assets.Amate ~= ""
+	local sheet = if hasStone then SHEET else 0
+	make("ImageLabel", {
+		Name = "Hoja",
+		BackgroundColor3 = PAPER,
+		BorderSizePixel = 0,
+		Image = if hasAmate then Assets.Amate else "",
+		Position = UDim2.fromOffset(sheet, sheet),
+		ScaleType = Enum.ScaleType.Tile,
+		Size = UDim2.new(1, -sheet * 2, 1, -sheet * 2),
+		TileSize = UDim2.fromOffset(256, 256),
+		ZIndex = 1,
+		Parent = panel,
+	}, {
+		make("UIStroke", { Color = INK, Thickness = 2 }),
+	})
 	panel.Parent = screen
 
 	-- Encabezado: título, pestañas y X en una franja de 36 px.
-	Kit.label({
+	-- Título en tinta y el glifo calli ("casa") de los códices junto a él.
+	local heading = make("Frame", {
 		Name = "Titulo",
-		FontFace = Theme.FontTitle,
-		Position = UDim2.fromOffset(inset + 4, inset - 2),
-		Size = UDim2.fromOffset(150, 36),
-		Text = Strings.Get("HOUSE_MENU_TITLE"),
-		TextColor3 = Theme.Gold,
-		TextSize = 30,
-		TextStrokeTransparency = 0.2,
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(inset + 2, inset - 4),
+		Size = UDim2.fromOffset(200, 40),
 		ZIndex = 3,
-	}).Parent = panel
+	}, {
+		make("UIListLayout", {
+			FillDirection = Enum.FillDirection.Horizontal,
+			Padding = UDim.new(0, 10),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+			VerticalAlignment = Enum.VerticalAlignment.Center,
+		}),
+	})
+	local titleLabel = label({
+		AutomaticSize = Enum.AutomaticSize.X,
+		FontFace = Theme.FontTitle,
+		LayoutOrder = 1,
+		Size = UDim2.fromOffset(0, 40),
+		Text = Strings.Get("HOUSE_MENU_TITLE"),
+		TextSize = 34,
+		ZIndex = 3,
+	})
+	titleLabel.Parent = heading
+	if Assets.Calli ~= nil and Assets.Calli ~= "" then
+		make("ImageLabel", {
+			Name = "Calli",
+			BackgroundTransparency = 1,
+			Image = Assets.Calli,
+			LayoutOrder = 2,
+			ScaleType = Enum.ScaleType.Fit,
+			Size = UDim2.fromOffset(38, 38),
+			ZIndex = 3,
+			Parent = heading,
+		})
+	end
+	heading.Parent = panel
 	local closeButton = make("TextButton", {
 		Name = "Cerrar",
 		AnchorPoint = Vector2.new(1, 0),
-		BackgroundColor3 = Theme.Track,
+		BackgroundColor3 = SEAL_RED,
 		BorderSizePixel = 0,
 		FontFace = Theme.Font,
-		Position = UDim2.new(1, -inset, 0, inset),
-		Size = UDim2.fromOffset(32, 32),
-		Text = "X",
-		TextColor3 = Theme.Gold,
-		TextSize = 16,
+		Position = UDim2.new(1, -inset, 0, inset - 1),
+		Size = UDim2.fromOffset(34, 34),
+		Text = "✕",
+		TextColor3 = CREAM,
+		TextSize = 18,
 		ZIndex = 3,
-	}, { Kit.corner(15), make("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = Theme.Gold, Thickness = 1.5 }) })
+	}, { Kit.corner(17), make("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = INK, Thickness = 2 }) })
 	closeButton.Activated:Connect(close)
 	closeButton.Parent = panel
 
@@ -1172,7 +1417,7 @@ local function build(): ScreenGui
 		AnchorPoint = Vector2.new(0.5, 0),
 		BackgroundTransparency = 1,
 		Position = UDim2.new(0.5, 0, 0, inset + 1),
-		Size = UDim2.fromOffset(330, 32),
+		Size = UDim2.fromOffset(370, 32),
 		ZIndex = 3,
 	}, {
 		make("UIListLayout", {
@@ -1184,7 +1429,7 @@ local function build(): ScreenGui
 	tabs.Parent = panel
 	for _, entry in { { "buscar", "HOUSE_TAB_SEARCH" }, { "mia", "HOUSE_TAB_MINE" } } do
 		local id, key = entry[1], entry[2]
-		local b = textButton(Strings.Get(key), Theme.Track, UDim2.fromOffset(150, 32), function()
+		local b = textButton(Strings.Get(key), Theme.Track, UDim2.fromOffset(170, 32), function()
 			tab = id
 			confirmLeave = false
 			HouseController.Refresh()
@@ -1200,11 +1445,11 @@ local function build(): ScreenGui
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		CanvasSize = UDim2.new(),
-		Position = UDim2.fromOffset(inset, inset + 44),
-		ScrollBarImageColor3 = Theme.Gold,
+		Position = UDim2.fromOffset(inset, inset + HEADER),
+		ScrollBarImageColor3 = SEAL_RED,
 		ScrollBarThickness = 6,
 		ScrollingDirection = Enum.ScrollingDirection.Y,
-		Size = UDim2.new(1, -inset * 2, 1, -(inset * 2 + 44)),
+		Size = UDim2.new(1, -inset * 2, 1, -(inset * 2 + HEADER)),
 		VerticalScrollBarInset = Enum.ScrollBarInset.ScrollBar,
 		ZIndex = 2,
 	}, {
@@ -1213,13 +1458,28 @@ local function build(): ScreenGui
 	})
 	scroll.Parent = panel
 	body = scroll
+	-- Greca escalonada roja bajo el encabezado (assets/casas/Greca.png, se
+	-- repite) y una línea de tinta; sin imagen queda una franja roja.
+	local hasGreca = Assets.Greca ~= nil and Assets.Greca ~= ""
+	make("ImageLabel", {
+		Name = "Greca",
+		BackgroundColor3 = SEAL_RED,
+		BackgroundTransparency = if hasGreca then 1 else 0,
+		BorderSizePixel = 0,
+		Image = if hasGreca then Assets.Greca else "",
+		Position = UDim2.fromOffset(inset, inset + 40 + (if hasGreca then 0 else 7)),
+		ScaleType = Enum.ScaleType.Tile,
+		Size = UDim2.new(1, -inset * 2, 0, if hasGreca then 18 else 4),
+		TileSize = UDim2.fromOffset(24, 18),
+		ZIndex = 3,
+		Parent = panel,
+	})
 	make("Frame", {
 		Name = "Linea",
-		BackgroundColor3 = Theme.Gold,
-		BackgroundTransparency = 0.45,
+		BackgroundColor3 = INK,
 		BorderSizePixel = 0,
-		Position = UDim2.fromOffset(inset, inset + 39),
-		Size = UDim2.new(1, -inset * 2, 0, 1),
+		Position = UDim2.fromOffset(inset, inset + 60),
+		Size = UDim2.new(1, -inset * 2, 0, 2),
 		ZIndex = 3,
 		Parent = panel,
 	})

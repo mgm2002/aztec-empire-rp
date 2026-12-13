@@ -31,6 +31,13 @@ return {
 	-- 1024x1024, subida por Max el 13-dic): fondo del menú de casas y de otras
 	-- ventanas. Vacío = panel por código.
 	Window = "rbxassetid://116331183558021",
+	-- Estilo códice del menú de casas (assets/casas/): papel amate que se repite
+	-- (Amate.png 512), greca escalonada roja (Greca.png 96x72), grano de cacao
+	-- (Cacao.png) y glifo calli "casa" (Calli.png). Vacío = versión por código.
+	Amate = "",
+	Greca = "",
+	Cacao = "",
+	Calli = "",
 	-- Columna derecha: marco con Tributo/Salario/Inflación y Aprobación
 	-- (assets/ui/marco_imperio.png) y barra con - y + (barra_aprobacion.png).
 	DockFrame = "rbxassetid://90398613785817",
