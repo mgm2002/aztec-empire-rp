@@ -225,26 +225,26 @@ local function homeMarker(): Marker
 		Transparency = 1,
 		Size = Vector3.new(1, 1, 1),
 	})
+	-- Max 13-dic: discreto, sin fondo; letras amarillas con contorno negro.
 	local label = Kit.label({
 		AnchorPoint = Vector2.new(0.5, 1),
-		BackgroundColor3 = CREAM,
-		BackgroundTransparency = 0.05,
+		BackgroundTransparency = 1,
 		FontFace = Theme.Font,
 		Position = UDim2.fromScale(0.5, 1),
 		Size = UDim2.fromOffset(46, 16),
 		Text = "",
-		TextColor3 = INK,
-		TextSize = 11,
+		TextColor3 = Color3.fromRGB(255, 214, 72),
+		TextSize = 13,
 		TextStrokeTransparency = 1,
 		TextXAlignment = Enum.TextXAlignment.Center,
 	})
-	make("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = INK, Thickness = 1.5, Parent = label })
+	make("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual, Color = Color3.new(0, 0, 0), Thickness = 1.5, Parent = label })
 	local hasGlyph = Assets.Calli ~= nil and Assets.Calli ~= ""
 	make("BillboardGui", {
 		AlwaysOnTop = true,
 		Enabled = false,
 		LightInfluence = 0,
-		Size = UDim2.fromOffset(46, 52),
+		Size = UDim2.fromOffset(46, 48),
 		Parent = part,
 	}, {
 		make("ImageLabel", {
@@ -254,7 +254,7 @@ local function homeMarker(): Marker
 			Image = if hasGlyph then Assets.Calli else "",
 			Position = UDim2.fromScale(0.5, 0),
 			ScaleType = Enum.ScaleType.Fit,
-			Size = UDim2.fromOffset(34, 34),
+			Size = UDim2.fromOffset(30, 30),
 			Visible = hasGlyph,
 		}),
 		label,
