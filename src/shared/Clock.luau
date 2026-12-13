@@ -7,6 +7,9 @@
 -- la hora por la red.
 --
 --   Clock.GetHours()     --> 0 a 24 con decimales (14.5 = 2:30 de la tarde)
+--   Clock.GetSunHours()  --> hora para Lighting.ClockTime: avanza por pasos
+--                            (Config.Time.SunStepSeconds) para que las
+--                            sombras no parpadeen; el reloj usa GetHours
 --   Clock.IsNight()      --> true de 18:00 a 6:00
 --   Clock.AreLightsOn()  --> true cuando las antorchas deben estar prendidas
 --   Clock.GetDay()       --> número de día desde que abrió el servidor (cambia a las 5:00)
@@ -78,6 +81,35 @@ end
 
 function Clock.GetHours(): number
 	return Clock.HoursAt(Clock.GetElapsed())
+end
+
+-- Hora del sol (Lighting.ClockTime) para cierta cantidad de segundos.
+-- El sol se queda en la hora del inicio de cada paso y, en los últimos
+-- SunGlideSeconds del paso, se desliza suave hasta la hora del siguiente.
+-- Todos calculan lo mismo porque sale del mismo CycleOrigin.
+local SUN_STEP = math.max(Time.SunStepSeconds or 0, 0)
+local SUN_GLIDE = math.clamp(Time.SunGlideSeconds or 0, 0, SUN_STEP)
+
+function Clock.SunHoursAt(elapsed: number): number
+	if SUN_STEP <= 0 then
+		return Clock.HoursAt(elapsed)
+	end
+	local stepStart = math.floor(elapsed / SUN_STEP) * SUN_STEP
+	local from = Clock.HoursAt(stepStart)
+	local intoStep = elapsed - stepStart
+	local glideStart = SUN_STEP - SUN_GLIDE
+	if SUN_GLIDE <= 0 or intoStep < glideStart then
+		return from
+	end
+	local to = Clock.HoursAt(stepStart + SUN_STEP)
+	local t = (intoStep - glideStart) / SUN_GLIDE
+	t = t * t * (3 - 2 * t) -- arranca y frena suave
+	local delta = (to - from) % 24
+	return (from + delta * t) % 24
+end
+
+function Clock.GetSunHours(): number
+	return Clock.SunHoursAt(Clock.GetElapsed())
 end
 
 function Clock.IsNightAt(hours: number): boolean
