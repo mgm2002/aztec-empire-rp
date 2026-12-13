@@ -230,10 +230,13 @@ STYLES = {
                                ("stripe", 2, "#1d1b1c")],
         fringe="#f3f0e7", pattern=("glifos", None), arm_band="#1d1b1c", sash="#b8322a", knot="#1d1b1c",
         sandal="#8a5a2b", strap="#1d1b1c", yoke="#1d1b1c", apron="#1d1b1c"),
+    # Comerciantes ricos: tela azafrán con rombos, orillas anchas y adornos de oro (debajo de los Nobles).
     "Elite": dict(
-        cloth="#ede0c2", trim=[("stripe", 2, "#7a3d18"), ("diamonds", 10, "#2f6e8c", "#c9652a"), ("stripe", 3, "#7a3d18")],
-        fringe="#c9652a", pattern=("rayas", "#d9c49a"), wrist="#f1ede2", sash="#c9652a", knot="#2f6e8c",
-        sandal="#8a5a2b", strap="#5a3a1c", yoke="#c9652a", apron="#c9652a"),
+        cloth="#e6ad4c", trim=[("stripe", 2, "#3b1f0e"), ("greca", 12, "#2f6e8c", "#f4efe4"), ("stripe", 3, "#b8322a"),
+                               ("diamonds", 10, "#f4efe4", "#2f6e8c"), ("dots", 8, "#e07a5f", "#3b1f0e")],
+        fringe="#2f6e8c", pattern=("rombos", ["#2f6e8c", "#b8322a"]), arm_band="#c9a24a", wrist="#c9a24a",
+        wrist_gem="#e07a5f", sash="#2f6e8c", knot="#c9a24a", sandal="#8a5a2b", strap="#2f6e8c", ankle_ties=True,
+        yoke="#2f6e8c", apron="#2f6e8c"),
     "Citizen": dict(
         cloth="#f2eee3", trim=[("stripe", 2, "#1d1b1c"), ("stripe", 5, "#b8322a"), ("stripe", 2, "#1d1b1c")],
         fringe="#f2eee3", pattern=None, sash="#b8322a", knot="#f2eee3", sandal="#a88456", strap="#7a5c34",
@@ -292,6 +295,12 @@ def pattern(cv, r, y0, y1, st):
     elif kind in ("flor", "espiral"):
         n = max(2, (w * (y1 - y0)) // 300)
         cv.scatter(r, y0, y1, kind, [C(c) for c in col], n)
+    elif kind == "rombos":
+        for i, gy in enumerate(range(y + y0 + 7, y + y1 - 4, 14)):
+            for j, gx in enumerate(range(x + 7 + (i % 2) * 7, x + w - 4, 14)):
+                c = C(col[(i + j) % len(col)])
+                cv.d.polygon([(gx, gy - 5), (gx + 5, gy), (gx, gy + 5), (gx - 5, gy)], fill=c, outline=INK)
+                cv.d.point((gx, gy), fill=C("#f4efe4"))
     elif kind == "rayas":
         for xx in range(x + 4, x + w, 10):
             cv.d.line([xx, y + y0, xx, y + y1 - 1], fill=C(col), width=2)
@@ -322,7 +331,7 @@ NECK = {"Emperor": "V", "Noble": "V", "Elite": "V", "HighPriest": "O", "Sage": "
 JEWELS = {
     "Emperor": dict(beads=["#d8a632", "#2fb3c6"], strands=3, pendant="#2fb3c6", metal="#d8a632", armband=True, anklet=True),
     "Noble": dict(beads=["#2f8c6e", "#d8a632"], strands=3, pendant="#2f8c6e", metal="#d8a632", armband=True, anklet=True),
-    "Elite": dict(beads=["#e07a5f", "#f4efe4"], strands=2, pendant="#e07a5f", metal="#c9a24a", armband=True, anklet=True),
+    "Elite": dict(beads=["#e07a5f", "#c9a24a", "#2fb3c6"], strands=3, pendant="#e07a5f", metal="#c9a24a", armband=True, anklet=True),
     "HighPriest": dict(beads=["#e9e2cf"], strands=2, pendant="#8e2520", metal=None, armband=False, anklet=False),
     "Sage": dict(beads=["#1d1b1c", "#b8322a"], strands=2, pendant="#1d1b1c", metal=None, armband=False, anklet=True),
     "Citizen": dict(beads=["#b8322a", "#f4efe4"], strands=2, pendant="#2f8c6e", metal=None, armband=False, anklet=True),

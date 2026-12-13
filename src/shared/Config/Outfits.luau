@@ -109,7 +109,7 @@ local ROLES: { [string]: RoleOutfit } = {
 	Jaguar = warrior("Jaguar", Color3.fromRGB(217, 154, 43), { "Casco_Jaguar", "Escudo_Guerrero" }),
 	Sage = civil("Sage", Color3.fromRGB(242, 239, 230),
 		{ "Pelo_H", "Capa_Sabio", "Codice" }, { "Pelo_M", "Capa_Sabio", "Codice" }),
-	Elite = civil("Elite", Color3.fromRGB(237, 225, 196),
+	Elite = civil("Elite", Color3.fromRGB(230, 173, 76),
 		{ "Pelo_H", "Capa_Elite", "Orejeras_Simples" }, { "Pelo_M", "Capa_Elite", "Orejeras_Simples" }),
 	Citizen = civil("Citizen", WHITE, { "Pelo_H", "Capa_Corta_Blanca" }, { "Pelo_M" }),
 	Peasant = civil("Peasant", Color3.fromRGB(201, 180, 140), { "Pelo_H" }, { "Pelo_M" }),
