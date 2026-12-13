@@ -917,6 +917,11 @@ local function onDevChat(player: Player, message: string)
 		end
 		return
 	end
+	if message == "/menucasa" then
+		-- Abre el menú de casas desde el chat (para probar en Studio).
+		player:SetAttribute("AbrirMenuCasa", os.clock())
+		return
+	end
 	if message == "/casalibre" then
 		releaseAll(player)
 		print(`[Dev] /casalibre: {player.Name} ya no tiene casas`)
@@ -999,7 +1004,7 @@ function HouseService.Start()
 		for _, player in Players:GetPlayers() do
 			hook(player)
 		end
-		print("[Dev] Casas: /casa <n>, /casalibre, /cobrar, /foto <letra>")
+		print("[Dev] Casas: /casa <n>, /casalibre, /cobrar, /foto <letra> [n], /menucasa")
 	end
 
 	loop()

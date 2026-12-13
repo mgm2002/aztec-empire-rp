@@ -323,6 +323,15 @@ local function textButton(text: string, color: Color3, size: UDim2, onClick: () 
 	return hit
 end
 
+-- Renglón sin fondo ni borde (títulos de sección y filas de botones).
+local function bare(row: Frame)
+	row.BackgroundTransparency = 1
+	local stroke = row:FindFirstChildOfClass("UIStroke")
+	if stroke then
+		stroke:Destroy()
+	end
+end
+
 local function rowFrame(order: number, height: number): Frame
 	local frame = make("Frame", {
 		BackgroundColor3 = Theme.Track,
@@ -362,7 +371,7 @@ local function buildViewer(panel: Frame): Frame
 		Name = "VerFoto",
 		AutoButtonColor = false,
 		BackgroundColor3 = Color3.new(0, 0, 0),
-		BackgroundTransparency = 0.35,
+		BackgroundTransparency = 0.12,
 		BorderSizePixel = 0,
 		Size = UDim2.fromScale(1, 1),
 		Text = "",
@@ -692,7 +701,7 @@ local function buildSearch()
 		searchRow(i, entry.info)
 	end
 	local help = rowFrame(#list + 1, 44)
-	help.BackgroundTransparency = 1
+	bare(help)
 	text(help, Strings.Get("HOUSE_SEARCH_HELP", { m = Houses.RentPeriod // 60 }), UDim2.fromOffset(6, 0), UDim2.new(1, -12, 1, 0), {
 		TextColor3 = Theme.TextDim,
 		TextSize = 12,
@@ -726,14 +735,14 @@ local function toggle(parent: Instance, on: boolean, position: UDim2, onClick: (
 end
 
 local function sectionTitle(order: number, value: string)
-	local row = rowFrame(order, 24)
-	row.BackgroundTransparency = 1
+	local row = rowFrame(order, 26)
+	bare(row)
 	text(row, value, UDim2.fromOffset(4, 0), UDim2.new(1, -8, 1, 0), { TextColor3 = Theme.Gold, TextSize = 16 })
 end
 
 local function buttonRow(order: number, items: { { key: string, color: Color3, onClick: () -> () } }): { TextButton }
 	local row = rowFrame(order, 38)
-	row.BackgroundTransparency = 1
+	bare(row)
 	make("UIListLayout", {
 		FillDirection = Enum.FillDirection.Horizontal,
 		Padding = UDim.new(0, 6),
@@ -803,7 +812,7 @@ local function buildMine()
 	-- Varias casas (Elite o Noble con casa): elegir cuál ver.
 	if #mine > 1 then
 		local bar = rowFrame(nextOrder(), 30)
-		bar.BackgroundTransparency = 1
+		bare(bar)
 		make("UIListLayout", {
 			FillDirection = Enum.FillDirection.Horizontal,
 			Padding = UDim.new(0, 6),
@@ -1415,6 +1424,11 @@ function HouseController.Start()
 	player:GetPropertyChangedSignal("Team"):Connect(markDirty)
 	Players.PlayerAdded:Connect(markDirty)
 	Players.PlayerRemoving:Connect(markDirty)
+
+	-- /menucasa (solo Studio) abre el menú desde el chat.
+	player:GetAttributeChangedSignal("AbrirMenuCasa"):Connect(function()
+		HouseController.Open()
+	end)
 
 	-- [E] en la puerta de una casa libre abre el menú en esa casa.
 	ProximityPromptService.PromptTriggered:Connect(function(prompt)
