@@ -1,8 +1,10 @@
 --!strict
 -- SkyController: mueve la hora y la luz del cielo en cada cliente.
 --
---   * La hora sale de Shared.Clock (la misma para todos, sin saltos) y se
---     pone en Lighting.ClockTime. El HUD lee ClockTime para el reloj.
+--   * La hora sale de Shared.Clock (la misma para todos, sin saltos).
+--     Lighting.ClockTime (la posición del sol) usa Clock.GetSunHours, que
+--     avanza por pasos para que las sombras no parpadeen; la luz y el
+--     reloj del HUD usan Clock.GetHours, que es continua.
 --   * La luz de cada momento del día sale de Config.Lighting.Moments
 --     (basada en los 10 momentos del script CicloDia del lugar).
 --   * El clima (GameState.Weather, Config.Weather.Looks) se suma encima:
@@ -268,7 +270,7 @@ function SkyController.Start()
 		local step = elapsed
 		elapsed = 0
 		local hours = Clock.GetHours()
-		Lighting.ClockTime = hours
+		Lighting.ClockTime = Clock.GetSunHours()
 		local values = valuesAt(hours)
 		applyWeather(values, step)
 		apply(values)

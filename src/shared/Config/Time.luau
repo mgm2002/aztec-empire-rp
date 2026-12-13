@@ -18,6 +18,14 @@ return {
 	DayStartHour = 6,
 	NightStartHour = 18,
 
+	-- Sol por pasos (Max, 2026-12-13): Roblox recalcula las sombras del sol
+	-- a brincos cuando el sol se mueve despacio y las hojas de los árboles
+	-- "parpadean". Por eso el sol se queda quieto SunStepSeconds y luego se
+	-- desliza rápido en SunGlideSeconds hasta la hora que toca. La luz, los
+	-- colores y el reloj del HUD siguen cambiando suave (Clock.GetHours).
+	SunStepSeconds = 5,
+	SunGlideSeconds = 1.5,
+
 	-- Hora con la que arranca un servidor nuevo.
 	ServerStartHour = 8,
 

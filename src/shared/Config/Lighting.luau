@@ -248,7 +248,7 @@ local Lighting = {
 	-- (tools/mundo); el ciclo día-noche no necesita tocarlos.
 	Static = {
 		GlobalShadows = true,
-		ShadowSoftness = 0.2,
+		ShadowSoftness = 0.5, -- sombras suaves: el parpadeo de las hojas se nota menos (Max, 13-dic)
 		EnvironmentDiffuseScale = 1,
 		EnvironmentSpecularScale = 0.7,
 		-- desenfoque lejano muy leve (antes se veía borroso a media distancia)
