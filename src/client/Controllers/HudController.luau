@@ -351,6 +351,9 @@ function HudController.Start()
 	dock.OnVote(function(direction)
 		Remotes.Get("ApprovalVote"):FireServer(direction)
 	end)
+	dock.OnGovern(function()
+		require(script.Parent.EmperorController).Toggle()
+	end)
 
 	local function updateEconomy()
 		dock.SetEconomy(GameState.Get("Tax") or 0, GameState.Get("Wage") or 0, GameState.Get("PriceIndex") or 1)
@@ -359,6 +362,7 @@ function HudController.Start()
 		local emperorId = GameState.Get("EmperorUserId")
 		local isEmperor = (emperorId ~= 0 and player.UserId == emperorId)
 			or (player.Team ~= nil and player.Team.Name == Config.Roles.ById.Emperor.Team)
+		dock.SetGovernVisible(isEmperor)
 		dock.SetApproval(
 			GameState.Get("Approval") or 50,
 			GameState.Get("ApprovalVoters") or 0,

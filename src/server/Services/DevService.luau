@@ -45,6 +45,9 @@ local function setRole(player: Player, roleId: string): boolean
 		newTeam.Parent = Teams
 		team = newTeam
 	end
+	-- Con /rol el jugador elige su rol a mano: el trono ya no lo toma solo
+	-- (si no, con un solo jugador siempre volvería a ser Emperador).
+	player:SetAttribute("DevRole", roleId ~= "Emperor")
 	player.Team = team :: Team
 	return true
 end

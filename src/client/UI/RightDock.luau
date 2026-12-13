@@ -28,6 +28,9 @@ export type RightDock = {
 	-- average 0-100, myVote 0-100 (nil = no puede votar: es el Emperador)
 	SetApproval: (average: number, voters: number, myVote: number?) -> (),
 	OnVote: (callback: (direction: number) -> ()) -> (),
+	-- Botón "Gobierno" arriba del marco: solo lo ve el Emperador.
+	SetGovernVisible: (visible: boolean) -> (),
+	OnGovern: (callback: () -> ()) -> (),
 }
 
 local WIDTH = 300
@@ -365,6 +368,32 @@ function RightDock.new(): RightDock
 		end)
 	end
 
+	local govern = make("TextButton", {
+		Name = "Govern",
+		AnchorPoint = Vector2.new(1, 1),
+		AutoButtonColor = true,
+		BackgroundColor3 = Theme.TurquoiseDark,
+		BorderSizePixel = 0,
+		FontFace = Theme.FontTitle,
+		Position = UDim2.new(1, -4, 0, -6),
+		Size = UDim2.fromOffset(150, 34),
+		Text = Strings.Get("GOV_BUTTON"),
+		TextColor3 = Theme.Gold,
+		TextSize = 20,
+		Visible = false,
+		ZIndex = 5,
+	}, {
+		Kit.corner(6),
+		make("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = Theme.Gold, Thickness = 2 }),
+	} :: { any })
+	govern.Parent = slide
+	local governCallbacks: { () -> () } = {}
+	govern.Activated:Connect(function()
+		for _, callback in governCallbacks do
+			callback()
+		end
+	end)
+
 	local voteCallbacks: { (number) -> () } = {}
 	cards.Minus.Activated:Connect(function()
 		for _, callback in voteCallbacks do
@@ -403,6 +432,12 @@ function RightDock.new(): RightDock
 		end,
 		OnVote = function(callback: (number) -> ())
 			table.insert(voteCallbacks, callback)
+		end,
+		SetGovernVisible = function(visible: boolean)
+			govern.Visible = visible
+		end,
+		OnGovern = function(callback: () -> ())
+			table.insert(governCallbacks, callback)
 		end,
 	}
 end

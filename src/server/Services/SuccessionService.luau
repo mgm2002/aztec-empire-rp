@@ -1,0 +1,223 @@
+--!strict
+-- SuccessionService: quién es el Emperador (Max, 13-dic).
+--
+-- No hay Emperador NPC. Cuando el trono está vacío lo toma el jugador de
+-- mayor rango (orden de Config.Roles), y en el mismo rol el de más edad;
+-- si empatan, el de más cacao. Con un solo jugador, ese es el Emperador.
+-- Si después llega alguien de rango más alto, NO le quita el trono a quien
+-- ya lo tiene: solo se elige de nuevo cuando el trono queda vacío.
+--
+-- El trono se vacía cuando el Emperador:
+--   * sale del juego,
+--   * muere (por edad o por lo que sea),
+--   * se vuelve criminal,
+--   * pasa Config.Economy.Throne.AfkSeconds sin moverse ni usar su panel
+--     (solo si hay alguien más que pueda tomarlo).
+-- Al perder el trono vuelve al rol que tenía antes de subir.
+--
+-- Los criminales nunca suben al trono. En Studio, quien usó /rol tampoco
+-- (DevService le pone el atributo DevRole) para poder probar otros roles solo.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared.Config)
+local Net = require(script.Parent.Parent.Util.Net)
+local DataService = require(script.Parent.DataService)
+local EconomyService = require(script.Parent.EconomyService)
+local RoleSpawnService = require(script.Parent.RoleSpawnService)
+
+local Throne = Config.Economy.Throne
+
+local SuccessionService = {
+	Priority = 95,
+}
+
+local rankOf: { [string]: number } = {}
+for index, role in Config.Roles.List do
+	rankOf[role.Id] = index
+end
+
+local previousRole: { [Player]: string } = {} -- rol antes de subir al trono
+local lastActive: { [Player]: number } = {}
+local lastPosition: { [Player]: Vector3 } = {}
+local choosing = false
+local notBefore: { [Player]: number } = {} -- recién muerto: no vuelve al trono enseguida
+
+local function isAfk(player: Player): boolean
+	local at = lastActive[player]
+	return at ~= nil and os.clock() - at >= Throne.AfkSeconds
+end
+
+local function markActive(player: Player)
+	lastActive[player] = os.clock()
+end
+
+local function canRule(player: Player, except: Player?): boolean
+	if player == except or player.Parent ~= Players or not DataService.IsLoaded(player) then
+		return false
+	end
+	if (notBefore[player] or 0) > os.clock() then
+		return false
+	end
+	if player:GetAttribute("DevRole") == true then -- /rol en Studio
+		return false
+	end
+	return RoleSpawnService.RoleOf(player).Id ~= "Criminal"
+end
+
+-- Mejor candidato: rango, luego edad, luego cacao.
+local function bestCandidate(except: Player?, skipAfk: boolean): Player?
+	local best: Player? = nil
+	local bestKey: { number }? = nil
+	for _, player in Players:GetPlayers() do
+		if canRule(player, except) and not (skipAfk and isAfk(player)) then
+			local role = RoleSpawnService.RoleOf(player)
+			local roleId = if role.Id == "Emperor" then (previousRole[player] or Config.Roles.StartingRole) else role.Id
+			local key = {
+				-(rankOf[roleId] or 99),
+				tonumber(player:GetAttribute("Age")) or 0,
+				DataService.GetCacao(player),
+			}
+			local better = bestKey == nil
+			if bestKey then
+				for index = 1, #key do
+					if key[index] ~= bestKey[index] then
+						better = key[index] > bestKey[index]
+						break
+					end
+				end
+			end
+			if better then
+				best, bestKey = player, key
+			end
+		end
+	end
+	return best
+end
+
+local function crown(player: Player)
+	local role = RoleSpawnService.RoleOf(player)
+	if role.Id == "Emperor" then
+		return
+	end
+	previousRole[player] = role.Id
+	markActive(player)
+	RoleSpawnService.SetRole(player, "Emperor")
+	Net.FireAll("Notify", "EMPEROR_NEW", { name = player.DisplayName })
+	Net.Fire(player, "Notify", "EMPEROR_YOU")
+end
+
+-- Si el trono está vacío, sube el mejor candidato.
+local function fillThrone(except: Player?)
+	if choosing then
+		return
+	end
+	choosing = true
+	if not EconomyService.GetEmperor(except) then
+		local candidate = bestCandidate(except, true) or bestCandidate(except, false)
+		if candidate then
+			crown(candidate)
+		end
+	end
+	choosing = false
+end
+
+-- Quita el trono y regresa al rol de antes. noticeKey = aviso para todos.
+local function dethrone(player: Player, noticeKey: string?)
+	if RoleSpawnService.RoleOf(player).Id ~= "Emperor" then
+		return
+	end
+	local back = previousRole[player] or Config.Roles.StartingRole
+	previousRole[player] = nil
+	if noticeKey then
+		Net.FireAll("Notify", noticeKey, { name = player.DisplayName })
+	end
+	RoleSpawnService.SetRole(player, back)
+end
+
+function SuccessionService.GetPreviousRole(player: Player): string?
+	return previousRole[player]
+end
+
+local function watchCharacter(player: Player, character: Model)
+	local humanoid = character:WaitForChild("Humanoid", 10)
+	if not (humanoid and humanoid:IsA("Humanoid")) then
+		return
+	end
+	markActive(player)
+	lastPosition[player] = nil
+	humanoid.Died:Connect(function()
+		if RoleSpawnService.RoleOf(player).Id == "Emperor" then
+			notBefore[player] = os.clock() + 4
+			dethrone(player, "EMPEROR_LOST_DEATH")
+		end
+	end)
+end
+
+local function onPlayerAdded(player: Player)
+	markActive(player)
+	player.CharacterAdded:Connect(function(character)
+		watchCharacter(player, character)
+	end)
+	if player.Character then
+		task.spawn(watchCharacter, player, player.Character)
+	end
+	player:GetPropertyChangedSignal("Team"):Connect(function()
+		local role = RoleSpawnService.RoleOf(player)
+		if role.Id == "Criminal" and previousRole[player] then
+			-- Era el Emperador y lo hicieron criminal.
+			previousRole[player] = nil
+			Net.FireAll("Notify", "EMPEROR_LOST_CRIMINAL", { name = player.DisplayName })
+		end
+		task.defer(fillThrone, nil)
+	end)
+	task.spawn(function()
+		if DataService.WaitForProfile(player) then
+			task.wait(1) -- deja que RoleSpawnService le ponga su Team
+			fillThrone(nil)
+		end
+	end)
+end
+
+function SuccessionService.Start()
+	EconomyService.EmperorActive:Connect(markActive)
+	Players.PlayerAdded:Connect(onPlayerAdded)
+	for _, player in Players:GetPlayers() do
+		onPlayerAdded(player)
+	end
+	Players.PlayerRemoving:Connect(function(player)
+		previousRole[player] = nil
+		lastActive[player] = nil
+		lastPosition[player] = nil
+		notBefore[player] = nil
+		fillThrone(player)
+	end)
+
+	-- Actividad (moverse) y Emperador inactivo.
+	while true do
+		task.wait(Throne.CheckSeconds)
+		for _, player in Players:GetPlayers() do
+			local character = player.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart")
+			if root and root:IsA("BasePart") then
+				local last = lastPosition[player]
+				if not last or (root.Position - last).Magnitude >= Throne.AfkMoveStuds then
+					lastPosition[player] = root.Position
+					markActive(player)
+				end
+			end
+		end
+		local emperor = EconomyService.GetEmperor()
+		if emperor and isAfk(emperor) and bestCandidate(emperor, true) then
+			dethrone(emperor, "EMPEROR_LOST_AFK")
+			fillThrone(emperor)
+		end
+		if not emperor then
+			fillThrone(nil)
+		end
+	end
+end
+
+return SuccessionService
