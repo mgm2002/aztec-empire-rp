@@ -283,6 +283,7 @@ local es: { [string]: string } = {
 	HOUSE_RENT_LINE = "Rentar {rent} / 10 min",
 	HOUSE_FREE_FOR_NOBLES = "Gratis para Nobles",
 	HOUSE_BTN_SEE = "Ver",
+	HOUSE_PHOTO_CLOSE = "Toca en cualquier lado para cerrar",
 	HOUSE_BTN_BUY = "Comprar",
 	HOUSE_BTN_RENT = "Rentar",
 	HOUSE_BTN_ONLY_LOW = "Solo clase baja",

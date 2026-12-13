@@ -39,9 +39,17 @@ local Needs = Config.Needs
 
 local HouseController = {}
 
-local WIDTH, HEIGHT = 780, 540
-local ROW_HEIGHT = 74
-local PHOTO = 62
+local WIDTH, HEIGHT = 820, 580
+local ROW_HEIGHT = 92
+local PHOTO = 80
+-- Ventana de piedra de Max (Assets.Window, 1024x1024): el marco empieza a
+-- 118 px del borde de la imagen y la piedra lisa a 165 px. Con SLICE la imagen
+-- se encoge; el marco queda pegado a la orilla de la ventana y todo el
+-- contenido va a INSET píxeles hacia adentro, sobre la piedra lisa.
+local SLICE = 0.45
+local FRAME_OUT = math.floor(118 * SLICE + 0.5)
+local INSET = 36
+local BIG_PHOTO = 340
 local FURNITURE_TAG = "MuebleInteractivo"
 local RED = Color3.fromRGB(122, 42, 34)
 local MARK_SECONDS = 120
@@ -56,6 +64,7 @@ local infoFolder: Instance? = nil
 local gui: ScreenGui? = nil
 local scale: UIScale? = nil
 local body: ScrollingFrame? = nil
+local viewer: Frame? = nil -- foto en grande al tocar una foto
 local tabButtons: { [string]: TextButton } = {}
 local tab = "buscar"
 local filter = "Todas"
@@ -330,10 +339,87 @@ local function rowFrame(order: number, height: number): Frame
 	return frame
 end
 
-local function photo(letter: string?, size: number): GuiObject
+-- Foto en grande encima de la lista; se cierra con un toque.
+local function showPhoto(letter: string, caption: string)
+	local frame = viewer
+	local id = Houses.Photos[letter] or ""
+	if not frame or id == "" then
+		return
+	end
+	local image = frame:FindFirstChild("Foto") :: ImageLabel?
+	local label = frame:FindFirstChild("Pie") :: TextLabel?
+	if image then
+		image.Image = id
+	end
+	if label then
+		label.Text = caption
+	end
+	frame.Visible = true
+end
+
+local function buildViewer(panel: Frame): Frame
+	local frame = make("TextButton", {
+		Name = "VerFoto",
+		AutoButtonColor = false,
+		BackgroundColor3 = Color3.new(0, 0, 0),
+		BackgroundTransparency = 0.35,
+		BorderSizePixel = 0,
+		Size = UDim2.fromScale(1, 1),
+		Text = "",
+		Visible = false,
+		ZIndex = 20,
+	}, {
+		Kit.corner(10),
+		make("ImageLabel", {
+			Name = "Foto",
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			BackgroundColor3 = Theme.Track,
+			BorderSizePixel = 0,
+			Position = UDim2.new(0.5, 0, 0.5, -14),
+			ScaleType = Enum.ScaleType.Crop,
+			Size = UDim2.fromOffset(BIG_PHOTO, BIG_PHOTO),
+			ZIndex = 21,
+		}, {
+			Kit.corner(10),
+			make("UIStroke", { Color = Theme.Gold, Thickness = 3 }),
+		}),
+		Kit.label({
+			Name = "Pie",
+			AnchorPoint = Vector2.new(0.5, 0),
+			Position = UDim2.new(0.5, 0, 0.5, BIG_PHOTO / 2 - 6),
+			Size = UDim2.fromOffset(BIG_PHOTO + 120, 24),
+			Text = "",
+			TextColor3 = Theme.Gold,
+			TextSize = 18,
+			TextStrokeTransparency = 0.2,
+			TextXAlignment = Enum.TextXAlignment.Center,
+			ZIndex = 21,
+		}),
+		Kit.label({
+			Name = "Ayuda",
+			AnchorPoint = Vector2.new(0.5, 0),
+			Position = UDim2.new(0.5, 0, 0.5, BIG_PHOTO / 2 + 18),
+			Size = UDim2.fromOffset(BIG_PHOTO, 18),
+			Text = Strings.Get("HOUSE_PHOTO_CLOSE"),
+			TextColor3 = Theme.TextDim,
+			TextSize = 12,
+			TextXAlignment = Enum.TextXAlignment.Center,
+			ZIndex = 21,
+		}),
+	} :: { any })
+	;(frame :: TextButton).Activated:Connect(function()
+		frame.Visible = false
+	end)
+	frame.Parent = panel
+	return frame :: any
+end
+
+local function photo(letter: string?, size: number, caption: string?): GuiObject
 	local id = letter and Houses.Photos[letter] or ""
-	if id ~= "" then
-		return make("ImageLabel", {
+	if letter and id ~= "" then
+		-- Se puede tocar para verla en grande.
+		local button = make("ImageButton", {
+			AutoButtonColor = true,
 			BackgroundColor3 = Theme.Track,
 			BorderSizePixel = 0,
 			Image = id,
@@ -343,7 +429,22 @@ local function photo(letter: string?, size: number): GuiObject
 		}, {
 			Kit.corner(8),
 			make("UIStroke", { Color = Theme.Gold, Thickness = 1.5 }),
-		})
+			Kit.label({
+				AnchorPoint = Vector2.new(1, 1),
+				BackgroundColor3 = Color3.new(0, 0, 0),
+				BackgroundTransparency = 0.35,
+				Position = UDim2.new(1, -3, 1, -3),
+				Size = UDim2.fromOffset(20, 20),
+				Text = "🔍",
+				TextSize = 11,
+				TextXAlignment = Enum.TextXAlignment.Center,
+				ZIndex = 5,
+			}),
+		} :: { any })
+		button.Activated:Connect(function()
+			showPhoto(letter, caption or "")
+		end)
+		return button
 	end
 	-- Sin foto todavía: tarjeta con la letra y la clase.
 	return make("Frame", {
@@ -435,7 +536,7 @@ end
 local function searchRow(order: number, info: Instance)
 	local letter = HouseRules.Letter(info)
 	local row = rowFrame(order, ROW_HEIGHT)
-	local pic = photo(letter, PHOTO)
+	local pic = photo(letter, PHOTO, title(info))
 	pic.Position = UDim2.fromOffset(6, 6)
 	pic.Parent = row
 
@@ -450,14 +551,14 @@ local function searchRow(order: number, info: Instance)
 		end
 	end
 
-	text(row, title(info), UDim2.fromOffset(PHOTO + 16, 8), UDim2.new(0.5, -PHOTO, 0, 20), { TextSize = 16 })
+	text(row, title(info), UDim2.fromOffset(PHOTO + 16, 12), UDim2.new(0.5, -PHOTO - 20, 0, 22), { TextSize = 17 })
 	text(row, Strings.Get("HOUSE_PLOTS_DIST", {
 		plots = info:GetAttribute("NumSembrios") or 0,
 		m = meters(distanceTo(info)),
-	}), UDim2.fromOffset(PHOTO + 16, 30), UDim2.new(0.5, -PHOTO, 0, 16), { TextColor3 = Theme.TextDim, TextSize = 13 })
-	text(row, status, UDim2.fromOffset(PHOTO + 16, 48), UDim2.new(0.5, -PHOTO, 0, 16), {
+	}), UDim2.fromOffset(PHOTO + 16, 38), UDim2.new(0.5, -PHOTO - 20, 0, 18), { TextColor3 = Theme.TextDim, TextSize = 14 })
+	text(row, status, UDim2.fromOffset(PHOTO + 16, 60), UDim2.new(0.5, -PHOTO - 20, 0, 18), {
 		TextColor3 = if buyable or rentable then Theme.Good else Theme.TextDim,
-		TextSize = 13,
+		TextSize = 14,
 	})
 
 	local isElite = (info:GetAttribute("EnRenta") or 0) :: number > 0 and HouseRules.Owner(info) ~= nil
@@ -465,9 +566,9 @@ local function searchRow(order: number, info: Instance)
 		then Strings.Get("HOUSE_FREE_FOR_NOBLES")
 		elseif isElite then Strings.Get("HOUSE_RENT_LINE", { rent = info:GetAttribute("EnRenta") })
 		else Strings.Get("HOUSE_PRICE_LINES", { price = priceOf(info), rent = cityRentOf(info) })
-	text(row, priceText, UDim2.new(0.5, 4, 0, 10), UDim2.new(0.2, 0, 0, 54), {
-		TextColor3 = Theme.Text,
-		TextSize = 13,
+	text(row, priceText, UDim2.new(0.5, -4, 0.5, -28), UDim2.new(0.22, -6, 0, 56), {
+		TextColor3 = Theme.Gold,
+		TextSize = 14,
 		TextWrapped = true,
 		TextTruncate = Enum.TextTruncate.None,
 		TextXAlignment = Enum.TextXAlignment.Right,
@@ -477,7 +578,7 @@ local function searchRow(order: number, info: Instance)
 		AnchorPoint = Vector2.new(1, 0.5),
 		BackgroundTransparency = 1,
 		Position = UDim2.new(1, -8, 0.5, 0),
-		Size = UDim2.new(0.28, 0, 0, 58),
+		Size = UDim2.new(0.27, 0, 0, 64),
 		ZIndex = 4,
 	}, {
 		make("UIGridLayout", {
@@ -726,19 +827,19 @@ local function buildMine()
 	local mode = info:GetAttribute("Modo")
 
 	-- Tarjeta principal
-	local card = rowFrame(nextOrder(), 112)
-	local pic = photo(letter, 96)
+	local card = rowFrame(nextOrder(), 128)
+	local pic = photo(letter, 112, title(info))
 	pic.Position = UDim2.fromOffset(8, 8)
 	pic.Parent = card
 	text(card, if livesHere
 		then Strings.Get("HOUSE_OF", { name = player.DisplayName, title = title(info) })
 		else title(info),
-		UDim2.fromOffset(116, 8), UDim2.new(1, -124, 0, 22), { TextSize = 18 })
-	local modeLabel = text(card, "", UDim2.fromOffset(116, 32), UDim2.new(1, -124, 0, 18), { TextColor3 = Theme.TextDim, TextSize = 13 })
-	local plotsLabel = text(card, "", UDim2.fromOffset(116, 54), UDim2.new(1, -124, 0, 18), { TextSize = 14 })
+		UDim2.fromOffset(134, 12), UDim2.new(1, -144, 0, 24), { TextSize = 19 })
+	local modeLabel = text(card, "", UDim2.fromOffset(134, 40), UDim2.new(1, -144, 0, 18), { TextColor3 = Theme.TextDim, TextSize = 14 })
+	local plotsLabel = text(card, "", UDim2.fromOffset(134, 64), UDim2.new(1, -144, 0, 18), { TextSize = 14 })
 	local plotBar = Kit.bar(Theme.Good, 11)
-	plotBar.Track.Position = UDim2.fromOffset(116, 80)
-	plotBar.Track.Size = UDim2.new(1, -132, 0, 14)
+	plotBar.Track.Position = UDim2.fromOffset(134, 92)
+	plotBar.Track.Size = UDim2.new(1, -150, 0, 14)
 	plotBar.Track.ZIndex = 4
 	plotBar.Track.Parent = card
 	table.insert(tickers, function()
@@ -957,6 +1058,9 @@ local function close()
 	if gui then
 		gui.Enabled = false
 	end
+	if viewer then
+		viewer.Visible = false
+	end
 	focusId = nil
 	pickingKey = false
 	confirmLeave = false
@@ -1002,8 +1106,10 @@ local function build(): ScreenGui
 		Size = UDim2.fromOffset(WIDTH, HEIGHT),
 	})
 	uiScale.Parent = panel
-	-- Fondo de piedra de Max (assets/ui/ventana.png) si ya está subido.
-	if Assets.Window and Assets.Window ~= "" then
+	-- Fondo de piedra de Max (assets/casas/Ventana_piedra.png) si ya está subido.
+	local hasStone = Assets.Window ~= nil and Assets.Window ~= ""
+	local inset = if hasStone then INSET else 18
+	if hasStone then
 		panel.BackgroundTransparency = 1
 		for _, child in panel:GetChildren() do
 			if child:IsA("UIStroke") or child.Name == "GoldLine" or child.Name == "Gem" then
@@ -1014,25 +1120,27 @@ local function build(): ScreenGui
 			Name = "Piedra",
 			BackgroundTransparency = 1,
 			Image = Assets.Window,
-			Position = UDim2.fromOffset(-34, -34),
+			Position = UDim2.fromOffset(-FRAME_OUT, -FRAME_OUT),
 			ScaleType = Enum.ScaleType.Slice,
 			SliceCenter = Rect.new(210, 210, 814, 814), -- Ventana_piedra 1024x1024
-			SliceScale = 0.42,
-			Size = UDim2.new(1, 68, 1, 68),
+			SliceScale = SLICE,
+			Size = UDim2.new(1, FRAME_OUT * 2, 1, FRAME_OUT * 2),
 			ZIndex = 1,
 			Parent = panel,
 		})
 	end
 	panel.Parent = screen
 
+	-- Encabezado: título, pestañas y X en una franja de 36 px.
 	Kit.label({
 		Name = "Titulo",
 		FontFace = Theme.FontTitle,
-		Position = UDim2.fromOffset(22, 12),
-		Size = UDim2.new(0.4, 0, 0, 32),
+		Position = UDim2.fromOffset(inset + 4, inset - 2),
+		Size = UDim2.fromOffset(150, 36),
 		Text = Strings.Get("HOUSE_MENU_TITLE"),
 		TextColor3 = Theme.Gold,
-		TextSize = 28,
+		TextSize = 30,
+		TextStrokeTransparency = 0.2,
 		ZIndex = 3,
 	}).Parent = panel
 	local closeButton = make("TextButton", {
@@ -1041,8 +1149,8 @@ local function build(): ScreenGui
 		BackgroundColor3 = Theme.Track,
 		BorderSizePixel = 0,
 		FontFace = Theme.Font,
-		Position = UDim2.new(1, -16, 0, 14),
-		Size = UDim2.fromOffset(30, 30),
+		Position = UDim2.new(1, -inset, 0, inset),
+		Size = UDim2.fromOffset(32, 32),
 		Text = "X",
 		TextColor3 = Theme.Gold,
 		TextSize = 16,
@@ -1052,17 +1160,22 @@ local function build(): ScreenGui
 	closeButton.Parent = panel
 
 	local tabs = make("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0),
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(220, 16),
-		Size = UDim2.fromOffset(330, 30),
+		Position = UDim2.new(0.5, 0, 0, inset + 1),
+		Size = UDim2.fromOffset(330, 32),
 		ZIndex = 3,
 	}, {
-		make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8) }),
+		make("UIListLayout", {
+			FillDirection = Enum.FillDirection.Horizontal,
+			HorizontalAlignment = Enum.HorizontalAlignment.Center,
+			Padding = UDim.new(0, 10),
+		}),
 	})
 	tabs.Parent = panel
 	for _, entry in { { "buscar", "HOUSE_TAB_SEARCH" }, { "mia", "HOUSE_TAB_MINE" } } do
 		local id, key = entry[1], entry[2]
-		local b = textButton(Strings.Get(key), Theme.Track, UDim2.fromOffset(150, 30), function()
+		local b = textButton(Strings.Get(key), Theme.Track, UDim2.fromOffset(150, 32), function()
 			tab = id
 			confirmLeave = false
 			HouseController.Refresh()
@@ -1078,17 +1191,30 @@ local function build(): ScreenGui
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		CanvasSize = UDim2.new(),
-		Position = UDim2.fromOffset(18, 56),
+		Position = UDim2.fromOffset(inset, inset + 44),
 		ScrollBarImageColor3 = Theme.Gold,
 		ScrollBarThickness = 6,
-		Size = UDim2.new(1, -36, 1, -72),
+		ScrollingDirection = Enum.ScrollingDirection.Y,
+		Size = UDim2.new(1, -inset * 2, 1, -(inset * 2 + 44)),
+		VerticalScrollBarInset = Enum.ScrollBarInset.ScrollBar,
 		ZIndex = 2,
 	}, {
 		make("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
-		make("UIPadding", { PaddingTop = UDim.new(0, 2), PaddingLeft = UDim.new(0, 2) }),
+		make("UIPadding", { PaddingTop = UDim.new(0, 2), PaddingLeft = UDim.new(0, 2), PaddingRight = UDim.new(0, 4) }),
 	})
 	scroll.Parent = panel
 	body = scroll
+	make("Frame", {
+		Name = "Linea",
+		BackgroundColor3 = Theme.Gold,
+		BackgroundTransparency = 0.45,
+		BorderSizePixel = 0,
+		Position = UDim2.fromOffset(inset, inset + 39),
+		Size = UDim2.new(1, -inset * 2, 0, 1),
+		ZIndex = 3,
+		Parent = panel,
+	})
+	viewer = buildViewer(panel)
 
 	screen.Parent = player:WaitForChild("PlayerGui")
 	return screen
