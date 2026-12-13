@@ -108,8 +108,9 @@ local function refreshPicker()
 end
 
 local function refreshCrown()
+	-- Solo se muestra si el rol del Emperador tiene tocado a elegir (Config.Outfits; hoy no: siempre penacho).
 	local isEmperor = player.Team ~= nil and player.Team.Name == Config.Roles.ById.Emperor.Team
-	crownButton.Visible = isEmperor
+	crownButton.Visible = isEmperor and Config.Outfits.Roles.Emperor.Choice ~= nil
 	local style = player:GetAttribute("CrownStyle")
 	local key = if style == 2 then "OUTFIT_CROWN_PLUMES" else "OUTFIT_CROWN_DIADEM"
 	crownButton.Text = Strings.Get("OUTFIT_CROWN_LABEL", { style = Strings.Get(key) })

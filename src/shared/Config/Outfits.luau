@@ -93,26 +93,31 @@ end
 
 local WHITE = Color3.fromRGB(241, 237, 226)
 
+-- Aretes (orejeras) para hombres y mujeres, según el rango (Max, 13-dic):
+-- Jade = Emperador y Nobles; Oro = Élite y General; Obsidiana = Sumos Sacerdotes;
+-- Simples (concha) = demás roles de ciudad; Barro = Campesinos; Criminales sin aretes.
 local ROLES: { [string]: RoleOutfit } = {
+	-- Emperador y Emperatriz: siempre penacho (Max, 13-dic 5:46 PM).
 	Emperor = civil("Emperor", Color3.fromRGB(243, 239, 227),
-		{ "Capa_Emperador", "Orejeras_Jade", "Collar_Jade" },
-		{ "Capa_Emperador", "Orejeras_Jade", "Collar_Jade" }),
+		{ "Tocado_Penacho", "Capa_Emperador", "Orejeras_Jade", "Collar_Jade" },
+		{ "Tocado_Penacho", "Capa_Emperador", "Orejeras_Jade", "Collar_Jade" }),
+	-- Nobles hombre y mujer: diadema.
 	Noble = civil("Noble", Color3.fromRGB(239, 230, 207),
-		{ "Capa_Noble", "Tocado_Plumas", "Orejeras_Jade" },
-		{ "Capa_Noble", "Tocado_Plumas", "Orejeras_Jade" }),
+		{ "Tocado_Diadema", "Capa_Noble", "Orejeras_Jade" },
+		{ "Tocado_Diadema", "Capa_Noble", "Orejeras_Jade" }),
 	HighPriest = civil("HighPriest", Color3.fromRGB(29, 27, 28),
-		{ "Bolsa_Copal", "Pintura_Sacerdote" },
-		{ "Bolsa_Copal", "Pintura_Sacerdote" }),
+		{ "Bolsa_Copal", "Pintura_Sacerdote", "Orejeras_Obsidiana" },
+		{ "Bolsa_Copal", "Pintura_Sacerdote", "Orejeras_Obsidiana" }),
 	General = warrior("General", Color3.fromRGB(179, 38, 42),
-		{ "Bandera_General", "Tocado_Quetzal", "Escudo_General" }),
-	Eagle = warrior("Eagle", Color3.fromRGB(107, 74, 46), { "Casco_Aguila", "Escudo_Guerrero" }),
-	Jaguar = warrior("Jaguar", Color3.fromRGB(217, 154, 43), { "Casco_Jaguar", "Escudo_Guerrero" }),
+		{ "Bandera_General", "Tocado_Quetzal", "Escudo_General", "Orejeras_Oro" }),
+	Eagle = warrior("Eagle", Color3.fromRGB(107, 74, 46), { "Casco_Aguila", "Escudo_Guerrero", "Orejeras_Simples" }),
+	Jaguar = warrior("Jaguar", Color3.fromRGB(217, 154, 43), { "Casco_Jaguar", "Escudo_Guerrero", "Orejeras_Simples" }),
 	Sage = civil("Sage", Color3.fromRGB(242, 239, 230),
-		{ "Capa_Sabio", "Codice" }, { "Capa_Sabio", "Codice" }),
+		{ "Capa_Sabio", "Codice", "Orejeras_Simples" }, { "Capa_Sabio", "Codice", "Orejeras_Simples" }),
 	Elite = civil("Elite", Color3.fromRGB(230, 173, 76),
-		{ "Capa_Elite", "Orejeras_Simples" }, { "Capa_Elite", "Orejeras_Simples" }),
-	Citizen = civil("Citizen", WHITE, { "Capa_Corta_Blanca" }, {}),
-	Peasant = civil("Peasant", Color3.fromRGB(201, 180, 140), {}, {}),
+		{ "Capa_Elite", "Orejeras_Oro" }, { "Capa_Elite", "Orejeras_Oro" }),
+	Citizen = civil("Citizen", WHITE, { "Capa_Corta_Blanca", "Orejeras_Simples" }, { "Orejeras_Simples" }),
+	Peasant = civil("Peasant", Color3.fromRGB(201, 180, 140), { "Orejeras_Barro" }, { "Orejeras_Barro" }),
 	Criminal = civil("Criminal", Color3.fromRGB(143, 138, 132), {}, {}),
 }
 
@@ -130,8 +135,8 @@ local ROLE_HAIR: { [string]: { H: number, M: number } } = {
 }
 local DEFAULT_HAIR = { H = HAIR.Fleco, M = HAIR.Cola }
 
--- El Emperador elige su tocado (atributo CrownStyle del Player: 1 o 2).
-ROLES.Emperor.Choice = { Attribute = "CrownStyle", Options = { "Tocado_Diadema", "Tocado_Penacho" } }
+-- Si algún día el Emperador vuelve a elegir tocado: ROLES.Emperor.Choice =
+-- { Attribute = "CrownStyle", Options = { "Tocado_Diadema", "Tocado_Penacho" } } (el botón aparece solo).
 
 -- NPC de ambiente (etiqueta "Npc" + atributo NpcType en un modelo R15).
 local NPCS: { [string]: NpcOutfit } = {
