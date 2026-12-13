@@ -77,7 +77,8 @@ return {
 	},
 
 	-- Letrero flotante sobre la puerta.
-	Sign = { MaxDistance = 60, Height = 7 },
+	-- Max 13-dic: que se vea quién es el dueño de cada casa desde más lejos.
+	Sign = { MaxDistance = 120, Height = 7 },
 
 	-- Fotos del menú por letra (rbxassetid://...). Vacío = tarjeta con la letra.
 	-- Subidas por Max el 13-dic (assets/casas/Casa_<letra>.png).
