@@ -57,19 +57,19 @@ local BODIES = {
 }
 
 -- IDs de las imágenes subidas por Max (Administrador de recursos de Studio).
--- 0 = todavía no se sube. Los nombres son los archivos de tools/vestimenta/tanda1.
+-- Subidas el 13-dic-2026 (38 imágenes, tanda 1 v6). 0 = sin imagen (usa el color Cloth).
 local IMAGES: { [string]: number } = {
-	shirt_Emperor_H = 0, pants_Emperor_H = 0, shirt_Emperor_M = 0, pants_Emperor_M = 0,
-	shirt_Noble_H = 0, pants_Noble_H = 0, shirt_Noble_M = 0, pants_Noble_M = 0,
-	shirt_HighPriest_H = 0, pants_HighPriest_H = 0, shirt_HighPriest_M = 0, pants_HighPriest_M = 0,
-	shirt_General_H = 0, pants_General_H = 0,
-	shirt_Eagle_H = 0, pants_Eagle_H = 0,
-	shirt_Jaguar_H = 0, pants_Jaguar_H = 0,
-	shirt_Sage_H = 0, pants_Sage_H = 0, shirt_Sage_M = 0, pants_Sage_M = 0,
-	shirt_Elite_H = 0, pants_Elite_H = 0, shirt_Elite_M = 0, pants_Elite_M = 0,
-	shirt_Citizen_H = 0, pants_Citizen_H = 0, shirt_Citizen_M = 0, pants_Citizen_M = 0,
-	shirt_Peasant_H = 0, pants_Peasant_H = 0, shirt_Peasant_M = 0, pants_Peasant_M = 0,
-	shirt_Criminal_H = 0, pants_Criminal_H = 0, shirt_Criminal_M = 0, pants_Criminal_M = 0,
+	shirt_Emperor_H = 110006163447703, pants_Emperor_H = 139417646404986, shirt_Emperor_M = 80121480102721, pants_Emperor_M = 135047435719547,
+	shirt_Noble_H = 135541175277256, pants_Noble_H = 135509470635099, shirt_Noble_M = 140365059651018, pants_Noble_M = 126512059109320,
+	shirt_HighPriest_H = 119856401756358, pants_HighPriest_H = 104552454199299, shirt_HighPriest_M = 119777885170218, pants_HighPriest_M = 139168897579008,
+	shirt_General_H = 136887327486099, pants_General_H = 70641535773493,
+	shirt_Eagle_H = 137934676357783, pants_Eagle_H = 83792733159703,
+	shirt_Jaguar_H = 122610367132549, pants_Jaguar_H = 77160801065984,
+	shirt_Sage_H = 84394794946944, pants_Sage_H = 127917306029601, shirt_Sage_M = 116580690029147, pants_Sage_M = 106861989110798,
+	shirt_Elite_H = 113959334178384, pants_Elite_H = 103534678225597, shirt_Elite_M = 119127136196691, pants_Elite_M = 85385457888061,
+	shirt_Citizen_H = 135646492871917, pants_Citizen_H = 127064820520647, shirt_Citizen_M = 91232337197413, pants_Citizen_M = 139675723182825,
+	shirt_Peasant_H = 128344473743347, pants_Peasant_H = 81716766807354, shirt_Peasant_M = 131746606205760, pants_Peasant_M = 139970535737877,
+	shirt_Criminal_H = 95435275692323, pants_Criminal_H = 79414114803926, shirt_Criminal_M = 108067377660324, pants_Criminal_M = 79135806974507,
 }
 
 local function civil(id: string, cloth: Color3, accH: { string }, accM: { string }): RoleOutfit
