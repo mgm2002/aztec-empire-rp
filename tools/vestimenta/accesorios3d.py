@@ -868,11 +868,31 @@ def build_all():
             "tris": tris(o),
             # posición del punto de unión respecto al centro de la malla, en studs (ejes de Blender)
             "offset_blender": [round(v, 4) for v in (ap - center)],
+            # lo mismo en ejes de Roblox, ya girada 180° para que el frente quede hacia -Z (frente del personaje)
+            "offset_roblox": [round(v, 4) for v in (-(ap - center).x, (ap - center).z, (ap - center).y)],
             "size": [round(v, 3) for v in o.dimensions],
         }
         built[name] = o
         print(f"{name}: {info[name]['tris']} triángulos, {info[name]['size']}")
     return built, info
+
+
+def export_glb(built):
+    """Un .glb por pieza: centrada en su origen, girada 180° (frente a +Y de Blender = -Z de Roblox)
+    y en metros con 1 stud = 0.28 m. Studio la importa como MeshPart con su textura."""
+    gdir = os.path.join(OUT, "glb")
+    os.makedirs(gdir, exist_ok=True)
+    for name, o in built.items():
+        bpy.ops.object.select_all(action="DESELECT")
+        o.select_set(True)
+        bpy.context.view_layer.objects.active = o
+        o.location = (0, 0, 0)
+        o.rotation_euler = (0, 0, math.pi)
+        o.scale = (0.28, 0.28, 0.28)
+        bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+        bpy.ops.export_scene.gltf(filepath=os.path.join(gdir, name + ".glb"), export_format="GLB",
+                                  use_selection=True, export_apply=True, export_yup=True)
+        print("glb", name)
 
 
 if __name__ == "__main__":
@@ -882,3 +902,5 @@ if __name__ == "__main__":
     for img in bpy.data.images:  # las paletas son imágenes generadas: guardarlas dentro del .blend
         img.pack()
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "accesorios.blend"))
+    if "glb" in sys.argv[2:]:
+        export_glb(built)
