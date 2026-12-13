@@ -1,0 +1,351 @@
+--!strict
+-- OutfitService: viste a jugadores y NPC con el traje de su rol.
+--
+-- * Nadie conserva su avatar de Roblox (decisión de Max): el personaje
+--   aparece sin apariencia (StarterPlayer.LoadCharacterAppearance = false)
+--   y aquí se le pone el cuerpo único de hombre o mujer, la piel, la base 2D
+--   del rol (Shirt/Pants) y los accesorios de ServerStorage > Vestimenta.
+-- * Al cambiar de Team solo se cambia la ropa (el cuerpo se queda).
+-- * El jugador elige hombre o mujer una vez (se guarda en su perfil) y el
+--   Emperador elige diadema o penacho. Ambas cosas llegan por
+--   RequestAction "Outfit" con { Gender = "H"|"M" } o { Crown = 1|2 }.
+-- * NPC: cualquier modelo R15 con la etiqueta "Npc" y el atributo NpcType
+--   (Campesino, Cargador, Comerciante, Guardia, Sacerdote) se viste solo.
+--   Otros servicios también pueden llamar OutfitService.DressNpc(modelo, tipo, semilla).
+--
+-- Atributos del Player: Gender ("H", "M" o "" si no ha elegido) y CrownStyle (1 o 2).
+
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local ServerStorage = game:GetService("ServerStorage")
+local StarterPlayer = game:GetService("StarterPlayer")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared.Config)
+local Tags = require(Shared.Tags)
+local Net = require(script.Parent.Parent.Util.Net)
+local DataService = require(script.Parent.DataService)
+
+local Outfits = Config.Outfits
+
+type Gender = "H" | "M"
+
+local OutfitService = {}
+
+local GENDER_CODE: { [number]: Gender } = { [1] = "H", [2] = "M" }
+local CODE_OF: { [string]: number } = { H = 1, M = 2 }
+local OUTFIT_TAG = "_Vestimenta" -- marca las piezas que pone este servicio
+
+local warned: { [string]: boolean } = {}
+local function warnOnce(key: string, message: string)
+	if not warned[key] then
+		warned[key] = true
+		warn(`[Vestimenta] {message}`)
+	end
+end
+
+-- Rol (Id de Config.Roles) según el Team del jugador.
+local roleIdByTeam: { [string]: string } = {}
+for _, role in Config.Roles.List do
+	roleIdByTeam[role.Team] = role.Id
+end
+
+local function roleOf(player: Player): string
+	local team = player.Team
+	return (team and roleIdByTeam[team.Name]) or Config.Roles.StartingRole
+end
+
+local function genderOf(player: Player): Gender
+	local g = player:GetAttribute("Gender")
+	if g == "H" or g == "M" then
+		return g
+	end
+	return Outfits.DefaultGender
+end
+
+-- Cuerpo ---------------------------------------------------------------------
+
+local function newDescription(gender: Gender): HumanoidDescription
+	local body = (Outfits.Bodies :: any)[gender]
+	local desc = Instance.new("HumanoidDescription")
+	desc.Torso = body.Torso
+	desc.LeftArm = body.LeftArm
+	desc.RightArm = body.RightArm
+	desc.LeftLeg = body.LeftLeg
+	desc.RightLeg = body.RightLeg
+	desc.Head = body.Head
+	desc.Face = Outfits.Face
+	desc.HeightScale = body.HeightScale
+	desc.WidthScale = body.WidthScale
+	desc.DepthScale = 1
+	desc.HeadScale = 1
+	desc.BodyTypeScale = 0
+	desc.ProportionScale = 0
+	local skin = Outfits.SkinColor
+	desc.HeadColor = skin
+	desc.TorsoColor = skin
+	desc.LeftArmColor = skin
+	desc.RightArmColor = skin
+	desc.LeftLegColor = skin
+	desc.RightLegColor = skin
+	return desc
+end
+
+local function applyBody(humanoid: Humanoid, gender: Gender): boolean
+	local ok, err = pcall(function()
+		humanoid:ApplyDescriptionAsync(newDescription(gender))
+	end)
+	if not ok then
+		warnOnce("body", `No se pudo poner el cuerpo: {err}`)
+	end
+	return ok
+end
+
+-- Ropa -------------------------------------------------------------------------
+
+local function imageUrl(name: string): string?
+	local id = Outfits.Images[name]
+	if type(id) == "number" and id > 0 then
+		return `rbxassetid://{id}`
+	end
+	return nil
+end
+
+local function clearClothes(character: Model)
+	for _, child in character:GetChildren() do
+		if child:IsA("Shirt") or child:IsA("Pants") or child:IsA("ShirtGraphic") or child:IsA("Accessory") then
+			child:Destroy()
+		end
+	end
+end
+
+local function accessoryFolder(): Folder?
+	local folder = ServerStorage:FindFirstChild(Outfits.AccessoryFolder)
+	if folder and folder:IsA("Folder") then
+		return folder
+	end
+	return nil
+end
+
+local function addAccessory(humanoid: Humanoid, name: string)
+	if name == "" then
+		return
+	end
+	local folder = accessoryFolder()
+	local template = folder and folder:FindFirstChild(name)
+	if not template or not template:IsA("Accessory") then
+		warnOnce("acc:" .. name, `Falta el accesorio {name} en ServerStorage.{Outfits.AccessoryFolder} (se omite)`)
+		return
+	end
+	local clone = template:Clone()
+	clone:SetAttribute(OUTFIT_TAG, true)
+	humanoid:AddAccessory(clone)
+end
+
+-- Pone la ropa del rol. extras = piezas adicionales (NPC); replace = cambios de accesorios.
+local function dress(character: Model, roleId: string, gender: Gender, choice: number?, replace: { [string]: string }?, extras: { string }?)
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if not humanoid then
+		return
+	end
+	local outfit = Outfits.Roles[roleId] or Outfits.Roles[Config.Roles.StartingRole]
+	clearClothes(character)
+
+	local shirtUrl = imageUrl((outfit.Shirt :: any)[gender])
+	local pantsUrl = imageUrl((outfit.Pants :: any)[gender])
+	if shirtUrl then
+		local shirt = Instance.new("Shirt")
+		shirt.Name = "Ropa"
+		shirt.ShirtTemplate = shirtUrl
+		shirt.Parent = character
+	end
+	if pantsUrl then
+		local pants = Instance.new("Pants")
+		pants.Name = "Ropa"
+		pants.PantsTemplate = pantsUrl
+		pants.Parent = character
+	end
+	-- Respaldo mientras no estén subidas las imágenes: torso del color de la tela.
+	local bodyColors = character:FindFirstChildOfClass("BodyColors")
+	if bodyColors then
+		bodyColors.TorsoColor3 = if shirtUrl then Outfits.SkinColor else outfit.Cloth
+	end
+
+	for _, name in (outfit.Accessories :: any)[gender] :: { string } do
+		local final = if replace and replace[name] ~= nil then replace[name] else name
+		addAccessory(humanoid, final)
+	end
+	if outfit.Choice then
+		local options = outfit.Choice.Options
+		local index = math.clamp(choice or 1, 1, #options)
+		addAccessory(humanoid, options[index])
+	end
+	if extras then
+		for _, name in extras do
+			addAccessory(humanoid, name)
+		end
+	end
+end
+
+-- Jugadores ----------------------------------------------------------------------
+
+local function dressPlayer(player: Player, withBody: boolean)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not character or not humanoid or not character.Parent then
+		return
+	end
+	if withBody then
+		applyBody(humanoid, genderOf(player))
+	end
+	local crown = player:GetAttribute("CrownStyle")
+	dress(character, roleOf(player), genderOf(player), if type(crown) == "number" then crown else 1)
+end
+
+local function onCharacterAdded(player: Player, character: Model)
+	character:WaitForChild("Humanoid", 10)
+	-- ApplyDescription necesita el personaje dentro de Workspace.
+	if not character.Parent then
+		character.AncestryChanged:Wait()
+	end
+	dressPlayer(player, true)
+end
+
+local function loadChoices(player: Player)
+	DataService.WaitForProfile(player, 30)
+	local code = DataService.GetSaved(player, "Gender")
+	player:SetAttribute("Gender", if code then GENDER_CODE[code] or "" else "")
+	player:SetAttribute("CrownStyle", DataService.GetSaved(player, "CrownStyle") or 1)
+	-- Si ya apareció con el cuerpo por defecto y eligió otro, se corrige.
+	if genderOf(player) ~= Outfits.DefaultGender or player:GetAttribute("CrownStyle") ~= 1 then
+		dressPlayer(player, true)
+	end
+end
+
+local function onPlayerAdded(player: Player)
+	player.CharacterAdded:Connect(function(character)
+		onCharacterAdded(player, character)
+	end)
+	player:GetPropertyChangedSignal("Team"):Connect(function()
+		dressPlayer(player, false)
+	end)
+	task.spawn(loadChoices, player)
+	if player.Character then
+		task.spawn(onCharacterAdded, player, player.Character)
+	end
+end
+
+local function setGender(player: Player, gender: Gender)
+	if player:GetAttribute("Gender") == gender then
+		return
+	end
+	player:SetAttribute("Gender", gender)
+	DataService.SetSaved(player, "Gender", CODE_OF[gender])
+	dressPlayer(player, true)
+end
+
+local function onOutfitAction(player: Player, data: any)
+	if type(data) ~= "table" then
+		return
+	end
+	if data.Gender == "H" or data.Gender == "M" then
+		setGender(player, data.Gender)
+	elseif data.Crown == 1 or data.Crown == 2 then
+		if roleOf(player) ~= "Emperor" then
+			return
+		end
+		player:SetAttribute("CrownStyle", data.Crown)
+		DataService.SetSaved(player, "CrownStyle", data.Crown)
+		dressPlayer(player, false)
+	end
+end
+
+-- NPC ------------------------------------------------------------------------------
+
+local function seedOf(model: Model): number
+	local seed = model:GetAttribute("Semilla")
+	if type(seed) == "number" then
+		return seed
+	end
+	local pivot = model:GetPivot().Position
+	return math.floor(pivot.X * 7 + pivot.Z * 13 + pivot.Y) % 2147483647
+end
+
+-- Viste un NPC R15. npcType = clave de Config.Outfits.Npcs. Misma semilla = mismo traje.
+function OutfitService.DressNpc(model: Model, npcType: string, seed: number?)
+	local spec = Outfits.Npcs[npcType]
+	local humanoid = model:FindFirstChildOfClass("Humanoid")
+	if not spec or not humanoid then
+		warnOnce("npc:" .. tostring(npcType), `NPC sin Humanoid o tipo desconocido: {model:GetFullName()} ({npcType})`)
+		return
+	end
+	if humanoid.RigType ~= Enum.HumanoidRigType.R15 then
+		warnOnce("npcr6:" .. model:GetFullName(), `El NPC {model:GetFullName()} debe ser R15`)
+		return
+	end
+	local rng = Random.new(seed or seedOf(model))
+	local roleId = spec.Roles[rng:NextInteger(1, #spec.Roles)]
+	local gender = spec.Genders[rng:NextInteger(1, #spec.Genders)]
+	local extras = {}
+	if spec.Extras then
+		for _, extra in spec.Extras do
+			if rng:NextNumber() < extra.Chance then
+				table.insert(extras, extra.Name)
+			end
+		end
+	end
+	applyBody(humanoid, gender)
+	dress(model, roleId, gender, 1, spec.Replace, extras)
+	model:SetAttribute("NpcGender", gender)
+end
+
+local function onNpcTagged(instance: Instance)
+	if not instance:IsA("Model") then
+		return
+	end
+	local npcType = instance:GetAttribute("NpcType")
+	if type(npcType) ~= "string" then
+		warnOnce("npctype:" .. instance:GetFullName(), `{instance:GetFullName()} tiene la etiqueta Npc pero no el atributo NpcType`)
+		return
+	end
+	task.spawn(OutfitService.DressNpc, instance, npcType, nil)
+end
+
+-- Ciclo de vida ----------------------------------------------------------------------
+
+function OutfitService.Init()
+	-- El personaje nace sin la apariencia del jugador; la pone este servicio.
+	StarterPlayer.LoadCharacterAppearance = false
+	Net.OnAction("Outfit", onOutfitAction)
+end
+
+function OutfitService.Start()
+	Players.PlayerAdded:Connect(onPlayerAdded)
+	for _, player in Players:GetPlayers() do
+		task.spawn(onPlayerAdded, player)
+	end
+	CollectionService:GetInstanceAddedSignal(Tags.Npc):Connect(onNpcTagged)
+	for _, instance in CollectionService:GetTagged(Tags.Npc) do
+		onNpcTagged(instance)
+	end
+
+	-- Prueba en Studio: escribe /genero H o /genero M en el chat.
+	if RunService:IsStudio() then
+		local function hookChat(player: Player)
+			player.Chatted:Connect(function(message)
+				local g = string.match(message, "^/genero%s+([HM])$")
+				if g == "H" or g == "M" then
+					setGender(player, g)
+				end
+			end)
+		end
+		Players.PlayerAdded:Connect(hookChat)
+		for _, player in Players:GetPlayers() do
+			hookChat(player)
+		end
+	end
+end
+
+return OutfitService

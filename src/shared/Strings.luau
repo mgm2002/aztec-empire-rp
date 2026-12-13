@@ -22,6 +22,15 @@ local es: { [string]: string } = {
 	ROLE_PEASANT = "Campesinos",
 	ROLE_CRIMINAL = "Criminales",
 
+	-- Vestimenta (OutfitController)
+	OUTFIT_PICK_TITLE = "Elige tu personaje",
+	OUTFIT_PICK_HINT = "Todos los mexicas tienen el mismo cuerpo. Tu ropa cambia con tu rol.",
+	OUTFIT_MALE = "Hombre",
+	OUTFIT_FEMALE = "Mujer",
+	OUTFIT_CROWN_DIADEM = "Diadema",
+	OUTFIT_CROWN_PLUMES = "Penacho",
+	OUTFIT_CROWN_LABEL = "Tocado: {style}",
+
 	-- Cacao y datos
 	CACAO = "Cacao",
 	CACAO_GAINED = "+{amount} cacao",
