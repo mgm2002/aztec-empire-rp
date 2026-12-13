@@ -318,6 +318,78 @@ NECK = {"Emperor": "V", "Noble": "V", "Elite": "V", "HighPriest": "O", "Sage": "
         "Citizen": "O", "Peasant": "O", "Criminal": "O"}
 
 
+# Joyería pintada de las mujeres (Max: "un poco más de joyería"). Cuentas por clase.
+JEWELS = {
+    "Emperor": dict(beads=["#d8a632", "#2fb3c6"], strands=3, pendant="#2fb3c6", metal="#d8a632", armband=True, anklet=True),
+    "Noble": dict(beads=["#2f8c6e", "#d8a632"], strands=3, pendant="#2f8c6e", metal="#d8a632", armband=True, anklet=True),
+    "Elite": dict(beads=["#e07a5f", "#f4efe4"], strands=2, pendant="#e07a5f", metal="#c9a24a", armband=True, anklet=True),
+    "HighPriest": dict(beads=["#e9e2cf"], strands=2, pendant="#8e2520", metal=None, armband=False, anklet=False),
+    "Sage": dict(beads=["#1d1b1c", "#b8322a"], strands=2, pendant="#1d1b1c", metal=None, armband=False, anklet=True),
+    "Citizen": dict(beads=["#b8322a", "#f4efe4"], strands=2, pendant="#2f8c6e", metal=None, armband=False, anklet=True),
+    "Peasant": dict(beads=["#8a5a2b", "#d9c49a"], strands=1, pendant=None, metal=None, armband=False, anklet=True),
+}
+
+
+def bead_row(cv, r, yy, colors, size=4):
+    x, y, w, h = r
+    for i, bx in enumerate(range(x + 1, x + w - size, size + 1)):
+        c = C(colors[i % len(colors)])
+        cv.d.ellipse([bx, y + yy, bx + size, y + yy + size], fill=c, outline=shade_color(c, 0.55))
+
+
+def necklace(cv, role):
+    j = JEWELS.get(role)
+    if not j:
+        return
+    x, y, w, h = TORSO["front"]
+    cx = x + w // 2
+    for s_i in range(j["strands"]):
+        depth = 34 + s_i * 7
+        half = 22 + s_i * 4
+        steps = 11 + s_i * 2
+        for t in range(steps + 1):
+            u = t / steps
+            px = cx - half + 2 * half * u
+            py = y + depth * math.sin(math.pi * u) ** 0.8
+            c = C(j["beads"][(t + s_i) % len(j["beads"])])
+            cv.d.ellipse([px - 2.5, py - 2.5, px + 2.5, py + 2.5], fill=c, outline=shade_color(c, 0.55))
+    if j["pendant"]:
+        py = y + 34 + (j["strands"] - 1) * 7
+        pc = C(j["pendant"])
+        cv.d.ellipse([cx - 6, py, cx + 6, py + 12], fill=pc, outline=INK)
+        cv.d.ellipse([cx - 2, py + 4, cx + 2, py + 8], fill=C(j["metal"] or "#f4efe4"))
+    # vuelta de cuentas que se ve por la espalda
+    bx, by, bw, bh = TORSO["back"]
+    bead_row(cv, (bx + 34, by, 60, bh), 2, j["beads"], 3)
+
+
+def bracelets(cv, role):
+    j = JEWELS.get(role)
+    if not j:
+        return
+    for limb in LIMBS:
+        for k in SIDES:
+            r = limb[k]
+            for i in range(2 if j["strands"] < 3 else 3):
+                bead_row(cv, r, 92 + i * 5, j["beads"][i % len(j["beads"]):] + j["beads"][:i % len(j["beads"])])
+            if j["armband"]:
+                cv.stripe(r, 50, 6, C(j["metal"]))
+                x, y, w, h = r
+                if k == "front":
+                    cv.d.ellipse([x + w // 2 - 4, y + 49, x + w // 2 + 4, y + 57], fill=C(j["pendant"]), outline=INK)
+
+
+def anklets(cv, role):
+    j = JEWELS.get(role)
+    if not j or not j["anklet"]:
+        return
+    for limb in LIMBS:
+        for k in SIDES:
+            bead_row(cv, limb[k], 110, j["beads"])
+            if j["metal"]:
+                cv.stripe(limb[k], 116, 3, C(j["metal"]))
+
+
 def shirt_civil(role, gender, seed):
     st = STYLES[role]
     cv = Canvas(seed)
@@ -398,6 +470,9 @@ def shirt_civil(role, gender, seed):
                     cv.stripe(r, yy, 4, C("#b59a62"))
                     for xx in range(x + (i % 2) * 2, x + w, 4):
                         cv.d.point((xx, y + yy + 1), fill=C("#7a6438"))
+    if gender == "M":
+        necklace(cv, role)
+        bracelets(cv, role)
     if st.get("seams"):
         for k in SIDES:
             cv.stitch(TORSO[k], 40, shade_color(cloth, 0.7))
@@ -501,6 +576,8 @@ def pants_civil(role, gender, seed):
         x, y, w, h = LIMB_L["front"]
         cv.d.line([x + 10, y, x + 6, y + length - 1], fill=shade_color(cloth, 0.65), width=2)
     sandals(cv, st)
+    if gender == "M":
+        anklets(cv, role)
     if st.get("patches"):
         cv.patch(LIMB_R["front"], C(st["patches"]))
     cv.finish(all_regions(list(SIDES) + ["down"], list(SIDES) + ["up"]), rough=st.get("rough", 0))
