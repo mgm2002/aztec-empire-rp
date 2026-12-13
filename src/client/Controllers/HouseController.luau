@@ -52,6 +52,7 @@ local INK = Theme.Text
 local CREAM = Color3.fromRGB(246, 234, 206)
 local PAPER = Color3.fromRGB(208, 182, 138)
 local SEAL_RED = Color3.fromRGB(158, 46, 32)
+local SHEET_COLOR = Color3.fromRGB(238, 226, 198) -- papel amate claro
 
 local make = Kit.make
 local Houses = Config.Houses
@@ -304,7 +305,80 @@ local function residence(): Instance?
 	return noble
 end
 
+-- Etiqueta con el dueño encima de cada casa ocupada (Max 13-dic). Solo en
+-- este cliente; se ve de cerca para no llenar el cielo de letreros.
+local ownerTags: { [Instance]: { part: Part, label: TextLabel } } = {}
+local OWNER_TAG_DISTANCE = 220
+
+local function updateOwnerTags()
+	for _, info in infos() do
+		local position = info:GetAttribute("Posicion")
+		local owner = HouseRules.Owner(info)
+		local entry = ownerTags[info]
+		if not (owner and typeof(position) == "Vector3") then
+			local hidden = entry and entry.part:FindFirstChildOfClass("BillboardGui")
+			if hidden then
+				hidden.Enabled = false
+			end
+			continue
+		end
+		if not entry then
+			local part = make("Part", {
+				Name = "Dueño_" .. tostring(info:GetAttribute("CasaId") or info.Name),
+				Anchored = true,
+				CanCollide = false,
+				CanQuery = false,
+				CanTouch = false,
+				Transparency = 1,
+				Size = Vector3.new(1, 1, 1),
+			})
+			local tag = Kit.label({
+				AnchorPoint = Vector2.new(0.5, 1),
+				AutomaticSize = Enum.AutomaticSize.X,
+				BackgroundColor3 = CREAM,
+				BackgroundTransparency = 0.05,
+				FontFace = Theme.Font,
+				Position = UDim2.fromScale(0.5, 1),
+				Size = UDim2.fromOffset(0, 26),
+				Text = "",
+				TextColor3 = INK,
+				TextSize = 15,
+				TextStrokeTransparency = 1,
+				TextXAlignment = Enum.TextXAlignment.Center,
+			})
+			make("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = INK, Thickness = 2, Parent = tag })
+			make("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8), Parent = tag })
+			make("Frame", { -- franja roja de sello
+				BackgroundColor3 = SEAL_RED,
+				BorderSizePixel = 0,
+				Position = UDim2.new(0, -8, 1, -3),
+				Size = UDim2.new(1, 16, 0, 3),
+				Parent = tag,
+			})
+			make("BillboardGui", {
+				LightInfluence = 0,
+				MaxDistance = OWNER_TAG_DISTANCE,
+				Size = UDim2.fromOffset(320, 30),
+				Parent = part,
+			}, { tag })
+			part.Parent = Workspace
+			entry = { part = part, label = tag }
+			ownerTags[info] = entry
+		end
+		local e = entry :: { part: Part, label: TextLabel }
+		e.part.Position = position + Vector3.new(0, 30, 0)
+		e.label.Text = Strings.Get(if HouseRules.IsNobleResidence(info) then "HOUSE_OWNER_WORLD_NOBLE" else "HOUSE_OWNER_WORLD", {
+			name = info:GetAttribute("OwnerName") or nameOf(owner),
+		})
+		local shown = e.part:FindFirstChildOfClass("BillboardGui")
+		if shown then
+			shown.Enabled = true
+		end
+	end
+end
+
 local function updateMarkers()
+	updateOwnerTags()
 	local home = residence()
 	local here = rootPosition()
 	if home and here and distanceTo(home) > 90 then
@@ -661,7 +735,7 @@ local function plotDots(parent: Instance, count: number, position: UDim2)
 		BackgroundTransparency = 1,
 		ClipsDescendants = true,
 		Position = position,
-		Size = UDim2.fromOffset(190, 9),
+		Size = UDim2.fromOffset(162, 9),
 		ZIndex = 4,
 	}, {
 		make("UIListLayout", {
@@ -674,7 +748,7 @@ local function plotDots(parent: Instance, count: number, position: UDim2)
 		make("Frame", {
 			BackgroundColor3 = Theme.Good,
 			BorderSizePixel = 0,
-			Size = UDim2.fromOffset(6, 6),
+			Size = UDim2.fromOffset(5, 5),
 			ZIndex = 4,
 			Parent = dots,
 		}, {
@@ -699,7 +773,7 @@ local function richTitle(info: Instance, size: number): string
 	return `{string.sub(value, 1, cut - 1)}<font size="{size - 4}" color="{hexOf(Theme.TextDim)}"> {string.sub(value, cut + 1)}</font>`
 end
 
-local PRICE_W, BUTTON_W, BUTTON_GAP = 104, 74, 6
+local PRICE_W, BUTTON_W, BUTTON_GAP = 136, 68, 6
 
 local function searchRow(order: number, info: Instance)
 	local letter = HouseRules.Letter(info)
@@ -739,10 +813,24 @@ local function searchRow(order: number, info: Instance)
 		TextColor3 = Theme.TextDim,
 		TextSize = 13,
 	})
-	text(row, status, UDim2.fromOffset(left + 84, 58), UDim2.new(1, textW - 84, 0, 18), {
-		TextColor3 = if blocked then Theme.Bad elseif buyable or rentable then Theme.Good else Theme.TextDim,
-		TextSize = 14,
-	})
+	local owner = HouseRules.Owner(info)
+	if owner and not (buyable or rentable) then
+		-- Etiqueta con el dueño (Max 13-dic), como un sello de papel.
+		local tag = text(row, Strings.Get("HOUSE_OWNER_TAG", { name = info:GetAttribute("OwnerName") or nameOf(owner) }),
+			UDim2.fromOffset(left + 84, 57), UDim2.fromOffset(0, 20), {
+				AutomaticSize = Enum.AutomaticSize.X,
+				BackgroundColor3 = CREAM,
+				BackgroundTransparency = 0,
+				TextSize = 13,
+			})
+		make("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = INK, Thickness = 1.5, Parent = tag })
+		make("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6), Parent = tag })
+	else
+		text(row, status, UDim2.fromOffset(left + 84, 58), UDim2.new(1, textW - 84, 0, 18), {
+			TextColor3 = if blocked then Theme.Bad elseif buyable or rentable then Theme.Good else Theme.TextDim,
+			TextSize = 14,
+		})
+	end
 
 	-- Precio: grano de cacao grande para comprar y chico para la renta.
 	local price = make("Frame", {
@@ -764,20 +852,26 @@ local function searchRow(order: number, info: Instance)
 	else
 		local rent = if isElite then info:GetAttribute("EnRenta") else cityRentOf(info)
 		if not isElite then
-			cacao(20, UDim2.fromOffset(0, 6)).Parent = price
-			text(price, tostring(priceOf(info)), UDim2.fromOffset(24, 2), UDim2.new(1, -24, 0, 26), {
+			cacao(20, UDim2.fromOffset(0, 5)).Parent = price
+			text(price, Strings.Get("HOUSE_PRICE_CACAO", { price = priceOf(info) }), UDim2.fromOffset(24, 1), UDim2.new(1, -24, 0, 26), {
 				FontFace = Theme.FontTitle,
+				RichText = true,
 				TextSize = 22,
 			})
-			text(price, Strings.Get("HOUSE_PRICE_BUY"), UDim2.fromOffset(24, 27), UDim2.new(1, -24, 0, 14), {
+			text(price, Strings.Get("HOUSE_PRICE_BUY"), UDim2.fromOffset(24, 25), UDim2.new(1, -24, 0, 14), {
 				TextColor3 = Theme.TextDim,
 				TextSize = 11,
 			})
 		end
-		local y = if isElite then 26 else 46
+		-- Cacao chico = renta.
+		local y = if isElite then 18 else 42
 		cacao(13, UDim2.fromOffset(4, y + 3)).Parent = price
-		text(price, Strings.Get("HOUSE_PRICE_RENT", { rent = rent }), UDim2.fromOffset(24, y), UDim2.new(1, -20, 0, 18), {
+		text(price, Strings.Get("HOUSE_PRICE_RENT", { rent = rent }), UDim2.fromOffset(24, y), UDim2.new(1, -24, 0, 17), {
 			TextSize = 13,
+		})
+		text(price, Strings.Get("HOUSE_PRICE_PERIOD", { m = Houses.RentPeriod // 60 }), UDim2.fromOffset(24, y + 15), UDim2.new(1, -24, 0, 14), {
+			TextColor3 = Theme.TextDim,
+			TextSize = 11,
 		})
 	end
 
@@ -1342,15 +1436,17 @@ local function build(): ScreenGui
 	-- Sin imagen subida queda como papel liso.
 	local hasAmate = Assets.Amate ~= nil and Assets.Amate ~= ""
 	local sheet = if hasStone then SHEET else 0
+	-- Max (13-dic): papel claro y apenas con fibras para que no distraiga.
 	make("ImageLabel", {
 		Name = "Hoja",
-		BackgroundColor3 = PAPER,
+		BackgroundColor3 = SHEET_COLOR,
 		BorderSizePixel = 0,
 		Image = if hasAmate then Assets.Amate else "",
+		ImageTransparency = 0.78,
 		Position = UDim2.fromOffset(sheet, sheet),
 		ScaleType = Enum.ScaleType.Tile,
 		Size = UDim2.new(1, -sheet * 2, 1, -sheet * 2),
-		TileSize = UDim2.fromOffset(256, 256),
+		TileSize = UDim2.fromOffset(512, 512),
 		ZIndex = 1,
 		Parent = panel,
 	}, {
