@@ -95,26 +95,40 @@ local WHITE = Color3.fromRGB(241, 237, 226)
 
 local ROLES: { [string]: RoleOutfit } = {
 	Emperor = civil("Emperor", Color3.fromRGB(243, 239, 227),
-		{ "Pelo_H", "Capa_Emperador", "Orejeras_Jade", "Collar_Jade" },
-		{ "Pelo_M", "Capa_Emperador", "Orejeras_Jade", "Collar_Jade" }),
+		{ "Capa_Emperador", "Orejeras_Jade", "Collar_Jade" },
+		{ "Capa_Emperador", "Orejeras_Jade", "Collar_Jade" }),
 	Noble = civil("Noble", Color3.fromRGB(239, 230, 207),
-		{ "Pelo_H", "Capa_Noble", "Tocado_Plumas", "Orejeras_Jade" },
-		{ "Pelo_M", "Capa_Noble", "Tocado_Plumas", "Orejeras_Jade" }),
+		{ "Capa_Noble", "Tocado_Plumas", "Orejeras_Jade" },
+		{ "Capa_Noble", "Tocado_Plumas", "Orejeras_Jade" }),
 	HighPriest = civil("HighPriest", Color3.fromRGB(29, 27, 28),
-		{ "Pelo_Sacerdote", "Bolsa_Copal", "Pintura_Sacerdote" },
-		{ "Pelo_Sacerdote", "Bolsa_Copal", "Pintura_Sacerdote" }),
+		{ "Bolsa_Copal", "Pintura_Sacerdote" },
+		{ "Bolsa_Copal", "Pintura_Sacerdote" }),
 	General = warrior("General", Color3.fromRGB(179, 38, 42),
-		{ "Pelo_Guerrero", "Bandera_General", "Tocado_Quetzal", "Escudo_General" }),
+		{ "Bandera_General", "Tocado_Quetzal", "Escudo_General" }),
 	Eagle = warrior("Eagle", Color3.fromRGB(107, 74, 46), { "Casco_Aguila", "Escudo_Guerrero" }),
 	Jaguar = warrior("Jaguar", Color3.fromRGB(217, 154, 43), { "Casco_Jaguar", "Escudo_Guerrero" }),
 	Sage = civil("Sage", Color3.fromRGB(242, 239, 230),
-		{ "Pelo_H", "Capa_Sabio", "Codice" }, { "Pelo_M", "Capa_Sabio", "Codice" }),
+		{ "Capa_Sabio", "Codice" }, { "Capa_Sabio", "Codice" }),
 	Elite = civil("Elite", Color3.fromRGB(230, 173, 76),
-		{ "Pelo_H", "Capa_Elite", "Orejeras_Simples" }, { "Pelo_M", "Capa_Elite", "Orejeras_Simples" }),
-	Citizen = civil("Citizen", WHITE, { "Pelo_H", "Capa_Corta_Blanca" }, { "Pelo_M" }),
-	Peasant = civil("Peasant", Color3.fromRGB(201, 180, 140), { "Pelo_H" }, { "Pelo_M" }),
-	Criminal = civil("Criminal", Color3.fromRGB(143, 138, 132), { "Pelo_H" }, { "Pelo_M" }),
+		{ "Capa_Elite", "Orejeras_Simples" }, { "Capa_Elite", "Orejeras_Simples" }),
+	Citizen = civil("Citizen", WHITE, { "Capa_Corta_Blanca" }, {}),
+	Peasant = civil("Peasant", Color3.fromRGB(201, 180, 140), {}, {}),
+	Criminal = civil("Criminal", Color3.fromRGB(143, 138, 132), {}, {}),
 }
+
+-- Pelo: accesorios gratis del catálogo de Roblox (creador Roblox), por decisión de Max (13-dic).
+-- Van en el HumanoidDescription (HairAccessory); no hace falta que el jugador los tenga.
+local HAIR = {
+	Fleco = 7193401217, -- "Short Fringe - Black": corte de jícara con fleco (hombres)
+	Cola = 7193442167, -- "Pony Tail - Black": cabello largo recogido (mujeres)
+	Chongo = 9174354743, -- "Top Knot - Black": chongo alto de guerrero
+	Largo = 6993754725, -- "Straight Bangs - Black": largo suelto (sacerdotes)
+}
+local ROLE_HAIR: { [string]: { H: number, M: number } } = {
+	HighPriest = { H = HAIR.Largo, M = HAIR.Largo },
+	General = { H = HAIR.Chongo, M = HAIR.Chongo },
+}
+local DEFAULT_HAIR = { H = HAIR.Fleco, M = HAIR.Cola }
 
 -- El Emperador elige su tocado (atributo CrownStyle del Player: 1 o 2).
 ROLES.Emperor.Choice = { Attribute = "CrownStyle", Options = { "Tocado_Diadema", "Tocado_Penacho" } }
@@ -157,6 +171,9 @@ return {
 	SkinColor = Color3.fromRGB(150, 98, 66),
 	Face = 0, -- 0 = cara normal de Roblox (después: caras propias H y M)
 	Images = IMAGES,
+	Hair = HAIR,
+	RoleHair = ROLE_HAIR,
+	DefaultHair = DEFAULT_HAIR,
 	Roles = ROLES,
 	Npcs = NPCS,
 	DefaultGender = "H" :: Gender,

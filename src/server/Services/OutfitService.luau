@@ -67,7 +67,12 @@ end
 
 -- Cuerpo ---------------------------------------------------------------------
 
-local function newDescription(gender: Gender): HumanoidDescription
+local function hairFor(roleId: string, gender: Gender): number
+	local byRole = Outfits.RoleHair[roleId] or Outfits.DefaultHair
+	return (byRole :: any)[gender] or 0
+end
+
+local function newDescription(gender: Gender, hairId: number): HumanoidDescription
 	local body = (Outfits.Bodies :: any)[gender]
 	local desc = Instance.new("HumanoidDescription")
 	desc.Torso = body.Torso
@@ -77,6 +82,7 @@ local function newDescription(gender: Gender): HumanoidDescription
 	desc.RightLeg = body.RightLeg
 	desc.Head = body.Head
 	desc.Face = Outfits.Face
+	desc.HairAccessory = if hairId > 0 then tostring(hairId) else ""
 	desc.HeightScale = body.HeightScale
 	desc.WidthScale = body.WidthScale
 	desc.DepthScale = 1
@@ -93,9 +99,10 @@ local function newDescription(gender: Gender): HumanoidDescription
 	return desc
 end
 
-local function applyBody(humanoid: Humanoid, gender: Gender): boolean
+-- Cuerpo, piel y pelo (el pelo va en la descripción porque es del catálogo de Roblox).
+local function applyBody(humanoid: Humanoid, gender: Gender, roleId: string): boolean
 	local ok, err = pcall(function()
-		humanoid:ApplyDescriptionAsync(newDescription(gender))
+		humanoid:ApplyDescriptionAsync(newDescription(gender, hairFor(roleId, gender)))
 	end)
 	if not ok then
 		warnOnce("body", `No se pudo poner el cuerpo: {err}`)
@@ -115,7 +122,10 @@ end
 
 local function clearClothes(character: Model)
 	for _, child in character:GetChildren() do
-		if child:IsA("Shirt") or child:IsA("Pants") or child:IsA("ShirtGraphic") or child:IsA("Accessory") then
+		if child:IsA("Shirt") or child:IsA("Pants") or child:IsA("ShirtGraphic") then
+			child:Destroy()
+		elseif child:IsA("Accessory") and child:GetAttribute(OUTFIT_TAG) then
+			-- Solo las piezas nuestras; el pelo lo maneja ApplyDescription.
 			child:Destroy()
 		end
 	end
@@ -191,15 +201,14 @@ end
 
 -- Jugadores ----------------------------------------------------------------------
 
-local function dressPlayer(player: Player, withBody: boolean)
+-- Siempre se aplica el cuerpo: el pelo cambia con el rol (sacerdotes, General).
+local function dressPlayer(player: Player)
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	if not character or not humanoid or not character.Parent then
 		return
 	end
-	if withBody then
-		applyBody(humanoid, genderOf(player))
-	end
+	applyBody(humanoid, genderOf(player), roleOf(player))
 	local crown = player:GetAttribute("CrownStyle")
 	dress(character, roleOf(player), genderOf(player), if type(crown) == "number" then crown else 1)
 end
@@ -210,7 +219,7 @@ local function onCharacterAdded(player: Player, character: Model)
 	if not character.Parent then
 		character.AncestryChanged:Wait()
 	end
-	dressPlayer(player, true)
+	dressPlayer(player)
 end
 
 local function loadChoices(player: Player)
@@ -220,7 +229,7 @@ local function loadChoices(player: Player)
 	player:SetAttribute("CrownStyle", DataService.GetSaved(player, "CrownStyle") or 1)
 	-- Si ya apareció con el cuerpo por defecto y eligió otro, se corrige.
 	if genderOf(player) ~= Outfits.DefaultGender or player:GetAttribute("CrownStyle") ~= 1 then
-		dressPlayer(player, true)
+		dressPlayer(player)
 	end
 end
 
@@ -229,7 +238,7 @@ local function onPlayerAdded(player: Player)
 		onCharacterAdded(player, character)
 	end)
 	player:GetPropertyChangedSignal("Team"):Connect(function()
-		dressPlayer(player, false)
+		dressPlayer(player)
 	end)
 	task.spawn(loadChoices, player)
 	if player.Character then
@@ -243,7 +252,7 @@ local function setGender(player: Player, gender: Gender)
 	end
 	player:SetAttribute("Gender", gender)
 	DataService.SetSaved(player, "Gender", CODE_OF[gender])
-	dressPlayer(player, true)
+	dressPlayer(player)
 end
 
 local function onOutfitAction(player: Player, data: any)
@@ -258,7 +267,7 @@ local function onOutfitAction(player: Player, data: any)
 		end
 		player:SetAttribute("CrownStyle", data.Crown)
 		DataService.SetSaved(player, "CrownStyle", data.Crown)
-		dressPlayer(player, false)
+		dressPlayer(player)
 	end
 end
 
@@ -296,7 +305,7 @@ function OutfitService.DressNpc(model: Model, npcType: string, seed: number?)
 			end
 		end
 	end
-	applyBody(humanoid, gender)
+	applyBody(humanoid, gender, roleId)
 	dress(model, roleId, gender, 1, spec.Replace, extras)
 	model:SetAttribute("NpcGender", gender)
 end
