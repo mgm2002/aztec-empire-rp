@@ -18,11 +18,23 @@
 --   LlavesSiembra   "123": de ellos, los que pueden sembrar
 --   LlavesComida    "123": de ellos, los que pueden comer de la casa
 --   AbiertaTodos    true = cualquiera abre la puerta y usa los muebles
+--   PrecioPagado    cacao que pagó el titular por la casa (para el reembolso)
 --   Residencia      "Noble" en las residencias del recinto
 
 local Workspace = game:GetService("Workspace")
 
 local HouseRules = {}
+
+-- Cacao que se le devuelve a userId si deja la casa ahora: una parte de lo
+-- que pagó, solo si es el titular (la compró). Rentada o de Noble = 0.
+function HouseRules.LeaveRefund(house: Instance, userId: number, fraction: number): number
+	local titular = house:GetAttribute("TitularUserId")
+	local paid = house:GetAttribute("PrecioPagado")
+	if titular ~= userId or type(paid) ~= "number" or house:GetAttribute("Residencia") == "Noble" then
+		return 0
+	end
+	return math.max(0, math.floor(paid * fraction))
+end
 
 local function parseIds(text: any): { number }
 	local ids = {}

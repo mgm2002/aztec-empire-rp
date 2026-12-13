@@ -48,6 +48,9 @@ return {
 
 	-- Renta de la ciudad: fracción del precio cada RentPeriod segundos.
 	RentFraction = 0.20,
+	-- Max 13-dic: al dejar una casa comprada se devuelve esta parte de lo que se
+	-- pagó por ella (la renta no se devuelve; morir o salir del juego no devuelve nada).
+	LeaveRefund = 0.5,
 	RentPeriod = 600,
 	RentGrace = 60, -- segundos para juntar la renta antes de perder la casa
 

@@ -53,13 +53,13 @@ local PLOT_TAG = Config.Agriculture.Plot.Tag
 local MIRRORED = {
 	"CasaId", "Plantilla", "Chinampa", "OwnerUserId", "OwnerName", "TitularUserId", "TitularName",
 	"Modo", "RentaElite", "EnRenta", "ProximoCobro", "Deuda", "Llaves", "LlavesSiembra", "LlavesComida", "AbiertaTodos",
-	"Residencia", "NumSembrios", "SembriosVacios", "SembriosCreciendo", "SembriosListos",
+	"Residencia", "NumSembrios", "SembriosVacios", "SembriosCreciendo", "SembriosListos", "PrecioPagado",
 }
 -- Lo que se borra cuando la casa queda libre.
 local DYNAMIC = {
 	"OwnerUserId", "OwnerName", "TitularUserId", "TitularName", "Modo", "RentaElite", "EnRenta",
 	"ProximoCobro", "Deuda", "Llaves", "LlavesSiembra", "LlavesComida", "AbiertaTodos",
-	"SembriosVacios", "SembriosCreciendo", "SembriosListos",
+	"SembriosVacios", "SembriosCreciendo", "SembriosListos", "PrecioPagado",
 }
 
 local housesById: { [number]: Model } = {}
@@ -322,8 +322,10 @@ local function vacate(house: Model)
 	local titular = byUserId(HouseRules.Titular(house))
 	local owner = HouseRules.Owner(house)
 	if house:GetAttribute("Modo") == "rentaElite" and titular and titular.UserId ~= owner then
-		-- Vuelve a manos del Elite, sin inquilino.
+		-- Vuelve a manos del Elite, sin inquilino (conserva lo que pagó).
+		local paid = house:GetAttribute("PrecioPagado")
 		occupy(house, titular, "compra", titular)
+		set(house, "PrecioPagado", paid)
 		return
 	end
 	free(house)
@@ -335,6 +337,7 @@ local function dropTitle(house: Model)
 	if owner and owner.UserId ~= HouseRules.Titular(house) then
 		set(house, "TitularUserId", nil)
 		set(house, "TitularName", nil)
+		set(house, "PrecioPagado", nil)
 		set(house, "Modo", "renta")
 		set(house, "RentaElite", nil)
 		set(house, "EnRenta", nil)
@@ -453,6 +456,7 @@ local function buy(player: Player, house: Model)
 	else
 		occupy(house, player, "compra", player)
 	end
+	set(house, "PrecioPagado", price)
 	notify(player, "HOUSE_BOUGHT", { price = price })
 end
 
@@ -488,17 +492,34 @@ local function rent(player: Player, house: Model)
 	end
 end
 
+-- Dejarla a propósito devuelve la mitad de lo que se pagó (Houses.LeaveRefund).
+-- La devuelve la ciudad; morir o salir del juego no devuelve nada (releaseAll).
+local function refundLeave(player: Player, house: Model)
+	local amount = HouseRules.LeaveRefund(house, player.UserId, Houses.LeaveRefund)
+	if amount > 0 and DataService.AddCacao(player, amount, "Reembolso de casa") then
+		notify(player, "HOUSE_LEFT_REFUND", { amount = amount })
+	else
+		notify(player, "HOUSE_LEFT")
+	end
+end
+
 local function leave(player: Player, house: Model)
 	if HouseRules.Owner(house) == player.UserId then
 		if HouseRules.IsNobleResidence(house) then
 			notify(player, "HOUSE_NOBLE_CANT_LEAVE")
 			return
 		end
+		local titular = HouseRules.Titular(house) == player.UserId
+		local amount = HouseRules.LeaveRefund(house, player.UserId, Houses.LeaveRefund)
 		vacate(house)
-		notify(player, "HOUSE_LEFT")
+		if titular and amount > 0 and DataService.AddCacao(player, amount, "Reembolso de casa") then
+			notify(player, "HOUSE_LEFT_REFUND", { amount = amount })
+		else
+			notify(player, "HOUSE_LEFT")
+		end
 	elseif HouseRules.Titular(house) == player.UserId then
+		refundLeave(player, house)
 		dropTitle(house)
-		notify(player, "HOUSE_LEFT")
 	end
 end
 
@@ -690,6 +711,7 @@ local function proposeBuy(player: Player, house: Model, amount: any)
 		end
 		set(house, "TitularUserId", player.UserId)
 		set(house, "TitularName", player.DisplayName)
+		set(house, "PrecioPagado", offer)
 		set(house, "Modo", "compra")
 		set(house, "RentaElite", nil)
 		set(house, "ProximoCobro", nil)

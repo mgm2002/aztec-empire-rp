@@ -1317,10 +1317,14 @@ local function buildMine()
 		end
 	end
 
-	-- Dejar la casa
+	-- Dejar la casa (si la compró, le devuelven la mitad)
+	local refund = HouseRules.LeaveRefund(info, player.UserId, Houses.LeaveRefund)
 	if mode ~= "noble" then
 		buttonRow(nextOrder(), {
-			{ key = Strings.Get(if confirmLeave then "HOUSE_BTN_LEAVE_SURE" else "HOUSE_BTN_LEAVE"), color = RED, onClick = function()
+			{ key = if not confirmLeave
+				then Strings.Get("HOUSE_BTN_LEAVE")
+				elseif refund > 0 then Strings.Get("HOUSE_BTN_LEAVE_SURE_REFUND", { amount = refund })
+				else Strings.Get("HOUSE_BTN_LEAVE_SURE"), color = RED, onClick = function()
 				if confirmLeave then
 					confirmLeave = false
 					request("dejar", { casa = id })
