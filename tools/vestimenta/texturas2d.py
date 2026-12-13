@@ -313,6 +313,11 @@ def garment(cv, r, y0, y1, st, fringe_len=5):
 
 
 # ------------------------------------------------------------------------ camisas
+# Escote de las mujeres (Max: un poco más marcado, en V o redondo).
+NECK = {"Emperor": "V", "Noble": "V", "Elite": "V", "HighPriest": "O", "Sage": "O",
+        "Citizen": "O", "Peasant": "O", "Criminal": "O"}
+
+
 def shirt_civil(role, gender, seed):
     st = STYLES[role]
     cv = Canvas(seed)
@@ -358,11 +363,21 @@ def shirt_civil(role, gender, seed):
             cv.d.rectangle([x + 32, y + 4, x + 95, y + 22], fill=cloth)
             cv.scatter((x + 32, y + 4, 64, 18), 0, 18, "flor", [C(st["yoke"])], 5)
             if k == "front":
-                # escote en V discreto con ribete
-                v = [(x + 54, y), (x + 74, y), (x + 64, y + 13)]
-                cv.d.polygon(v, fill=CLEAR)
-                cv.d.line([(x + 52, y), (x + 64, y + 15), (x + 76, y)], fill=C(st["yoke"]), width=3)
-                cv.d.line([(x + 50, y), (x + 64, y + 17), (x + 78, y)], fill=INK, width=1)
+                # escote con ribete bordado: en V o redondo según el rol (discreto)
+                rib, gold = C(st["yoke"]), C("#d8a632") if st["fringe"] == st["cloth"] else C(st["fringe"])
+                if NECK.get(role) == "V":
+                    cv.d.polygon([(x + 48, y), (x + 80, y), (x + 64, y + 22)], fill=CLEAR)
+                    cv.d.line([(x + 46, y), (x + 64, y + 25), (x + 82, y)], fill=rib, width=4)
+                    cv.d.line([(x + 44, y), (x + 64, y + 28), (x + 84, y)], fill=INK, width=1)
+                    cv.d.ellipse([x + 61, y + 24, x + 67, y + 30], fill=gold, outline=INK)
+                else:
+                    cv.d.chord([x + 44, y - 20, x + 84, y + 20], 0, 180, fill=CLEAR)
+                    cv.d.arc([x + 42, y - 22, x + 86, y + 23], 0, 180, fill=rib, width=4)
+                    cv.d.arc([x + 40, y - 24, x + 88, y + 25], 0, 180, fill=INK, width=1)
+                    for a in range(20, 170, 25):
+                        px = x + 64 + 23 * math.cos(math.radians(a))
+                        py = y + 23 * math.sin(math.radians(a))
+                        cv.d.ellipse([px - 1.5, py - 1.5, px + 1.5, py + 1.5], fill=gold)
         for limb in LIMBS:
             cv.fill(limb["up"], cloth)
             for k in SIDES:
