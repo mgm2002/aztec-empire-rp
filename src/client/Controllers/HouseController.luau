@@ -213,10 +213,65 @@ end
 type Marker = { part: Part, label: TextLabel }
 local markers: { [string]: Marker } = {}
 
+-- Marcador permanente de tu casa (Max 13-dic): glifo calli y "Casa", chico,
+-- siempre a la vista para ubicarla desde cualquier lado.
+local function homeMarker(): Marker
+	local part = make("Part", {
+		Name = "Marcador_TuCasa",
+		Anchored = true,
+		CanCollide = false,
+		CanQuery = false,
+		CanTouch = false,
+		Transparency = 1,
+		Size = Vector3.new(1, 1, 1),
+	})
+	local label = Kit.label({
+		AnchorPoint = Vector2.new(0.5, 1),
+		BackgroundColor3 = CREAM,
+		BackgroundTransparency = 0.05,
+		FontFace = Theme.Font,
+		Position = UDim2.fromScale(0.5, 1),
+		Size = UDim2.fromOffset(46, 16),
+		Text = "",
+		TextColor3 = INK,
+		TextSize = 11,
+		TextStrokeTransparency = 1,
+		TextXAlignment = Enum.TextXAlignment.Center,
+	})
+	make("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = INK, Thickness = 1.5, Parent = label })
+	local hasGlyph = Assets.Calli ~= nil and Assets.Calli ~= ""
+	make("BillboardGui", {
+		AlwaysOnTop = true,
+		Enabled = false,
+		LightInfluence = 0,
+		Size = UDim2.fromOffset(46, 52),
+		Parent = part,
+	}, {
+		make("ImageLabel", {
+			Name = "Calli",
+			AnchorPoint = Vector2.new(0.5, 0),
+			BackgroundTransparency = 1,
+			Image = if hasGlyph then Assets.Calli else "",
+			Position = UDim2.fromScale(0.5, 0),
+			ScaleType = Enum.ScaleType.Fit,
+			Size = UDim2.fromOffset(34, 34),
+			Visible = hasGlyph,
+		}),
+		label,
+	})
+	part.Parent = Workspace
+	return { part = part, label = label }
+end
+
 local function marker(name: string): Marker
 	local existing = markers[name]
 	if existing then
 		return existing
+	end
+	if name == "TuCasa" then
+		local home = homeMarker()
+		markers[name] = home
+		return home
 	end
 	local part = make("Part", {
 		Name = "Marcador_" .. name,
@@ -260,7 +315,7 @@ local function setMarker(name: string, info: Instance?, text: string?)
 		billboard.Enabled = false
 		return
 	end
-	m.part.Position = position + Vector3.new(0, 45, 0)
+	m.part.Position = position + Vector3.new(0, if name == "TuCasa" then 32 else 45, 0)
 	m.label.Text = text
 	billboard.Enabled = true
 end
@@ -308,8 +363,8 @@ end
 local function updateMarkers()
 	local home = residence()
 	local here = rootPosition()
-	if home and here and distanceTo(home) > 90 then
-		setMarker("TuCasa", home, Strings.Get("HOUSE_MARK_MINE", { m = meters(distanceTo(home)) }))
+	if home and here then
+		setMarker("TuCasa", home, Strings.Get("HOUSE_MARK_HOME"))
 	else
 		setMarker("TuCasa", nil, nil)
 	end

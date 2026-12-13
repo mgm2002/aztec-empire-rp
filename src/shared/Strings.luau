@@ -338,6 +338,7 @@ local es: { [string]: string } = {
 	HOUSE_BTN_LEAVE = "Dejar la casa",
 	HOUSE_BTN_LEAVE_SURE = "¿Seguro? Toca otra vez para dejarla (no se devuelve el cacao)",
 	HOUSE_MARK_MINE = "TU CASA · {m} m",
+	HOUSE_MARK_HOME = "Casa",
 	HOUSE_MARK_SEE = "CASA {letter} · {m} m",
 	HOUSE_PROMPT_SEE = "Ver casa",
 	HOUSE_SIGN_OWNER = "Casa de {name}",

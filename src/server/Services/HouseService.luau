@@ -241,7 +241,7 @@ local function updateSign(house: Model)
 		if not gui then
 			local billboard = Instance.new("BillboardGui")
 			billboard.Name = "LetreroCasa"
-			billboard.Size = UDim2.fromOffset(240, 34)
+			billboard.Size = UDim2.fromOffset(Houses.Sign.Width, Houses.Sign.Tall)
 			billboard.StudsOffsetWorldSpace = Vector3.new(0, Houses.Sign.Height, 0)
 			billboard.MaxDistance = Houses.Sign.MaxDistance
 			billboard.LightInfluence = 0
