@@ -1016,7 +1016,7 @@ local function build(): ScreenGui
 			Image = Assets.Window,
 			Position = UDim2.fromOffset(-34, -34),
 			ScaleType = Enum.ScaleType.Slice,
-			SliceCenter = Rect.new(210, 210, 814, 804),
+			SliceCenter = Rect.new(210, 210, 814, 814), -- Ventana_piedra 1024x1024
 			SliceScale = 0.42,
 			Size = UDim2.new(1, 68, 1, 68),
 			ZIndex = 1,

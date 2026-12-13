@@ -80,8 +80,21 @@ return {
 	Sign = { MaxDistance = 60, Height = 7 },
 
 	-- Fotos del menú por letra (rbxassetid://...). Vacío = tarjeta con la letra.
+	-- Subidas por Max el 13-dic (assets/casas/Casa_<letra>.png).
 	Photos = {
-		A = "", B = "", C = "", D = "", E = "", F = "", G = "",
-		H = "", I = "", J = "", K = "", L = "", M = "", N = "",
+		A = "rbxassetid://73869475434259",
+		B = "rbxassetid://78985887655446",
+		C = "rbxassetid://139019938559701",
+		D = "rbxassetid://125261757331771",
+		E = "rbxassetid://87127610332437",
+		F = "rbxassetid://81917329492204",
+		G = "rbxassetid://100877970185781",
+		H = "rbxassetid://95359304666340",
+		I = "rbxassetid://82258994166081",
+		J = "rbxassetid://98315270968304",
+		K = "rbxassetid://115128173113128",
+		L = "rbxassetid://70677343327952",
+		M = "rbxassetid://130887282230161",
+		N = "rbxassetid://83473034866376",
 	} :: { [string]: string },
 }

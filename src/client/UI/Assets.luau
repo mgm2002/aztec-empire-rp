@@ -27,9 +27,10 @@ return {
 	-- Barra angosta con esquinas turquesa y plumas: aviso de interacción
 	-- "[E] Hablar con el Sacerdote". Archivo: assets/ui/rotulo.png
 	ActionPrompt = "rbxassetid://81363201111159",
-	-- Ventana de piedra con plumas en las 4 esquinas (assets/ui/ventana.png):
-	-- fondo del menú de casas y de otras ventanas. Vacío = panel por código.
-	Window = "",
+	-- Ventana de piedra con plumas en las 4 esquinas (assets/casas/Ventana_piedra.png,
+	-- 1024x1024, subida por Max el 13-dic): fondo del menú de casas y de otras
+	-- ventanas. Vacío = panel por código.
+	Window = "rbxassetid://116331183558021",
 	-- Columna derecha: marco con Tributo/Salario/Inflación y Aprobación
 	-- (assets/ui/marco_imperio.png) y barra con - y + (barra_aprobacion.png).
 	DockFrame = "rbxassetid://90398613785817",
