@@ -33,11 +33,12 @@ return {
 	Window = "rbxassetid://116331183558021",
 	-- Estilo códice del menú de casas (assets/casas/): papel amate que se repite
 	-- (Amate.png 512), greca escalonada roja (Greca.png 96x72), grano de cacao
-	-- (Cacao.png) y glifo calli "casa" (Calli.png). Vacío = versión por código.
-	Amate = "",
-	Greca = "",
-	Cacao = "",
-	Calli = "",
+	-- (Cacao.png) y glifo calli "casa" (Calli.png). Subidas por Max el 13-dic.
+	-- Vacío = versión por código.
+	Amate = "rbxassetid://71312748674098",
+	Greca = "rbxassetid://138452457596030",
+	Cacao = "rbxassetid://114517371607519",
+	Calli = "rbxassetid://116232525129543",
 	-- Columna derecha: marco con Tributo/Salario/Inflación y Aprobación
 	-- (assets/ui/marco_imperio.png) y barra con - y + (barra_aprobacion.png).
 	DockFrame = "rbxassetid://90398613785817",
