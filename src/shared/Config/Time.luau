@@ -23,7 +23,7 @@ return {
 	-- "parpadean". Por eso el sol se queda quieto SunStepSeconds y luego se
 	-- desliza rápido en SunGlideSeconds hasta la hora que toca. La luz, los
 	-- colores y el reloj del HUD siguen cambiando suave (Clock.GetHours).
-	SunStepSeconds = 15,
+	SunStepSeconds = 5,
 	SunGlideSeconds = 1.5,
 
 	-- Hora con la que arranca un servidor nuevo.
