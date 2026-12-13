@@ -15,7 +15,7 @@ sc = bpy.context.scene
 sc.render.engine = "CYCLES"
 sc.cycles.device = "CPU"
 sc.cycles.samples = 24
-sc.render.resolution_x, sc.render.resolution_y = 2400, 1000
+sc.render.resolution_x, sc.render.resolution_y = 3000, 1150
 sc.view_settings.view_transform = "Standard"
 
 W, H = 585, 559
@@ -158,15 +158,17 @@ def mannequin(role, g, x, accs, rotz=0.0):
 for o in bpy.data.objects:
     o.hide_render = True
 
-LINEUP = [
-    ("Emperor", "H", ["Tocado_Diadema", "Orejeras_Jade", "Capa_Larga"]),
-    ("Emperor", "M", ["Tocado_Penacho", "Orejeras_Jade"]),
-    ("General", "H", ["Bandera_General", "Escudo_Guerrero"]),
-    ("Eagle", "H", ["Casco_Aguila", "Escudo_Guerrero"]),
-    ("Jaguar", "H", ["Casco_Jaguar", "Escudo_Guerrero"]),
-    ("HighPriest", "H", []),
-    ("Noble", "M", ["Orejeras_Jade", "Capa_Corta"]),
-    ("Peasant", "H", []),
+LINEUP = [  # roles de la versión 1 (lanzamiento) + guardia NPC
+    ("Emperor", "H", ["Tocado_Penacho", "Capa_Emperador", "Orejeras_Jade", "Collar_Jade"]),
+    ("Emperor", "M", ["Tocado_Penacho", "Capa_Emperador", "Orejeras_Jade", "Collar_Jade"]),
+    ("Noble", "H", ["Tocado_Diadema", "Capa_Noble", "Orejeras_Jade"]),
+    ("Noble", "M", ["Tocado_Diadema", "Capa_Noble", "Orejeras_Jade"]),
+    ("HighPriest", "H", ["Bolsa_Copal", "Orejeras_Obsidiana"]),
+    ("Citizen", "H", ["Capa_Corta_Blanca", "Orejeras_Simples"]),
+    ("Citizen", "M", ["Orejeras_Simples"]),
+    ("Peasant", "H", ["Orejeras_Barro"]),
+    ("Peasant", "M", ["Orejeras_Barro"]),
+    ("Eagle", "H", ["Tocado_Guardia", "Lanza", "Escudo_Guerrero", "Orejeras_Simples"]),
 ]
 
 world = bpy.data.worlds.new("w")
@@ -192,7 +194,7 @@ for i, (role, g, accs) in enumerate(LINEUP):
 bpy.ops.object.camera_add(location=(0, -48, 5.5), rotation=(math.radians(88), 0, 0))
 cam = bpy.context.active_object
 cam.data.type = "ORTHO"
-cam.data.ortho_scale = 36
+cam.data.ortho_scale = 44
 sc.camera = cam
 
 
@@ -206,4 +208,10 @@ def shot(path, rotz):
 base, ext = os.path.splitext(OUTPNG)
 shot(base + "_frente" + ext, math.radians(-25))
 shot(base + "_espalda" + ext, math.radians(155))
+# acercamiento a las cabezas de los primeros cuatro (Emperador, Emperatriz, Nobles)
+x0 = (roots[0].location.x + roots[3].location.x) / 2
+cam.location = (x0, -48, 5.4)
+cam.data.ortho_scale = 19
+sc.render.resolution_x, sc.render.resolution_y = 2400, 1000
+shot(base + "_cerca" + ext, math.radians(-20))
 print("listo")
