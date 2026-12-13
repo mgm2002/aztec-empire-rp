@@ -256,12 +256,39 @@ local Lighting = {
 	},
 
 	-- Agua del lago: turbia, verde-café (como en las reconstrucciones de Kole).
+	-- Max (2026-12-13) la pidió más turbia: casi no se transparenta y refleja
+	-- menos el cielo (con Reflectance 0.6 copiaba el azul y se veía limpia).
+	-- Los aplica tools/mundo/MejorasMundo (Agua) una vez en el lugar.
 	Water = {
-		WaterColor = C(52, 66, 48),
-		WaterTransparency = 0.15,
-		WaterReflectance = 0.6,
-		WaterWaveSize = 0.06,
+		WaterColor = C(60, 68, 52),
+		WaterTransparency = 0.05,
+		WaterReflectance = 0.3,
+		WaterWaveSize = 0.05,
 		WaterWaveSpeed = 4,
+	},
+
+	-- Bajo el agua (UnderwaterController + SkyController): mientras la cámara
+	-- está dentro del agua se ve poco, como en agua turbia. Max (2026-12-13).
+	-- La transparencia del agua sola no alcanza: ya está casi en el mínimo.
+	Underwater = {
+		FadeSeconds = 0.25, -- entrar y salir del agua no es un corte seco
+		-- Niebla espesa verde-café (se mezcla sobre la Atmosphere del momento).
+		Atmosphere = {
+			Density = 0.6,
+			Offset = 0.6,
+			Haze = 2,
+			Glare = 0,
+			Color = C(58, 66, 46),
+			Decay = C(34, 40, 28),
+		},
+		-- Un poco más oscuro y verde turbio (ColorCorrection propio, en la cámara).
+		ColorCorrection = {
+			Brightness = -0.05,
+			Contrast = 0.05,
+			Saturation = -0.2,
+			TintColor = C(200, 215, 180),
+		},
+		BlurSize = 4, -- desenfoque leve
 	},
 
 	-- Fuegos (FireService y FireFxController).
