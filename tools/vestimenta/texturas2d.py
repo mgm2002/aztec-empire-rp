@@ -230,13 +230,13 @@ STYLES = {
                                ("stripe", 2, "#1d1b1c")],
         fringe="#f3f0e7", pattern=("glifos", None), arm_band="#1d1b1c", sash="#b8322a", knot="#1d1b1c",
         sandal="#8a5a2b", strap="#1d1b1c", yoke="#1d1b1c", apron="#1d1b1c"),
-    # Comerciantes ricos: tela azafrán con rombos, orillas anchas y adornos de oro (debajo de los Nobles).
+    # Comerciantes ricos: tela azafrán con rombos y púrpura de caracol (Max), orillas anchas y adornos de oro (debajo de los Nobles).
     "Elite": dict(
-        cloth="#e6ad4c", trim=[("stripe", 2, "#3b1f0e"), ("greca", 12, "#2f6e8c", "#f4efe4"), ("stripe", 3, "#b8322a"),
-                               ("diamonds", 10, "#f4efe4", "#2f6e8c"), ("dots", 8, "#e07a5f", "#3b1f0e")],
-        fringe="#2f6e8c", pattern=("rombos", ["#2f6e8c", "#b8322a"]), arm_band="#c9a24a", wrist="#c9a24a",
-        wrist_gem="#e07a5f", sash="#2f6e8c", knot="#c9a24a", sandal="#8a5a2b", strap="#2f6e8c", ankle_ties=True,
-        yoke="#2f6e8c", apron="#2f6e8c"),
+        cloth="#e6ad4c", trim=[("stripe", 2, "#3b1f0e"), ("greca", 12, "#6b2d7a", "#f4efe4"), ("stripe", 3, "#b8322a"),
+                               ("diamonds", 10, "#f4efe4", "#6b2d7a"), ("dots", 8, "#e07a5f", "#3b1f0e")],
+        fringe="#6b2d7a", pattern=("rombos", ["#6b2d7a", "#b8322a"]), arm_band="#c9a24a", wrist="#c9a24a",
+        wrist_gem="#e07a5f", sash="#6b2d7a", knot="#c9a24a", sandal="#8a5a2b", strap="#6b2d7a", ankle_ties=True,
+        yoke="#6b2d7a", apron="#6b2d7a"),
     "Citizen": dict(
         cloth="#f2eee3", trim=[("stripe", 2, "#1d1b1c"), ("stripe", 5, "#b8322a"), ("stripe", 2, "#1d1b1c")],
         fringe="#f2eee3", pattern=None, sash="#b8322a", knot="#f2eee3", sandal="#a88456", strap="#7a5c34",
@@ -331,7 +331,7 @@ NECK = {"Emperor": "V", "Noble": "V", "Elite": "V", "HighPriest": "O", "Sage": "
 JEWELS = {
     "Emperor": dict(beads=["#d8a632", "#2fb3c6"], strands=3, pendant="#2fb3c6", metal="#d8a632", armband=True, anklet=True),
     "Noble": dict(beads=["#2f8c6e", "#d8a632"], strands=3, pendant="#2f8c6e", metal="#d8a632", armband=True, anklet=True),
-    "Elite": dict(beads=["#e07a5f", "#c9a24a", "#2fb3c6"], strands=3, pendant="#e07a5f", metal="#c9a24a", armband=True, anklet=True),
+    "Elite": dict(beads=["#8a3d9c", "#c9a24a", "#e07a5f"], strands=3, pendant="#e07a5f", metal="#c9a24a", armband=True, anklet=True),
     "HighPriest": dict(beads=["#e9e2cf"], strands=2, pendant="#8e2520", metal=None, armband=False, anklet=False),
     "Sage": dict(beads=["#1d1b1c", "#b8322a"], strands=2, pendant="#1d1b1c", metal=None, armband=False, anklet=True),
     "Citizen": dict(beads=["#b8322a", "#f4efe4"], strands=2, pendant="#2f8c6e", metal=None, armband=False, anklet=True),
