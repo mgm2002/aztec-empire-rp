@@ -9,6 +9,8 @@
 --     (basada en los 10 momentos del script CicloDia del lugar).
 --   * El clima (GameState.Weather, Config.Weather.Looks) se suma encima:
 --     nubes, bruma, brillo, saturación y viento, con transición suave.
+--   * Bajo el agua, UnderwaterController espesa la Atmosphere encima de todo
+--     (Config.Lighting.Underwater).
 --
 -- Formato de Config.Lighting:
 --   return { Moments = {
@@ -31,6 +33,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local GameState = require(Shared.GameState)
 local Clock = require(Shared.Clock)
+local UnderwaterController = require(script.Parent.UnderwaterController)
 
 local Weather = Config.Weather
 
@@ -273,6 +276,7 @@ function SkyController.Start()
 		Lighting.ClockTime = Clock.GetSunHours()
 		local values = valuesAt(hours)
 		applyWeather(values, step)
+		UnderwaterController.BlendAtmosphere(values)
 		apply(values)
 	end)
 end

@@ -41,7 +41,7 @@ local function config()
 		end
 	end
 	return {
-		Water = { WaterColor = C(52, 66, 48), WaterTransparency = 0.15, WaterReflectance = 0.6, WaterWaveSize = 0.06, WaterWaveSpeed = 4 },
+		Water = { WaterColor = C(60, 68, 52), WaterTransparency = 0.05, WaterReflectance = 0.3, WaterWaveSize = 0.05, WaterWaveSpeed = 4 },
 		Static = {
 			GlobalShadows = true,
 			ShadowSoftness = 0.2,
