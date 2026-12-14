@@ -319,34 +319,89 @@ local function store(): Folder
 	return folder :: Folder
 end
 
-local function stashFurniture(house: Model)
-	if not (Houses.EmptyWhenFree and emptyingReady) then
-		return
-	end
-	local id = tostring(house:GetAttribute("CasaId"))
-	local holder: Instance? = store():FindFirstChild(id)
-	for _, name in Houses.FurnitureFolders do
-		local folder = house:FindFirstChild(name)
-		if folder then
-			if not holder then
-				local made = Instance.new("Folder")
-				made.Name = id
-				made.Parent = store()
-				holder = made
-			end
-			folder.Parent = holder
+local function hasWord(name: string, words: { string }): string?
+	local lower = string.lower(name)
+	for _, word in words do
+		if string.find(lower, string.lower(word), 1, true) then
+			return word
 		end
 	end
+	return nil
+end
+
+local function isLight(item: Instance): boolean
+	if hasWord(item.Name, Houses.KeepLights) then
+		return true
+	end
+	if item:IsA("Fire") or item:IsA("Light") then
+		return true
+	end
+	for _, d in item:GetDescendants() do
+		if d:IsA("Fire") or d:IsA("Light") or CollectionService:HasTag(d, "LuzFuego") then
+			return true
+		end
+	end
+	return false
+end
+
+-- Guarda los muebles de la casa libre, menos luces y 1 de cada básico.
+local function stashFurniture(house: Model): number
+	if not (Houses.EmptyWhenFree and emptyingReady) then
+		return 0
+	end
+	local moved = 0
+	local id = tostring(house:GetAttribute("CasaId"))
+	local holder = store():FindFirstChild(id)
+	if not holder then
+		local made = Instance.new("Folder")
+		made.Name = id
+		made.Parent = store()
+		holder = made
+	end
+	local kept: { [string]: boolean } = {}
+	for _, name in Houses.FurnitureFolders do
+		local folder = house:FindFirstChild(name)
+		if not folder then
+			continue
+		end
+		local box = (holder :: Instance):FindFirstChild(name)
+		if not box then
+			local made = Instance.new("Folder")
+			made.Name = name
+			made.Parent = holder
+			box = made
+		end
+		for _, item in folder:GetChildren() do
+			local basic = hasWord(item.Name, Houses.KeepBasics)
+			if isLight(item) then
+				continue
+			elseif basic and not kept[basic] then
+				kept[basic] = true
+				continue
+			end
+			item.Parent = box
+			moved += 1
+		end
+	end
+	return moved
 end
 
 local function restoreFurniture(house: Model)
 	local holder = furnitureStore and furnitureStore:FindFirstChild(tostring(house:GetAttribute("CasaId")))
-	if holder then
-		for _, folder in holder:GetChildren() do
-			folder.Parent = house
-		end
-		holder:Destroy()
+	if not holder then
+		return
 	end
+	for _, box in holder:GetChildren() do
+		local folder = house:FindFirstChild(box.Name)
+		if not folder then
+			box.Parent = house
+			continue
+		end
+		for _, item in box:GetChildren() do
+			item.Parent = folder
+		end
+	end
+	holder:Destroy()
 end
 
 local function occupy(house: Model, player: Player, mode: string, titular: Player?)
@@ -1074,14 +1129,14 @@ function HouseService.Start()
 	if Houses.EmptyWhenFree then
 		task.delay(Houses.EmptyDelay, function()
 			emptyingReady = true
-			local emptied = 0
+			local emptied, moved = 0, 0
 			for _, house in housesById do
 				if not HouseRules.Owner(house) then
-					stashFurniture(house)
+					moved += stashFurniture(house)
 					emptied += 1
 				end
 			end
-			print(`[Casas] {emptied} casas libres sin muebles (aparecen al ocuparlas)`)
+			print(`[Casas] {emptied} casas libres sin muebles ({moved} muebles guardados; aparecen al ocuparlas)`)
 		end)
 	end
 

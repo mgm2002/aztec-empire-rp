@@ -57,6 +57,10 @@ return {
 	-- guardan en ServerStorage.MueblesCasasLibres mientras está libre.
 	EmptyWhenFree = true,
 	FurnitureFolders = { "Mobiliario" },
+	-- Lo que SÍ se queda en la casa libre (Max 13-dic): todas las antorchas y
+	-- luces (nombre con estas palabras o con fuego/luz adentro) y 1 de cada básico.
+	KeepLights = { "Antorcha", "Pebetero", "Brasero", "Tea", "Lampara" },
+	KeepBasics = { "Petate", "Fogon", "Metate" },
 	-- Segundos tras arrancar antes de vaciar las libres (que SistemaMuebles y los
 	-- demás scripts del lugar terminen de preparar los muebles).
 	EmptyDelay = 5,
