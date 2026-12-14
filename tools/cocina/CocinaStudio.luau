@@ -495,6 +495,18 @@ _G.COCINA = function(ACCION)
 			log("Puesto_Chico armado en ServerStorage.Cocina (" .. #C:GetChildren() .. " piezas).")
 		end
 
+		-- Los toldos son de una sola cara: que se vean por los dos lados (si no, el techo del comedor
+		-- no se ve desde arriba ni de frente). DoubleSided solo se cambia desde Studio (barra de comandos).
+		for _, plantillaPuesto in { M, cocina:FindFirstChild("Puesto_Chico") } do
+			for _, d in plantillaPuesto:GetDescendants() do
+				if d:IsA("MeshPart") then
+					pcall(function()
+						(d :: any).DoubleSided = true
+					end)
+				end
+			end
+		end
+
 		-- Nopalera: Nopal + Tunas; la Base va abajo al centro.
 		local viejoN = cocina:FindFirstChild("Nopalera")
 		local nopal, tunas = buscar("Nopal", viejoN), buscar("Tunas", viejoN)
