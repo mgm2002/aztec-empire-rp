@@ -5,7 +5,7 @@
 -- tools/casas/ColocarSembrios.luau) con estos atributos:
 --   CasaId    número de la casa dueña (Workspace.Casas, atributo CasaId), o
 --   Comunal   "61-1" si es de una chinampa comunal (se renta por siembra)
---   Cultivo   "" o "Maiz", "Frijol", "Calabaza", "Chile"
+--   Cultivo   "" o "Maiz", "Frijol", "Calabaza", "Chile", "Chia"
 --   Estado    "vacio", "creciendo" o "listo"
 --   Sembrador UserId de quien sembró (solo él cosecha)
 --

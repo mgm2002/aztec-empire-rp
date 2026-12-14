@@ -65,6 +65,13 @@ local Crops: { Crop } = {
 		Portions = 18, PortionPrice = 4, CapSacks = 30,
 		Seed = "Semilla_Chile", Sack = "Costal_Chile", Food = "Chile_Molido", Plant = "Parcela_Chile",
 	},
+	-- Chía (Max, 14-dic). Deja por hora lo mismo que los demás (entre la
+	-- calabaza y el chile); la chía remojada quita más sed que hambre.
+	{
+		Id = "Chia", Name = "CROP_CHIA", Much = "CROP_CHIA_MUCH", GrowSeconds = 150, SeedPrice = 13, SackPrice = 56,
+		Portions = 13, PortionPrice = 5, CapSacks = 30,
+		Seed = "Semilla_Chia", Sack = "Costal_Chia", Food = "Chia_Remojada", Plant = "Parcela_Chia",
+	},
 }
 
 local Items: { Item } = {
@@ -74,11 +81,13 @@ local Items: { Item } = {
 	{ Id = "Semilla_Frijol", Name = "ITEM_SEED_FRIJOL", Short = "CROP_FRIJOL", Model = "Semillas_Frijol", Stack = 20, Kind = "Seed", Crop = "Frijol" },
 	{ Id = "Semilla_Calabaza", Name = "ITEM_SEED_CALABAZA", Short = "CROP_CALABAZA", Model = "Semillas_Calabaza", Stack = 20, Kind = "Seed", Crop = "Calabaza" },
 	{ Id = "Semilla_Chile", Name = "ITEM_SEED_CHILE", Short = "CROP_CHILE", Model = "Semillas_Chile", Stack = 20, Kind = "Seed", Crop = "Chile" },
+	{ Id = "Semilla_Chia", Name = "ITEM_SEED_CHIA", Short = "CROP_CHIA", Model = "Semillas_Chia", Stack = 20, Kind = "Seed", Crop = "Chia" },
 
 	{ Id = "Costal_Maiz", Name = "ITEM_SACK_MAIZ", Short = "CROP_MAIZ", Model = "Costal_Maiz", Stack = 20, Kind = "Sack", Crop = "Maiz" },
 	{ Id = "Costal_Frijol", Name = "ITEM_SACK_FRIJOL", Short = "CROP_FRIJOL", Model = "Costal_Frijol", Stack = 20, Kind = "Sack", Crop = "Frijol" },
 	{ Id = "Costal_Calabaza", Name = "ITEM_SACK_CALABAZA", Short = "CROP_CALABAZA", Model = "Costal_Calabaza", Stack = 20, Kind = "Sack", Crop = "Calabaza" },
 	{ Id = "Costal_Chile", Name = "ITEM_SACK_CHILE", Short = "CROP_CHILE", Model = "Costal_Chile", Stack = 20, Kind = "Sack", Crop = "Chile" },
+	{ Id = "Costal_Chia", Name = "ITEM_SACK_CHIA", Short = "CROP_CHIA", Model = "Costal_Chia", Stack = 20, Kind = "Sack", Crop = "Chia" },
 
 	-- Comida procesada que vende el Granero: se come con clic (o tocando
 	-- la pantalla) teniéndola en la mano.
@@ -86,6 +95,7 @@ local Items: { Item } = {
 	{ Id = "Frijol_Desgranado", Name = "ITEM_FOOD_FRIJOL", Short = "ITEM_FOOD_FRIJOL_SHORT", Model = "Frijol_Desgranado", Stack = 10, Kind = "Food", Crop = "Frijol", Hunger = 20 },
 	{ Id = "Calabaza_Picada", Name = "ITEM_FOOD_CALABAZA", Short = "ITEM_FOOD_CALABAZA_SHORT", Model = "Calabaza_Picada", Stack = 10, Kind = "Food", Crop = "Calabaza", Hunger = 15, Thirst = 10 },
 	{ Id = "Chile_Molido", Name = "ITEM_FOOD_CHILE", Short = "ITEM_FOOD_CHILE_SHORT", Model = "Chile_Molido", Stack = 10, Kind = "Food", Crop = "Chile", Hunger = 10 },
+	{ Id = "Chia_Remojada", Name = "ITEM_FOOD_CHIA", Short = "ITEM_FOOD_CHIA_SHORT", Model = "Chia_Remojada", Stack = 10, Kind = "Food", Crop = "Chia", Hunger = 8, Thirst = 20 },
 
 	-- Platillos (Max, 14-dic): se cocinan en un fogón con lo del Granero y
 	-- llenan como 1.7 veces más que los ingredientes crudos.
