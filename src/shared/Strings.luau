@@ -250,6 +250,14 @@ local es: { [string]: string } = {
 	CITIZEN_ALREADY = "Ya eres ciudadano",
 	CITIZEN_HIGHER_ROLE = "Ya eres {role}: no necesitas la ciudadanía",
 	CITIZEN_NO_CRIMINALS = "Los criminales no pueden hacerse ciudadanos",
+	WARRIOR_ACTION = "Alistarme como Guerrero",
+	WARRIOR_OBJECT = "Guerreros: {price} cacao",
+	WARRIOR_DONE = "¡Ya eres Guerrero! Pagaste {price} cacao",
+	WARRIOR_ALREADY = "Ya eres Guerrero",
+	WARRIOR_ONLY_CITIZENS = "Solo los Ciudadanos se pueden alistar como Guerreros",
+	WARRIOR_TOO_YOUNG = "Para ser Guerrero necesitas {age} años",
+	WARRIOR_FULL = "Ya hay {quota} Guerreros: no hay lugar",
+	WARRIOR_NO_CACAO = "Alistarse cuesta {price} cacao: te faltan {missing}",
 	CITIZEN_NO_CACAO = "La ciudadanía cuesta {price} cacao: te faltan {missing}",
 
 	-- Granero
