@@ -47,10 +47,15 @@ local function roleOf(player: Player): any
 	return nil
 end
 
--- Cambia el rol (Team) de un jugador. Devuelve false si el rol no existe.
+-- Cambia el rol (Team) de un jugador. Devuelve false si el rol no existe
+-- o si todavía no sale (su interruptor de Config.Features está apagado).
 function RoleSpawnService.SetRole(player: Player, roleId: string): boolean
 	local role = Config.Roles.ById[roleId]
 	if not role then
+		return false
+	end
+	if not role.Enabled then
+		warn(`[Roles] {roleId} todavía no sale (Config.Features.{role.Feature} = false)`)
 		return false
 	end
 	player.Team = teamFor(role)
