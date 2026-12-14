@@ -4,11 +4,14 @@
 -- Con [E] la puerta se abre o se cierra al instante (sin animación): las
 -- hojas saltan a su posición guardada en PivotAbierta / PivotCerrada.
 --   * Dueño (atributo OwnerUserId de la casa): abre y cierra desde los 2 lados.
---   * Casa sin dueño: abierta y cualquiera la usa (hasta que exista la pieza G).
+--   * Casa sin dueño: abierta; su [E] abre el menú de casas (HouseController).
+--   * Con llave o con la casa "abierta para todos" (HouseService) también abren.
 --   * Quien está adentro puede abrir para salir.
 --   * Los demás, desde afuera y con la puerta cerrada, tocan la puerta: suena
 --     y al dueño le llega el aviso.
 --   * Se abre y se cierra aunque haya alguien en la entrada (decisión de Max).
+--   * Puertas de un solo rol (Config.Doors.OnlyRoleByName, atributo SoloRol):
+--     solo ese rol las abre y las cierra; empiezan abiertas.
 --
 -- Para probar en Studio (chat):
 --   /dueno          te hace dueño de la casa más cercana (se cierra su puerta)
@@ -110,9 +113,19 @@ local function onTriggered(door: Instance, player: Player)
 		return
 	end
 
+	-- Casa libre: su [E] abre el menú de casas en el cliente (HouseController).
+	if DoorRules.IsForSale(door) then
+		return
+	end
+
 	local now = os.clock()
 	local open = DoorRules.IsOpen(door)
-	if DoorRules.CanUse(door, player.UserId, root.Position) then
+	local roleId = DoorRules.RoleIdOf(player)
+	if DoorRules.OnlyRole(door) and not DoorRules.CanUse(door, player.UserId, root.Position, roleId) then
+		Net.Fire(player, "Notify", "DOOR_ONLY_EMPEROR")
+		return
+	end
+	if DoorRules.CanUse(door, player.UserId, root.Position, roleId) then
 		if now - (lastUse[door] or 0) < DoorsConfig.Cooldown then
 			return
 		end
@@ -183,6 +196,10 @@ local function setupDoor(door: Instance)
 		return
 	end
 	followHouse(door)
+	local onlyRole = DoorsConfig.OnlyRoleByName[door.Name]
+	if onlyRole and not DoorRules.OnlyRole(door) then
+		door:SetAttribute("SoloRol", onlyRole)
+	end
 	local aviso = door:FindFirstChild("Aviso")
 	local prompt = aviso and aviso:FindFirstChildOfClass("ProximityPrompt")
 	if not prompt then

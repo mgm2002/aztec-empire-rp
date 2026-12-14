@@ -27,6 +27,18 @@ return {
 	-- Barra angosta con esquinas turquesa y plumas: aviso de interacción
 	-- "[E] Hablar con el Sacerdote". Archivo: assets/ui/rotulo.png
 	ActionPrompt = "rbxassetid://81363201111159",
+	-- Ventana de piedra con plumas en las 4 esquinas (assets/casas/Ventana_piedra.png,
+	-- 1024x1024, subida por Max el 13-dic): fondo del menú de casas y de otras
+	-- ventanas. Vacío = panel por código.
+	Window = "rbxassetid://116331183558021",
+	-- Estilo códice del menú de casas (assets/casas/): papel amate que se repite
+	-- (Amate.png 512), greca escalonada roja (Greca.png 96x72), grano de cacao
+	-- (Cacao.png) y glifo calli "casa" (Calli.png). Subidas por Max el 13-dic.
+	-- Vacío = versión por código.
+	Amate = "rbxassetid://71312748674098",
+	Greca = "rbxassetid://138452457596030",
+	Cacao = "rbxassetid://114517371607519",
+	Calli = "rbxassetid://116232525129543",
 	-- Columna derecha: marco con Tributo/Salario/Inflación y Aprobación
 	-- (assets/ui/marco_imperio.png) y barra con - y + (barra_aprobacion.png).
 	DockFrame = "rbxassetid://90398613785817",

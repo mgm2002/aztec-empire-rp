@@ -330,6 +330,10 @@ function HudController.Start()
 	local bottomButtons =
 		ButtonRow.new("BottomButtons", { "Inventory", "House", "Shop", "Avatar", "Role", "Laws", "Rewards" }, 4)
 	local function onIconButton(id: string)
+		if id == "House" then -- menú de casas (se pide aquí para no hacer un ciclo de require)
+			require(script.Parent.HouseController).Toggle()
+			return
+		end
 		if id == "Inventory" then -- lo mismo que la casilla "+" de la barra
 			HudController.ShowToast(Strings.Get("INVENTORY_SOON"))
 			return
@@ -351,6 +355,9 @@ function HudController.Start()
 	dock.OnVote(function(direction)
 		Remotes.Get("ApprovalVote"):FireServer(direction)
 	end)
+	dock.OnGovern(function()
+		require(script.Parent.EmperorController).Toggle()
+	end)
 
 	local function updateEconomy()
 		dock.SetEconomy(GameState.Get("Tax") or 0, GameState.Get("Wage") or 0, GameState.Get("PriceIndex") or 1)
@@ -359,6 +366,7 @@ function HudController.Start()
 		local emperorId = GameState.Get("EmperorUserId")
 		local isEmperor = (emperorId ~= 0 and player.UserId == emperorId)
 			or (player.Team ~= nil and player.Team.Name == Config.Roles.ById.Emperor.Team)
+		dock.SetGovernVisible(isEmperor)
 		dock.SetApproval(
 			GameState.Get("Approval") or 50,
 			GameState.Get("ApprovalVoters") or 0,
