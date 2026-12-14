@@ -8,7 +8,8 @@
 --     te alcanza tienes 1 min para juntarlo o pierdes la casa.
 --   * Elite: hasta 3 casas; las ofrece en renta al precio que quiera y la
 --     renta va a él. Quien le renta puede proponerle comprarla.
---   * Nobles: residencia del recinto gratis mientras sean Nobles.
+--   * Nobles: palacio A-D del recinto (no está en el catálogo) por orden de
+--     nombramiento; queda vacante si muere, sube al trono, cambia de rol o sale.
 --   * Al morir o salir del juego se pierde todo: la casa queda libre, se
 --     borran las llaves (AgricultureService borra lo sembrado al cambiar
 --     el dueño).
@@ -380,7 +381,8 @@ local retryPending: { [Model]: boolean } = {}
 
 -- Guarda los muebles de la casa libre, menos luces y 1 de cada básico.
 local function stashFurniture(house: Model): number
-	if not (Houses.EmptyWhenFree and emptyingReady) then
+	-- Los palacios de los Nobles conservan siempre sus muebles (Max).
+	if not (Houses.EmptyWhenFree and emptyingReady) or HouseRules.IsNobleResidence(house) then
 		return 0
 	end
 	local moved, busy = 0, false
@@ -539,21 +541,34 @@ local function nobleResidenceOf(player: Player): Model?
 	return nil
 end
 
+-- Quiénes ya eran Nobles: el palacio se entrega solo al ser NOMBRADO (pasar a
+-- Noble), no al reaparecer tras morir.
+local wasNoble: { [Player]: boolean } = {}
+
 local function checkNoble(player: Player)
 	local isNoble = roleIdOf(player) == "Noble"
 	local residence = nobleResidenceOf(player)
-	if isNoble and not residence then
+	if isNoble and not wasNoble[player] then
+		wasNoble[player] = true
+		if residence then
+			return
+		end
+		-- Nombrado: le toca el primer palacio vacante (A, luego B, C, D).
 		for _, id in Houses.NobleResidences do
 			local house = housesById[id]
 			if house and not HouseRules.Owner(house) then
 				occupy(house, player, "noble", player)
-				notify(player, "HOUSE_NOBLE_GIVEN")
+				notify(player, "HOUSE_NOBLE_GIVEN", { letter = HouseRules.Letter(house) or "" })
 				return
 			end
 		end
-	elseif residence and not isNoble then
-		free(residence)
-		notify(player, "HOUSE_NOBLE_LOST")
+		notify(player, "HOUSE_NOBLE_NONE")
+	elseif not isNoble then
+		wasNoble[player] = nil
+		if residence then
+			free(residence)
+			notify(player, "HOUSE_NOBLE_LOST")
+		end
 	end
 end
 
@@ -1064,17 +1079,17 @@ local function watchHealth(player: Player, character: Model)
 		last = health
 	end)
 	humanoid.Died:Connect(function()
-		-- Al morir se pierde la casa (Max).
+		-- Al morir se pierde la casa, y el palacio de Noble queda vacante
+		-- para el siguiente Noble que se nombre (Max).
 		releaseAll(player)
 	end)
-	-- Renació: si sigue siendo Noble, vuelve a tener residencia.
-	task.defer(checkNoble, player)
 end
 
 local function onPlayerAdded(player: Player)
 	player:GetPropertyChangedSignal("Team"):Connect(function()
 		checkNoble(player)
 	end)
+	task.defer(checkNoble, player)
 	player.CharacterAdded:Connect(function(character)
 		watchHealth(player, character)
 	end)
@@ -1201,6 +1216,7 @@ function HouseService.Start()
 	end
 	Players.PlayerRemoving:Connect(function(player)
 		releaseAll(player)
+		wasNoble[player] = nil
 		lastHurt[player] = nil
 		lastTeleport[player] = nil
 	end)

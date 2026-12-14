@@ -944,6 +944,10 @@ local function buildSearch()
 	-- Casas
 	local list = {}
 	for _, info in infos() do
+		-- Los palacios de los Nobles no están en el catálogo (se asignan solos).
+		if HouseRules.IsNobleResidence(info) then
+			continue
+		end
 		local letter = HouseRules.Letter(info)
 		local class = letter and Houses.ClassOfLetter[letter]
 		if filter ~= "Todas" and not (class and class.Id == filter) then
