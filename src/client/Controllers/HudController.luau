@@ -9,7 +9,7 @@
 --   abajo a la derecha          Imperio (tributo, salario, inflación),
 --                               aprobación del Emperador (- y +) y botones
 --                               provisionales (casa, tienda, leyes, mapa...)
---   entre panel y barra         la hora del juego (Lighting.ClockTime)
+--   entre panel y barra         la hora del juego (Shared.Clock)
 --   junto al objeto             aviso de interacción "[E] Hablar con ..."
 --                               (todos los ProximityPrompt usan este estilo)
 --   debajo de las barras        los avisos del servidor
@@ -28,10 +28,10 @@
 
 local AvatarEditorService = game:GetService("AvatarEditorService")
 local GuiService = game:GetService("GuiService")
-local Lighting = game:GetService("Lighting")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
@@ -40,6 +40,8 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local GameState = require(Shared.GameState)
+local Clock = require(Shared.Clock)
+local Inventory = require(Shared.Inventory)
 local PlayerState = require(Shared.PlayerState)
 local Strings = require(Shared.Strings)
 local Assets = require(script.Parent.Parent.UI.Assets)
@@ -286,6 +288,33 @@ function HudController.Start()
 		end)
 	end
 
+	-- Inventario (InventoryService): lo que trae el jugador en cada casilla.
+	-- La casilla elegida es lo que tiene en la mano; el servidor decide.
+	local function refreshInventory()
+		local slots = Inventory.Read(player)
+		local held = Inventory.Held(player)
+		for _, bar in hotbars do
+			for index = 1, bar.Count - 1 do
+				local stack = slots[index]
+				local item = stack and Config.Agriculture.ItemsById[stack.Id]
+				if stack and item then
+					bar.SetStack(index, item.Model, Strings.Get(item.Short), stack.Count)
+				else
+					bar.SetStack(index, nil, "", 0)
+				end
+			end
+			bar.Select(if held > 0 then held else nil, true)
+		end
+	end
+	for _, bar in hotbars do
+		bar.OnSelect(function(index)
+			Remotes.Get("RequestAction"):FireServer("Sostener", index or 0)
+		end)
+	end
+	player:GetAttributeChangedSignal(Inventory.Attribute):Connect(refreshInventory)
+	player:GetAttributeChangedSignal(Inventory.HeldAttribute):Connect(refreshInventory)
+	refreshInventory()
+
 	------------------------------------------------- columna derecha
 
 	local dock = RightDock.new()
@@ -301,6 +330,14 @@ function HudController.Start()
 	local bottomButtons =
 		ButtonRow.new("BottomButtons", { "Inventory", "House", "Shop", "Avatar", "Role", "Laws", "Rewards" }, 4)
 	local function onIconButton(id: string)
+		if id == "House" then -- menú de casas (se pide aquí para no hacer un ciclo de require)
+			require(script.Parent.HouseController).Toggle()
+			return
+		end
+		if id == "Role" then -- menú de roles
+			require(script.Parent.RoleController).Toggle()
+			return
+		end
 		if id == "Inventory" then -- lo mismo que la casilla "+" de la barra
 			HudController.ShowToast(Strings.Get("INVENTORY_SOON"))
 			return
@@ -322,6 +359,9 @@ function HudController.Start()
 	dock.OnVote(function(direction)
 		Remotes.Get("ApprovalVote"):FireServer(direction)
 	end)
+	dock.OnGovern(function()
+		require(script.Parent.EmperorController).Toggle()
+	end)
 
 	local function updateEconomy()
 		dock.SetEconomy(GameState.Get("Tax") or 0, GameState.Get("Wage") or 0, GameState.Get("PriceIndex") or 1)
@@ -330,6 +370,7 @@ function HudController.Start()
 		local emperorId = GameState.Get("EmperorUserId")
 		local isEmperor = (emperorId ~= 0 and player.UserId == emperorId)
 			or (player.Team ~= nil and player.Team.Name == Config.Roles.ById.Emperor.Team)
+		dock.SetGovernVisible(isEmperor)
 		dock.SetApproval(
 			GameState.Get("Approval") or 50,
 			GameState.Get("ApprovalVoters") or 0,
@@ -365,10 +406,12 @@ function HudController.Start()
 		TextXAlignment = Enum.TextXAlignment.Center,
 	})
 	clockScale.Parent = clock
-	-- ClockTime cambia 20 veces por segundo; el texto solo cuando cambia el minuto.
+	-- La hora sale de Shared.Clock (continua); Lighting.ClockTime ya no sirve
+	-- porque el sol avanza por pasos (Config.Time.SunStepSeconds).
+	-- El texto solo cambia cuando cambia el minuto.
 	local lastMinute = -1
 	local function updateClock()
-		local time = Lighting.ClockTime
+		local time = Clock.GetHours()
 		local hour = math.floor(time)
 		local minute = math.floor((time - hour) * 60)
 		if hour * 60 + minute == lastMinute then
@@ -377,7 +420,7 @@ function HudController.Start()
 		lastMinute = hour * 60 + minute
 		clock.Text = Strings.Get("HUD_CLOCK", { hour = hour, minute = string.format("%02d", minute) })
 	end
-	Lighting:GetPropertyChangedSignal("ClockTime"):Connect(updateClock)
+	RunService.Heartbeat:Connect(updateClock)
 	updateClock()
 
 	local numberKeys: { [Enum.KeyCode]: number } = {

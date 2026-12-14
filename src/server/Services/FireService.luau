@@ -190,6 +190,14 @@ function FireService.Start()
 	end
 	CollectionService:GetInstanceAddedSignal(TAG):Connect(register)
 	CollectionService:GetInstanceRemovedSignal(TAG):Connect(unregister)
+	-- Solo cuenta lo que está en Workspace (las casas plantilla de ServerStorage
+	-- se ignoran). Si algo que ya existía fuera del mundo se mueve a Workspace,
+	-- la etiqueta no vuelve a avisar: se engancha aquí.
+	workspace.DescendantAdded:Connect(function(instance)
+		if CollectionService:HasTag(instance, TAG) then
+			register(instance)
+		end
+	end)
 
 	if FireConfig.AutoCycle then
 		applyCycle(lightsOn :: boolean)

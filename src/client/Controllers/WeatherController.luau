@@ -264,11 +264,12 @@ local function update()
 	for state, weight in weights do
 		local look = Weather.Looks[state]
 		if look then
+			local amount = weight * (look.Amount or 1) -- la llovizna lleva menos gotas
 			if look.Particles then
-				particleWeight[look.Particles] = (particleWeight[look.Particles] or 0) + weight
+				particleWeight[look.Particles] = (particleWeight[look.Particles] or 0) + amount
 			end
 			if look.Sound then
-				soundWeight[look.Sound] = (soundWeight[look.Sound] or 0) + weight
+				soundWeight[look.Sound] = (soundWeight[look.Sound] or 0) + amount
 			end
 			if look.Lightning then
 				lightning += weight

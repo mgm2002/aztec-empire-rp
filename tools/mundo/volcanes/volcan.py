@@ -4,7 +4,7 @@ import numpy as np, trimesh, math, json, os
 from PIL import Image
 from scipy.ndimage import gaussian_filter
 rng = np.random.default_rng(7)
-M = 0.28
+M = 1.0  # el importador de Studio lee el glb como 1 unidad = 1 stud
 OUT = "/home/claude/volcan/out"; os.makedirs(OUT, exist_ok=True)
 
 def fbm(n, octs, seed):
@@ -59,7 +59,7 @@ def textura(h, H, snow, name, seed):
     img = Image.fromarray(np.clip(c, 0, 255).astype(np.uint8)).resize((1024, 1024), Image.LANCZOS)
     img.save(f"{OUT}/{name}_color.png"); return img
 
-def mallas(X, Z, h, img, name, tile=1700, minh=3):
+def mallas(X, Z, h, img, name, tile=1800, minh=3):
     n = X.shape[0]
     x0, x1, z0, z1 = X.min(), X.max(), Z.min(), Z.max()
     V = np.stack([X, h, Z], -1).reshape(-1, 3)
@@ -86,34 +86,40 @@ def mallas(X, Z, h, img, name, tile=1700, minh=3):
             piezas.append((f"{name}_{len(piezas)+1}", m, len(f), ext.round().tolist()))
     return piezas
 
-def fumarola(H, largo=1400):
-    # tubo que sube del cráter y se dobla con el viento (+X local), radio creciente
+def fumarola(H, largo=1900, sube=1150):
+    # columna de humo que sube del cráter y se dobla con el viento (+X local); 2 piezas
     ts = np.linspace(0, 1, 60); k = 24
-    path = np.stack([largo * ts ** 1.6, H + 650 * (1 - (1 - ts) ** 2), 120 * np.sin(ts * 5)], -1)
-    rad = 45 + 330 * ts ** 0.8
-    verts = []
+    path = np.stack([largo * ts ** 1.6, H + sube * (1 - (1 - ts) ** 2), 160 * np.sin(ts * 5)], -1)
+    rad = 70 + 480 * ts ** 0.8
+    rings = []
     for i, t in enumerate(ts):
         tg = path[min(i + 1, 59)] - path[max(i - 1, 0)]; tg /= np.linalg.norm(tg)
         up = np.array([0, 0, 1.0]); n1 = np.cross(tg, up); n1 /= np.linalg.norm(n1); n2 = np.cross(tg, n1)
+        ring = []
         for j in range(k):
             a = 2 * math.pi * j / k
             w = 1 + 0.22 * math.sin(3 * a + 7 * t) + 0.15 * math.sin(5 * a + 13 * t + 1) + 0.1 * rng.standard_normal()
-            verts.append(path[i] + rad[i] * w * (math.cos(a) * n1 + math.sin(a) * n2))
-    verts = np.array(verts); faces = []
-    for i in range(59):
-        for j in range(k):
-            p, q = i * k + j, i * k + (j + 1) % k
-            faces += [[p, p + k, q], [q, p + k, q + k]]
-    m = trimesh.Trimesh(verts * M, np.array(faces), process=False)
-    m.visual = trimesh.visual.ColorVisuals(m, face_colors=[205, 200, 196, 255])
-    ext = verts.max(0) - verts.min(0); assert ext.max() <= 2048, ext
-    return m, ext.round().tolist()
+            ring.append(path[i] + rad[i] * w * (math.cos(a) * n1 + math.sin(a) * n2))
+        rings.append(ring)
+    rings = np.array(rings)
+    piezas = []
+    for nombre, a, b in (("Fumarola_A", 0, 34), ("Fumarola_B", 33, 60)):
+        R = rings[a:b]; n = len(R); verts = R.reshape(-1, 3); faces = []
+        for i in range(n - 1):
+            for j in range(k):
+                p, q = i * k + j, i * k + (j + 1) % k
+                faces += [[p, p + k, q], [q, p + k, q + k]]
+        m = trimesh.Trimesh(verts * M, np.array(faces), process=False)
+        m.visual = trimesh.visual.ColorVisuals(m, face_colors=[205, 200, 196, 255])
+        ext = verts.max(0) - verts.min(0); assert ext.max() <= 2048, ext
+        piezas.append((nombre, m, len(faces), ext.round().tolist()))
+    return piezas
 
-HP, RP = 1100.0, 2000.0
-X, Z, h = popo(141, RP, HP)
+HP, RP = 2000.0, 3500.0
+X, Z, h = popo(151, RP, HP)
 imgP = textura(h, HP, 0.64, "popo", 11)
-HI = 950.0
-X2, Z2, h2 = izta(141, 4300.0, 2300.0, HI)
+HI = 1700.0
+X2, Z2, h2 = izta(161, 7200.0, 3900.0, HI)
 imgI = textura(h2, HI, 0.70, "izta", 12)
 info = {}
 for nombre, Xs, Zs, hs, img in (("Popocatepetl", X, Z, h, imgP), ("Iztaccihuatl", X2, Z2, h2, imgI)):
@@ -122,9 +128,9 @@ for nombre, Xs, Zs, hs, img in (("Popocatepetl", X, Z, h, imgP), ("Iztaccihuatl"
     for nm, m, nf, ext in piezas:
         sc.add_geometry(m, node_name=nm, geom_name=nm)
     if nombre == "Popocatepetl":
-        fm, ext = fumarola(HP)
-        sc.add_geometry(fm, node_name="Fumarola", geom_name="Fumarola")
-        piezas.append(("Fumarola", fm, len(fm.faces), ext))
+        for nm, fm, nf, ext in fumarola(HP):
+            sc.add_geometry(fm, node_name=nm, geom_name=nm)
+            piezas.append((nm, fm, nf, ext))
     sc.export(f"{OUT}/{nombre}.glb")
     info[nombre] = [(p[0], p[2], p[3]) for p in piezas]
     print(nombre, "piezas", len(piezas), "tris", sum(p[2] for p in piezas), "max por pieza", max(p[2] for p in piezas))

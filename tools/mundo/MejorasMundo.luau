@@ -1359,16 +1359,20 @@ end
 -- Toma los modelos importados (Popocatepetl.glb / Iztaccihuatl.glb, en Workspace o
 -- ServerStorage), los pone en Workspace.Volcanes sin colisión ni sombras y siempre cargados
 -- (aunque haya StreamingEnabled). Este = +X, sur = +Z. Escala y lugar se ajustan con opciones.
+-- El glb ya viene en studs (el importador lee 1 unidad = 1 stud) y cada pieza mide menos de
+-- 2048 (límite de MeshPart): no escalar a más de 1.1 o Roblox aplasta las piezas.
 local VOLCANES = {
 	-- x, z = centro de la base; giro = grados alrededor de Y
-	Popocatepetl = { x = 9000, z = 6000, giro = 0 },
-	Iztaccihuatl = { x = 10100, z = 2900, giro = 0 },
+	Popocatepetl = { x = 6800, z = 4900, giro = 0 },
+	Iztaccihuatl = { x = 7800, z = 1000, giro = 0 },
 }
 
 local function buscarModelo(nombre: string): Model?
 	for _, lugar in { workspace, game:GetService("ServerStorage") } do
 		for _, d in lugar:GetDescendants() do
-			if d:IsA("Model") and d.Name == nombre and d:FindFirstChildWhichIsA("MeshPart", true) then
+			-- el importado puede llamarse Popocatepetl o Popocatepetl_v2 (el último gana)
+			if d:IsA("Model") and string.sub(d.Name, 1, #nombre) == nombre and d.Parent ~= workspace:FindFirstChild("Volcanes")
+				and d:FindFirstChildWhichIsA("MeshPart", true) then
 				return d
 			end
 		end
@@ -1392,11 +1396,20 @@ function M.Volcanes(opciones)
 		end
 		local resumen = {}
 		for nombre, d in VOLCANES do
-			local m = carpeta:FindFirstChild(nombre) or buscarModelo(nombre)
+			-- un importado nuevo reemplaza al que ya estaba en Workspace.Volcanes
+			local nuevo = buscarModelo(nombre)
+			local m = nuevo or carpeta:FindFirstChild(nombre)
 			if not m then
 				table.insert(resumen, nombre .. " NO encontrado")
 				continue
 			end
+			if nuevo then
+				local viejo = carpeta:FindFirstChild(nombre)
+				if viejo then
+					viejo:Destroy()
+				end
+			end
+			m.Name = nombre
 			m.Parent = carpeta
 			if escala ~= 1 then
 				m:ScaleTo(m:GetScale() * escala)
@@ -1411,7 +1424,7 @@ function M.Volcanes(opciones)
 					p.CastShadow = false
 					p.Locked = true
 					partes += 1
-					if p.Name == "Fumarola" then
+					if string.find(p.Name, "Fumarola") or (p.Parent and string.find(p.Parent.Name, "Fumarola")) then
 						p.Material = Enum.Material.SmoothPlastic
 						p.Color = Color3.fromRGB(206, 201, 196)
 						p.Transparency = 0.35
@@ -1431,8 +1444,8 @@ function M.Volcanes(opciones)
 			local ref = cf
 			local refSize = size
 			local faldas = {}
-			for _, p in m:GetChildren() do
-				if p:IsA("BasePart") and p.Name ~= "Fumarola" then
+			for _, p in m:GetDescendants() do
+				if p:IsA("BasePart") and not string.find(p:GetFullName(), "Fumarola") then
 					table.insert(faldas, p)
 				end
 			end

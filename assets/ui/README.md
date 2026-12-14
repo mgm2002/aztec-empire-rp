@@ -13,7 +13,7 @@ esté vacío, esa pieza se dibuja por código.
 | barras_imperio_medallon.png | Barras del imperio contraídas (medallón con plumas para reabrirlas) | Assets.EmpireBarsTab |
 | barra_objetos_6.png | Barra de objetos en celular (decisión de Max) | Assets.Hotbar6 |
 | barra_objetos_8.png | Barra de objetos en computadora (decisión de Max) | Assets.Hotbar8 |
-| ventana.png | Ventana con plumas en las 4 esquinas | Para tienda, mapa, etc. |
+| ventana.png | Ventana con plumas en las 4 esquinas | Menú de casas (Assets.Window, falta subirla); luego tienda, mapa, etc. |
 | ventana_plumas_izq.png | Ventana con plumas a la izquierda | Tabla de jugadores, Assets.Leaderboard |
 | pergamino.png | Pergamino con botón de cerrar: historia de los dioses junto a los ídolos (y luego decretos, diálogos) | Assets.Scroll (83056824339894) |
 | rotulo.png | Aviso de interacción "[E] Hablar con ..." | En uso (Assets.ActionPrompt) |

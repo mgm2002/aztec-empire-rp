@@ -68,7 +68,8 @@ end
 
 local function tick()
 	local hours = Clock.GetHours()
-	Lighting.ClockTime = hours
+	-- Igual que en los clientes (SkyController): el sol va por pasos.
+	Lighting.ClockTime = Clock.GetSunHours()
 
 	local lights = Clock.AreLightsOnAt(hours)
 	if lights ~= lastLights then

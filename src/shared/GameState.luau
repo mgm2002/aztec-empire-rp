@@ -14,7 +14,8 @@ local GameState = {}
 
 GameState.Defaults = {
 	Wage = Config.Economy.Wage.Default, -- salario cada 30 s
-	Tax = Config.Economy.Tax.Default, -- tributo de 0 a 0.95
+	Tax = Config.Economy.Tax.Default, -- tributo de 0 a 1
+	TributeRecent = 0, -- tributo que cobró el Emperador en los últimos 10 min
 	PriceIndex = 1, -- índice de precios (inflación)
 	EmperorUserId = 0, -- 0 = nadie en el trono
 	GodsJoy = 80, -- Felicidad de los Dioses, de 0 a 100
@@ -26,6 +27,19 @@ GameState.Defaults = {
 	Weather = "Despejado", -- clima actual (Config.Weather.Looks)
 	WeatherDay = "Despejado", -- tipo de día que eligió el servidor al amanecer
 	Quake = false, -- true mientras tiembla
+	-- Existencias del Granero en porciones procesadas (las escribe GraneroService).
+	GraneroMaiz = 0,
+	GraneroFrijol = 0,
+	GraneroCalabaza = 0,
+	GraneroChile = 0,
+	GraneroChia = 0,
+	-- Costales que el Granero compró y aún no se muelen.
+	GraneroCrudoMaiz = 0,
+	GraneroCrudoFrijol = 0,
+	GraneroCrudoCalabaza = 0,
+	GraneroCrudoChile = 0,
+	GraneroCrudoChia = 0,
+	GraneroEncargado = "", -- nombre del Encargado del Granero ("" = nadie)
 }
 
 local FOLDER_NAME = "GameState"

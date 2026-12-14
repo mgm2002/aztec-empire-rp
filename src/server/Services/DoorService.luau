@@ -4,19 +4,27 @@
 -- Con [E] la puerta se abre o se cierra al instante (sin animación): las
 -- hojas saltan a su posición guardada en PivotAbierta / PivotCerrada.
 --   * Dueño (atributo OwnerUserId de la casa): abre y cierra desde los 2 lados.
---   * Casa sin dueño: abierta y cualquiera la usa (hasta que exista la pieza G).
+--   * Casa sin dueño: abierta; su [E] abre el menú de casas (HouseController).
+--   * Con llave o con la casa "abierta para todos" (HouseService) también abren.
 --   * Quien está adentro puede abrir para salir.
 --   * Los demás, desde afuera y con la puerta cerrada, tocan la puerta: suena
 --     y al dueño le llega el aviso.
 --   * Se abre y se cierra aunque haya alguien en la entrada (decisión de Max).
+--   * Puertas de un solo rol (Config.Doors.OnlyRoleByName, atributo SoloRol):
+--     solo ese rol las abre y las cierra; empiezan abiertas.
 --
 -- Para probar en Studio (chat):
 --   /dueno          te hace dueño de la casa más cercana (se cierra su puerta)
 --   /dueno 1        pone de dueño a otro UserId (para probar tocar y la tranca)
 --   /dueno quitar   la deja sin dueño (se abre)
+--
+-- Solo se atienden las puertas que están dentro de Workspace. Las casas
+-- plantilla guardadas en ServerStorage se ignoran; sus copias se preparan al
+-- entrar al mundo (aunque se muevan o giren después: ver followHouse).
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
+local Workspace = game:GetService("Workspace")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -31,6 +39,11 @@ local DoorService = {}
 local lastUse: { [Instance]: number } = {}
 local lastKnock: { [Instance]: number } = {}
 local watchedHouses: { [Instance]: RBXScriptConnection } = {}
+local readyDoors: { [Instance]: RBXScriptConnection } = {}
+
+local function inWorld(instance: Instance): boolean
+	return instance:IsDescendantOf(Workspace)
+end
 
 local function rootOf(player: Player): BasePart?
 	local character = player.Character
@@ -64,7 +77,12 @@ local function playSound(door: Instance, name: string, soundId: string)
 	end
 end
 
+local followHouse: (door: Instance) -> ()
+
 function DoorService.SetOpen(door: Instance, open: boolean, silent: boolean?)
+	-- Por si la casa se movió después de prepararla (p. ej. una copia que se
+	-- metió al mundo y luego se giró hacia su canal).
+	followHouse(door)
 	for _, leafName in { "Hoja_I", "Hoja_D" } do
 		local leaf = door:FindFirstChild(leafName)
 		if leaf and leaf:IsA("Model") then
@@ -95,9 +113,19 @@ local function onTriggered(door: Instance, player: Player)
 		return
 	end
 
+	-- Casa libre: su [E] abre el menú de casas en el cliente (HouseController).
+	if DoorRules.IsForSale(door) then
+		return
+	end
+
 	local now = os.clock()
 	local open = DoorRules.IsOpen(door)
-	if DoorRules.CanUse(door, player.UserId, root.Position) then
+	local roleId = DoorRules.RoleIdOf(player)
+	if DoorRules.OnlyRole(door) and not DoorRules.CanUse(door, player.UserId, root.Position, roleId) then
+		Net.Fire(player, "Notify", "DOOR_ONLY_EMPEROR")
+		return
+	end
+	if DoorRules.CanUse(door, player.UserId, root.Position, roleId) then
 		if now - (lastUse[door] or 0) < DoorsConfig.Cooldown then
 			return
 		end
@@ -128,7 +156,7 @@ end
 -- posiciones guardadas (PivotAbierta/PivotCerrada, Interior) quedaron en el
 -- lugar viejo. Se recalculan con la parte "Colision" de cada hoja, que sí se
 -- movió junto con la casa.
-local function followHouse(door: Instance)
+function followHouse(door: Instance)
 	local open = DoorRules.IsOpen(door)
 	local moved: CFrame? = nil
 	for _, leafName in { "Hoja_I", "Hoja_D" } do
@@ -163,7 +191,15 @@ local function followHouse(door: Instance)
 end
 
 local function setupDoor(door: Instance)
+	-- Plantillas en ServerStorage: no se tocan. Una puerta ya lista no se repite.
+	if readyDoors[door] or not inWorld(door) then
+		return
+	end
 	followHouse(door)
+	local onlyRole = DoorsConfig.OnlyRoleByName[door.Name]
+	if onlyRole and not DoorRules.OnlyRole(door) then
+		door:SetAttribute("SoloRol", onlyRole)
+	end
 	local aviso = door:FindFirstChild("Aviso")
 	local prompt = aviso and aviso:FindFirstChildOfClass("ProximityPrompt")
 	if not prompt then
@@ -172,7 +208,7 @@ local function setupDoor(door: Instance)
 	end
 	prompt.MaxActivationDistance = DoorsConfig.MaxDistance
 	prompt.HoldDuration = 0
-	prompt.Triggered:Connect(function(player)
+	readyDoors[door] = prompt.Triggered:Connect(function(player)
 		onTriggered(door, player)
 	end)
 
@@ -194,7 +230,7 @@ local function nearestDoor(position: Vector3, maxDistance: number): Instance?
 	local bestDistance = maxDistance
 	for _, door in CollectionService:GetTagged(Tags.HouseDoor) do
 		local aviso = door:FindFirstChild("Aviso")
-		if aviso and aviso:IsA("BasePart") then
+		if aviso and aviso:IsA("BasePart") and inWorld(door) then
 			local distance = (aviso.Position - position).Magnitude
 			if distance < bestDistance then
 				best = door
@@ -230,6 +266,22 @@ function DoorService.Start()
 		task.spawn(setupDoor, door)
 	end
 	CollectionService:GetInstanceAddedSignal(Tags.HouseDoor):Connect(setupDoor)
+	-- Una casa que ya existía fuera del mundo (ServerStorage) y se mueve a
+	-- Workspace no vuelve a disparar la señal de la etiqueta.
+	Workspace.DescendantAdded:Connect(function(instance)
+		if CollectionService:HasTag(instance, Tags.HouseDoor) then
+			setupDoor(instance)
+		end
+	end)
+	CollectionService:GetInstanceRemovedSignal(Tags.HouseDoor):Connect(function(door)
+		local connection = readyDoors[door]
+		if connection then
+			connection:Disconnect()
+			readyDoors[door] = nil
+		end
+		lastUse[door] = nil
+		lastKnock[door] = nil
+	end)
 
 	if RunService:IsStudio() then
 		local function hook(player: Player)
@@ -242,7 +294,11 @@ function DoorService.Start()
 			hook(player)
 		end
 	end
-	print(`[Puertas] {#CollectionService:GetTagged(Tags.HouseDoor)} puertas de casa listas`)
+	local count = 0
+	for _ in readyDoors do
+		count += 1
+	end
+	print(`[Puertas] {count} puertas de casa listas`)
 end
 
 return DoorService

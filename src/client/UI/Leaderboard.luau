@@ -216,9 +216,14 @@ function Leaderboard.new(): Leaderboard
 			table.insert(shown, row)
 		end
 		for _, role in Config.Roles.List do
-			-- Todos los roles aparecen aunque no tengan jugadores (pedido de Max).
-			add(newRoleRow(role))
+			-- Todos los roles que ya salieron aparecen aunque no tengan jugadores
+			-- (pedido de Max). Los apagados (Config.Features) solo si alguien
+			-- está en ellos (pruebas con /rol en Studio).
 			local members = groups[role]
+			if not role.Enabled and not members then
+				continue
+			end
+			add(newRoleRow(role))
 			if members then
 				table.sort(members, function(a, b)
 					return a.DisplayName:lower() < b.DisplayName:lower()

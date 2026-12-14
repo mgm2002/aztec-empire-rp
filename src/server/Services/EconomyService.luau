@@ -2,13 +2,13 @@
 -- EconomyService: salario, tributo e índice de precios (ver Config.Economy).
 --
 -- Reglas de Max:
---   * Cada 30 s el Emperador paga el salario (0 a 25 cacao) de su bolsillo
+--   * Cada 30 s el Emperador paga el salario (0 a 100 cacao) de su bolsillo
 --     a todos, menos a sí mismo y a los presos (Criminals).
 --   * Si no le alcanza, paga a quien pueda; los demás reciben un aviso.
 --   * Sin Emperador (no debería pasar), el tesoro del imperio paga el
 --     salario normal y el salario y el tributo vuelven a sus valores normales.
 --   * Solo el Emperador cambia el salario y el tributo (remote
---     EmperorCommand: "SetWage", número / "SetTax", 0 a 0.95). El servidor
+--     EmperorCommand: "SetWage", número / "SetTax", 0 a 1). El servidor
 --     revisa los números antes de aceptarlos.
 --
 -- API para otros sistemas:
@@ -28,10 +28,16 @@ local Net = require(script.Parent.Parent.Util.Net)
 local DataService = require(script.Parent.DataService)
 
 local Economy = Config.Economy
+local Signal = require(Shared.Util.Signal)
 
 local EconomyService = {
 	Priority = 40,
+	-- Se dispara cuando el Emperador usa su panel (cuenta como actividad).
+	EmperorActive = Signal.new(),
 }
+
+-- Tributo cobrado por el Emperador: { tiempo, cantidad } de los últimos minutos.
+local tributeLog: { { at: number, amount: number } } = {}
 
 local EMPEROR_TEAM = Config.Roles.ById.Emperor.Team
 local CRIMINAL_TEAM = Config.Roles.ById.Criminal.Team
@@ -85,6 +91,7 @@ function EconomyService.ApplyTax(seller: Player, gross: number): (number, number
 		return whole, 0
 	end
 	DataService.AddCacao(emperor, tax, "Tributo")
+	table.insert(tributeLog, { at = os.clock(), amount = tax })
 	return whole - tax, tax
 end
 
@@ -134,11 +141,16 @@ end
 
 -- Publica quién es el Emperador (GameState.EmperorUserId: ApprovalService
 -- borra los votos cuando cambia). Sin Emperador, salario y tributo vuelven
--- a sus valores normales. Cuando exista la sucesión (pieza C) será ella
--- quien escriba EmperorUserId.
+-- a sus valores normales. El tributo cobrado se cuenta de nuevo para cada
+-- Emperador. Quién sube al trono lo decide SuccessionService.
 local function checkEmperor(leaving: Player?)
 	local emperor = EconomyService.GetEmperor(leaving)
-	GameState.Set("EmperorUserId", if emperor then emperor.UserId else 0)
+	local userId = if emperor then emperor.UserId else 0
+	if userId ~= GameState.Get("EmperorUserId") then
+		table.clear(tributeLog)
+		GameState.Set("TributeRecent", 0)
+	end
+	GameState.Set("EmperorUserId", userId)
 	if not emperor then
 		GameState.Set("Wage", Economy.Wage.Default)
 		GameState.Set("Tax", Economy.Tax.Default)
@@ -151,8 +163,10 @@ local function onEmperorCommand(player: Player, command: any, value: any)
 	end
 	if command == "SetWage" and isValidNumber(value) then
 		EconomyService.SetWage(value)
+		EconomyService.EmperorActive:Fire(player)
 	elseif command == "SetTax" and isValidNumber(value) then
 		EconomyService.SetTax(value)
+		EconomyService.EmperorActive:Fire(player)
 	end
 	-- Los demás comandos del Emperador (nombrar, decretos) los atiende su propio servicio.
 end
@@ -175,11 +189,29 @@ function EconomyService.Start()
 		checkEmperor(player)
 	end)
 
-	-- Índice de precios: se acerca poco a poco a 1 + Factor × salario.
+	-- Tributo de los últimos minutos (lo lee el panel del Emperador).
+	task.spawn(function()
+		while true do
+			task.wait(5)
+			local since = os.clock() - Economy.TributeWindowSeconds
+			local total = 0
+			for index = #tributeLog, 1, -1 do
+				local entry = tributeLog[index]
+				if entry.at < since then
+					table.remove(tributeLog, index)
+				else
+					total += entry.amount
+				end
+			end
+			GameState.Set("TributeRecent", total)
+		end
+	end)
+
+	-- Índice de precios: se acerca poco a poco al objetivo del salario y el tributo.
 	task.spawn(function()
 		while true do
 			task.wait(Economy.Inflation.IntervalSeconds)
-			local target = 1 + Economy.Inflation.Factor * GameState.Get("Wage")
+			local target = Economy.InflationTarget(GameState.Get("Wage"), GameState.Get("Tax"))
 			local index = GameState.Get("PriceIndex")
 			index += (target - index) * Economy.Inflation.Smoothing
 			GameState.Set("PriceIndex", math.floor(index * 1000 + 0.5) / 1000)
