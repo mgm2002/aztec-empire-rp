@@ -85,6 +85,19 @@ Reglas:
 - Nada de texto escrito en el código: va en `Strings.luau` con una clave.
 - El mapa se encuentra por etiquetas (`Tags.luau`), no por nombres.
 
+### Datos guardados: el cacao y lo comprado con Robux nunca se pierden
+
+Lo demás (inventario, necesidades, rol) se pierde al morir o salir, a propósito.
+Para que una actualización nunca borre cacao ni compras:
+
+1. **Nunca** cambiar `Config.Data.StoreName` (`PlayerData_v1`) ni la clave `Player_<UserId>`. Cambiarlas deja a todos en cero.
+2. **Nunca** borrar ni renombrar un campo del `TEMPLATE` de `DataService` (el servidor se niega a arrancar si falta uno protegido). Agregar campos nuevos sí se puede.
+3. Si algo guardado debe cambiar de forma, se agrega un paso en `src/server/Util/DataMigrations.luau` y se sube `TEMPLATE.Version`.
+4. Las compras con Robux pasan solo por `PurchaseService` (único `ProcessReceipt`). Los Id van en `Config/Monetization.luau`; un producto que ya no se vende se marca `Retired = true`, no se borra, y su nombre nunca cambia.
+5. Los gamepasses no se guardan: Roblox dice quién los tiene (`PurchaseService.HasPass`). El perfil solo guarda un respaldo por si Roblox no contesta.
+6. Antes de publicar cambios a esos archivos, correr `tools/pruebas-datos/` (ver su README).
+7. Al publicar, usar **Migrar a la última actualización** (no "Cerrar todos los servidores" a la fuerza): ProfileStore guarda a todos al cerrar cada servidor.
+
 ## Cómo probar en Studio
 
 1. Conecta Rojo (arriba) y pulsa **Prueba > Jugar**.
@@ -98,6 +111,7 @@ Reglas:
 
 Rojo no sincroniza esta carpeta; nada de aquí entra al juego por sí solo.
 
+- `tools/pruebas-datos/`: pruebas sin Studio del guardado de cacao y de las compras con Robux.
 - `tools/terrain/`: generador del terreno de Tenochtitlan (heightmap y colormap a un ModuleScript que se corre una vez desde la barra de comandos de Studio). Sirve para rehacer o ajustar el terreno; los pasos están en su README.
 
 Los edificios, casas y árboles se modelan en Blender y se acomodan a mano en el lugar de Studio (`MALLAS.rbxl`), no se generan por código.
