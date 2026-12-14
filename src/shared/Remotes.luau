@@ -20,6 +20,7 @@ Remotes.Names = {
 	EmperorCommand = "cliente → servidor: salario, tributo, nombrar, decreto (solo el Emperador)",
 	Notify = "servidor → cliente: aviso o decreto en pantalla",
 	PromptRequest = "servidor → cliente: mostrar una solicitud con Aceptar y Rechazar",
+	NeedGain = "servidor → cliente: letrero flotante \"+1% Alimentación\" cuando sube una necesidad",
 	NpcSync = "ambos: el cliente dice hello; el servidor manda tramos y viajes de los NPC de ambiente",
 }
 

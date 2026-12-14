@@ -27,6 +27,10 @@ return {
 	-- Barra angosta con esquinas turquesa y plumas: aviso de interacción
 	-- "[E] Hablar con el Sacerdote". Archivo: assets/ui/rotulo.png
 	ActionPrompt = "rbxassetid://81363201111159",
+	-- Pergamino con botón de cerrar: historia de cada dios junto a los
+	-- ídolos (UI/GodScroll). Archivo: assets/ui/pergamino.png
+	-- Vacío = panel de piedra dibujado por código.
+	Scroll = "rbxassetid://83056824339894",
 	-- Ventana de piedra con plumas en las 4 esquinas (assets/casas/Ventana_piedra.png,
 	-- 1024x1024, subida por Max el 13-dic): fondo del menú de casas y de otras
 	-- ventanas. Vacío = panel por código.
