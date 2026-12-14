@@ -11,10 +11,13 @@ TYPES = {"HatAttachment": "Hat", "HairAttachment": "Hair", "FaceCenterAttachment
 # Tocados y cascos subidos para que se vean los ojos (Max, 13-dic 7:25 PM; probado en Studio).
 LIFT = {"Tocado_Penacho": 0.25, "Tocado_Diadema": 0.25, "Casco_Aguila": 0.25, "Casco_Jaguar": 0.45,
         "Tocado_Quetzal": 0.25, "Tocado_Guardia": 0.25}
+# Piezas de mano adelantadas para que no queden dentro del brazo (probado en Studio, 13-dic 7:52 PM).
+AHEAD = {"Coa": 0.5, "Baston": 0.5, "Abanico": 0.558}
 rows = []
 for name, d in sorted(info.items()):
     x, y, z = d["offset_roblox"]
     y = round(y - LIFT.get(name, 0), 4)  # subir la pieza = bajar el punto de unión en la malla
+    z = round(z + AHEAD.get(name, 0), 4)  # adelantar la pieza = mover el punto de unión hacia atrás
     sx, sy, sz = d["size"]  # Blender (x, y, z) en studs -> Roblox (x, z, y)
     rows.append(f'\t{{ "{name}", "{d["attachment"]}", Vector3.new({x}, {y}, {z}), "{TYPES.get(d["attachment"], "Unknown")}", Vector3.new({sx}, {sz}, {sy}) }},')
 lua = f'''-- HacerAccesorios.lua: convierte las mallas importadas de la vestimenta en Accessory.

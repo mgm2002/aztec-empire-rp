@@ -6,9 +6,9 @@
 local SOLO_LISTAR = true
 
 local PIEZAS = { -- nombre, punto de unión, posición del punto respecto al centro de la malla (studs), tipo, tamaño (studs)
-	{ "Abanico", "LeftGripAttachment", Vector3.new(-0.0, -0.6658, 0.0917), "Unknown", Vector3.new(1.736, 1.612, 0.203) },
+	{ "Abanico", "LeftGripAttachment", Vector3.new(-0.0, -0.6658, 0.6497), "Unknown", Vector3.new(1.736, 1.612, 0.203) },
 	{ "Bandera_General", "BodyBackAttachment", Vector3.new(-0.0, -2.1248, -0.1085), "Back", Vector3.new(3.099, 5.05, 0.287) },
-	{ "Baston", "RightGripAttachment", Vector3.new(-0.0, -0.655, 0.05), "Unknown", Vector3.new(0.32, 4.71, 0.282) },
+	{ "Baston", "RightGripAttachment", Vector3.new(-0.0, -0.655, 0.55), "Unknown", Vector3.new(0.32, 4.71, 0.282) },
 	{ "Bolsa_Copal", "LeftGripAttachment", Vector3.new(-0.0, 0.4675, 0.05), "Unknown", Vector3.new(0.19, 1.185, 0.52) },
 	{ "Bulto", "BodyBackAttachment", Vector3.new(-0.0, -0.0499, 0.1105), "Back", Vector3.new(1.507, 1.8, 2.038) },
 	{ "Cacaxtli_Mecapal", "BodyBackAttachment", Vector3.new(-0.0, 0.1175, 0.125), "Back", Vector3.new(1.48, 3.665, 2.23) },
@@ -20,7 +20,7 @@ local PIEZAS = { -- nombre, punto de unión, posición del punto respecto al cen
 	{ "Capa_Sabio", "BodyBackAttachment", Vector3.new(-0.0, 0.345, 0.3455), "Back", Vector3.new(2.642, 2.55, 1.379) },
 	{ "Casco_Aguila", "HatAttachment", Vector3.new(-0.0, 0.0622, 0.1143), "Hat", Vector3.new(1.6, 2.026, 2.181) },
 	{ "Casco_Jaguar", "HatAttachment", Vector3.new(-0.0, 0.1077, 0.2248), "Hat", Vector3.new(1.6, 1.565, 2.05) },
-	{ "Coa", "RightGripAttachment", Vector3.new(-0.0, -0.26, 0.05), "Unknown", Vector3.new(0.42, 3.96, 0.16) },
+	{ "Coa", "RightGripAttachment", Vector3.new(-0.0, -0.26, 0.55), "Unknown", Vector3.new(0.42, 3.96, 0.16) },
 	{ "Codice", "LeftGripAttachment", Vector3.new(0.12, -0.3025, 0.15), "Unknown", Vector3.new(0.48, 0.505, 0.6) },
 	{ "Collar_Jade", "NeckAttachment", Vector3.new(0.0, 0.5125, 0.1068), "Neck", Vector3.new(1.526, 1.215, 1.136) },
 	{ "Collar_Oro", "NeckAttachment", Vector3.new(-0.0065, 0.395, 0.1065), "Neck", Vector3.new(1.531, 0.99, 1.147) },
