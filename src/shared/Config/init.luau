@@ -9,6 +9,7 @@
 --   Config.Weather  clima del Valle de México
 --   Config.Lighting luz por hora del día, agua del lago y fuegos
 --   Config.Agriculture cultivos, objetos del inventario y Granero
+--   Config.Npcs     gente de ambiente que camina (cuánta, por dónde y a qué hora)
 -- Cambiar números aquí no requiere tocar el código de los sistemas.
 
 local Config = {
@@ -41,6 +42,7 @@ local Config = {
 		ApprovalVote = { Max = 4, Window = 1 },
 		RequestAction = { Max = 12, Window = 1 },
 		RespondRequest = { Max = 6, Window = 1 },
+		NpcSync = { Max = 2, Window = 10 }, -- el cliente solo saluda al entrar
 	},
 
 	-- Aprobación del Emperador: cada jugador mueve su voto con - y + en
@@ -57,6 +59,7 @@ local Config = {
 	Lighting = require(script.Lighting),
 	Agriculture = require(script.Agriculture),
 	Houses = require(script.Houses),
+	Npcs = require(script.Npcs),
 }
 
 return Config
