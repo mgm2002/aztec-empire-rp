@@ -16,7 +16,9 @@
 --         (por ejemplo un letrero de "Próximamente" o un jardín provisional)
 --         solo está mientras esté apagado;
 --       - lo de la tabla World de abajo (casas por CasaId) se quita y, si se
---         pide, en su lugar se planta un jardín.
+--         pide, en su lugar se planta un jardín;
+--       - los lugares de la tabla Closed se tapan con una pared invisible y un
+--         letrero de "Próximamente".
 --     El lugar guardado (MALLAS) NO cambia: al prender el interruptor todo
 --     vuelve a aparecer tal cual.
 --
@@ -33,6 +35,26 @@ local Features: { [string]: boolean } = {
 	MilitiaGeneral = false,
 	-- Viernes 15 ene (+ pase de Robux)
 	EliteCitizens = false,
+}
+
+export type ClosedPlace = {
+	Name: string,
+	Min: Vector3, -- caja (en studs del mundo) que se tapa con una pared invisible
+	Max: Vector3,
+	Out: Vector3, -- hacia afuera: ahí va el letrero de "Próximamente"
+}
+
+-- Lugares cerrados con pared invisible y letrero de "Próximamente" mientras
+-- el interruptor esté apagado.
+local Closed: { [string]: { ClosedPlace } } = {
+	-- Max 13-dic: la Casa de Jaguar (cuartel) se cierra con letrero. La prisión
+	-- está adentro, así que abre con el crimen (vie 1 ene). Los 3 pórticos son
+	-- las entradas (plano 10_casa_jaguar_usos_roleplay, v3 de 50 cm; piso Y 63.3).
+	Crime = {
+		{ Name = "Casa de Jaguar: pórtico principal", Min = Vector3.new(1510.4, 60, 758.4), Max = Vector3.new(1573.1, 88, 776.7), Out = Vector3.new(0, 0, -1) },
+		{ Name = "Casa de Jaguar: pórtico de patrullas", Min = Vector3.new(1379.7, 60, 758.4), Max = Vector3.new(1484.3, 88, 776.7), Out = Vector3.new(0, 0, -1) },
+		{ Name = "Casa de Jaguar: pórtico poniente", Min = Vector3.new(1327.4, 60, 800.2), Max = Vector3.new(1345.7, 88, 894.3), Out = Vector3.new(-1, 0, 0) },
+	},
 }
 
 export type WorldRule = {
@@ -63,6 +85,7 @@ end
 return {
 	Flags = Features,
 	World = World,
+	Closed = Closed,
 	-- true si el interruptor está prendido (sin nombre = siempre prendido).
 	IsOn = isOn,
 	-- Etiquetas para piezas del mapa (con el atributo Funcion).

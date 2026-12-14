@@ -22,6 +22,9 @@ local es: { [string]: string } = {
 	ROLE_PEASANT = "Campesinos",
 	ROLE_CRIMINAL = "Criminales",
 
+	-- Letrero de los lugares cerrados hasta su actualización (Config.Features.Closed)
+	COMING_SOON = "Próximamente",
+
 	-- Cacao y datos
 	CACAO = "Cacao",
 	CACAO_GAINED = "+{amount} cacao",

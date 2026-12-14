@@ -11,6 +11,8 @@
 --     y, con Gardens = true, se vuelven jardín: pasto, caminos de losa,
 --     estanque con agua de Terrain, árboles y plantas de
 --     ServerStorage.Flora_Plantillas (las mismas de las chinampas).
+--   * Config.Features.Closed: lugares que se tapan con una pared invisible y
+--     un letrero de "Próximamente" (Workspace.Cerrado_Proximamente).
 --
 -- Solo cambia la copia del mapa que usa el servidor: el lugar guardado no
 -- cambia. Al prender el interruptor y publicar, todo vuelve como estaba.
@@ -22,6 +24,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
+local Strings = require(Shared.Strings)
 local Features = Config.Features
 
 local FeatureWorldService = {
@@ -526,6 +529,115 @@ local function buildGarden(plan: GardenPlan, root: Folder)
 	print(`[Funciones] Jardín {plan.name}: {count} árboles y plantas, estanque {if pondRect then "sí" else "no"}`)
 end
 
+---------------------------------------------------------------- cerrados
+
+local SIGN_WOOD = Color3.fromRGB(105, 70, 42)
+local SIGN_PAPER = Color3.fromRGB(238, 226, 198)
+local SIGN_INK = Color3.fromRGB(60, 30, 18)
+local SIGN_RED = Color3.fromRGB(150, 45, 35)
+
+local function signPart(name: string, cf: CFrame, size: Vector3, color: Color3, parent: Instance): Part
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Anchored = true
+	part.Material = Enum.Material.Wood
+	part.Color = color
+	part.TopSurface = Enum.SurfaceType.Smooth
+	part.BottomSurface = Enum.SurfaceType.Smooth
+	part.Size = size
+	part.CFrame = cf
+	part.Parent = parent
+	return part
+end
+
+local function buildClosed(place: any, root: Folder)
+	local min, max, out = place.Min :: Vector3, place.Max :: Vector3, (place.Out :: Vector3).Unit
+	local folder = Instance.new("Folder")
+	folder.Name = place.Name
+	folder.Parent = root
+
+	-- Pared invisible que tapa toda la caja.
+	local wall = Instance.new("Part")
+	wall.Name = "Pared_Invisible"
+	wall.Anchored = true
+	wall.Transparency = 1
+	wall.CastShadow = false
+	wall.CanTouch = false
+	wall.Size = max - min
+	wall.CFrame = CFrame.new((min + max) / 2)
+	wall.Parent = folder
+
+	-- Letrero a 5 studs afuera del centro de la orilla de afuera, mirando hacia afuera.
+	local center = (min + max) / 2
+	local half = (max - min) / 2
+	local edge = center + Vector3.new(out.X * (half.X + 5), 0, out.Z * (half.Z + 5))
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { folder }
+	params.RespectCanCollide = true
+	local hit = Workspace:Raycast(Vector3.new(edge.X, max.Y, edge.Z), Vector3.new(0, -(max.Y - min.Y) - 20, 0), params)
+	local floorY = if hit then hit.Position.Y else min.Y + 3
+	local base = CFrame.lookAt(Vector3.new(edge.X, floorY, edge.Z), Vector3.new(edge.X, floorY, edge.Z) + out)
+	for _, side in { -1, 1 } do
+		signPart("Poste", base * CFrame.new(side * 6, 4.5, 0), Vector3.new(0.8, 9, 0.8), SIGN_WOOD, folder)
+	end
+	local board = signPart("Letrero", base * CFrame.new(0, 7, 0), Vector3.new(14, 4.2, 0.5), SIGN_WOOD, folder)
+	local gui = Instance.new("SurfaceGui")
+	gui.Name = "Texto"
+	gui.Face = Enum.NormalId.Front
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 40
+	gui.LightInfluence = 0.6
+	gui.MaxDistance = 150
+	gui.Parent = board
+	local paper = Instance.new("Frame")
+	paper.Size = UDim2.new(1, -24, 1, -24)
+	paper.Position = UDim2.fromOffset(12, 12)
+	paper.BackgroundColor3 = SIGN_PAPER
+	paper.BorderSizePixel = 0
+	paper.Parent = gui
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = SIGN_RED
+	stroke.Thickness = 6
+	stroke.Parent = paper
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency = 1
+	label.Size = UDim2.fromScale(1, 1)
+	label.Font = Enum.Font.Fantasy
+	label.TextScaled = true
+	label.TextColor3 = SIGN_INK
+	label.Text = Strings.Get("COMING_SOON")
+	label.Parent = paper
+	local padding = Instance.new("UIPadding")
+	padding.PaddingTop = UDim.new(0.15, 0)
+	padding.PaddingBottom = UDim.new(0.15, 0)
+	padding.PaddingLeft = UDim.new(0.06, 0)
+	padding.PaddingRight = UDim.new(0.06, 0)
+	padding.Parent = paper
+end
+
+local function closePlaces()
+	local root: Folder? = nil
+	for feature, places in Features.Closed do
+		if Features.IsOn(feature) then
+			continue
+		end
+		if not root then
+			local folder = Instance.new("Folder")
+			folder.Name = "Cerrado_Proximamente"
+			folder.Parent = Workspace
+			root = folder
+		end
+		for _, place in places do
+			local ok, err = pcall(buildClosed, place, root :: Folder)
+			if not ok then
+				warn(`[Funciones] Error al cerrar {place.Name}: {err}`)
+			end
+		end
+		print(`[Funciones] {feature} apagado: {#places} entradas cerradas con letrero de "Próximamente"`)
+	end
+end
+
 ---------------------------------------------------------------- ciclo
 
 function FeatureWorldService.Init()
@@ -538,6 +650,7 @@ function FeatureWorldService.Init()
 end
 
 function FeatureWorldService.Start()
+	closePlaces()
 	if #pending == 0 then
 		return
 	end
