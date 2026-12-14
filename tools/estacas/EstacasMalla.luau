@@ -13,14 +13,17 @@
 --   "deshacer"  -> borra las mallas y regresa los palos y muros como estaban
 --
 -- Qué hace en cada orilla:
---   * El muro de tablas (Part WoodPlanks) se QUEDA como caja de colisión, invisible.
+--   * El terreno hace un talud de ~2-4 studs en cada orilla: el tejido se pone al pie del
+--     talud (medido con rayos al terreno en cada orilla) y el muro de tablas se vuelve una
+--     tapa de pasto entre el pasto de la chinampa y el tejido (con colisión).
 --   * Los palos (Part Cylinder) se mueven a ServerStorage._Respaldo_Estacas.
 --   * Pone las mallas sin colisión en Workspace.TenochtitlanDetalles.EstacasMalla.
 -- No toca terreno, árboles ni embarcaderos.
 
 local ACCION = "ensayo"
 local RADIO_ENSAYO = 300
-local HACIA_AGUA_Z = 1 -- +Z de la malla importada mira al agua (Studio gira el glb 180°). Si sale al revés: "girar".
+local HACIA_AGUA_Z = -1 -- medido en Studio 14-dic: con el glb importado, -Z de la malla mira al agua. Si sale al revés: "girar".
+local TAPA = true -- tapa de pasto (el muro viejo) sobre el talud, entre el pasto y el tejido
 
 local SS = game:GetService("ServerStorage")
 local PASO = 7
@@ -71,8 +74,16 @@ if ACCION == "deshacer" then
 		local t = w:GetAttribute("_TranspOrig")
 		if t ~= nil then
 			w.Transparency = t
-			w:SetAttribute("_TranspOrig", nil)
-			w:SetAttribute("_EstacaHecha", nil)
+			if w:GetAttribute("_SizeOrig") then
+				w.Size = w:GetAttribute("_SizeOrig")
+				w.CFrame = w:GetAttribute("_CFOrig")
+				w.Material = Enum.Material[w:GetAttribute("_MatOrig")]
+				w.Color = w:GetAttribute("_ColorOrig")
+			end
+			w.CastShadow = true
+			for _, a in { "_TranspOrig", "_SizeOrig", "_CFOrig", "_MatOrig", "_ColorOrig", "_EstacaHecha", "_Talud" } do
+				w:SetAttribute(a, nil)
+			end
 			nw += 1
 		end
 	end
@@ -134,6 +145,29 @@ local function esAgua(p: Vector3): boolean
 	local r = workspace:Raycast(Vector3.new(p.X, NIVEL_AGUA + 30, p.Z), Vector3.new(0, -60, 0), soloT)
 	return r ~= nil and r.Material == Enum.Material.Water
 end
+local soloTierra = RaycastParams.new()
+soloTierra.FilterType = Enum.RaycastFilterType.Include
+soloTierra.FilterDescendantsInstances = { workspace.Terrain }
+soloTierra.IgnoreWater = true
+local function alturaTierra(p: Vector3): number
+	local r = workspace:Raycast(Vector3.new(p.X, NIVEL_AGUA + 30, p.Z), Vector3.new(0, -80, 0), soloTierra)
+	return r and r.Position.Y or -math.huge
+end
+-- distancia desde la orilla (línea del muro) hasta donde el talud ya está bajo el agua
+local function pieTalud(orilla0: Vector3, t: Vector3, o: Vector3, L: number): number
+	local ds = {}
+	for _, f in { -0.3, 0, 0.3 } do
+		local p0 = orilla0 + t * (L * f)
+		local d = 0
+		while d < 6 and alturaTierra(p0 + o * d) > NIVEL_AGUA + 0.3 do
+			d += 0.25
+		end
+		table.insert(ds, d)
+	end
+	table.sort(ds)
+	return ds[2]
+end
+local colorPasto = workspace.Terrain:GetMaterialColor(Enum.Material.LeafyGrass)
 
 -- ---------- recolectar muros y palos ----------
 local muros, palos = {}, {}
@@ -170,7 +204,26 @@ for _, p in palos do
 	table.insert(rejilla[k], p)
 end
 
-local hechos, mallas, movidos, dudas = 0, 0, 0, 0
+-- embarcaderos: en esa punta no se alarga el tejido (ahí está la escalera)
+local muelles = {}
+local emb = det:FindFirstChild("Embarcaderos")
+if emb then
+	for _, m in emb:GetChildren() do
+		if m:IsA("Model") then
+			table.insert(muelles, m:GetPivot().Position)
+		end
+	end
+end
+local function junto_a_muelle(p: Vector3): boolean
+	for _, q in muelles do
+		if (Vector3.new(p.X - q.X, 0, p.Z - q.Z)).Magnitude < 14 then
+			return true
+		end
+	end
+	return false
+end
+
+local hechos, mallas, movidos, dudas, sumaTalud = 0, 0, 0, 0, 0
 for i, w in muros do
 	if w:GetAttribute("_EstacaHecha") or not cerca(w.Position) then
 		continue
@@ -206,7 +259,14 @@ for i, w in muros do
 		o = suma >= 0 and n0 or -n0
 		dudas += 1
 	end
-	local orilla = Vector3.new(c.X, NIVEL_AGUA, c.Z) - o * 0.5 -- el muro está 0.5 hacia el agua
+	local orilla0 = Vector3.new(c.X, NIVEL_AGUA, c.Z) - o * 0.5 -- el muro está 0.5 hacia el agua
+	local talud = math.max(0, pieTalud(orilla0, t, o, L) - 0.5) -- el tejido (0.4-0.6 de la malla) cae al pie
+	-- en las esquinas el tejido se alarga lo mismo que se movió hacia el agua, para que se junten
+	local ea = junto_a_muelle(orilla0 - t * (L / 2)) and 0 or talud
+	local eb = junto_a_muelle(orilla0 + t * (L / 2)) and 0 or talud
+	local orilla = orilla0 + o * talud + t * ((eb - ea) / 2)
+	local Lw = L -- largo del muro (para palos y tapa)
+	L = L + ea + eb
 	-- módulos: estacas cada ~7 studs
 	local n = math.max(1, math.floor(L / PASO + 0.5))
 	local partes, r, alt = {}, n, 0
@@ -254,7 +314,7 @@ for i, w in muros do
 				for _, p in lista do
 					if p.Parent == estacas then
 						local d = p.Position - c
-						if math.abs(d:Dot(t)) <= L / 2 + 0.6 and math.abs(d:Dot(n0)) < 1.2 then
+						if math.abs(d:Dot(t)) <= Lw / 2 + 0.6 and math.abs(d:Dot(n0)) < 1.2 then
 							p.Parent = resp
 							movidos += 1
 						end
@@ -263,15 +323,40 @@ for i, w in muros do
 			end
 		end
 	end
-	-- el muro se queda como caja de colisión invisible
+	-- el muro se vuelve tapa de pasto sobre el talud (o caja invisible si TAPA = false)
 	w:SetAttribute("_TranspOrig", w.Transparency)
+	w:SetAttribute("_SizeOrig", w.Size)
+	w:SetAttribute("_CFOrig", w.CFrame)
+	w:SetAttribute("_MatOrig", w.Material.Name)
+	w:SetAttribute("_ColorOrig", w.Color)
+	w:SetAttribute("_Talud", talud)
 	w:SetAttribute("_EstacaHecha", true)
-	w.Transparency = 1
-	w.CastShadow = false
+	if TAPA then
+		local arriba = alturaTierra(orilla0 - o * 2)
+		if arriba < NIVEL_AGUA then
+			arriba = NIVEL_AGUA + 4
+		end
+		local d0, d1 = -1.5, talud + 0.3 -- de un poco adentro del pasto hasta detrás del tejido
+		local ancho = d1 - d0
+		local grueso = 0.8
+		local Lt = Lw + ea + eb
+		local centroTapa = orilla0 + o * ((d0 + d1) / 2) + t * ((eb - ea) / 2)
+			+ Vector3.new(0, arriba - NIVEL_AGUA - grueso / 2 + 0.05, 0)
+		w.Size = alongX and Vector3.new(Lt, grueso, ancho) or Vector3.new(ancho, grueso, Lt)
+		w.CFrame = CFrame.new(centroTapa)
+		w.Material = Enum.Material.LeafyGrass
+		w.Color = colorPasto
+		w.Transparency = 0
+		w.CastShadow = false
+	else
+		w.Transparency = 1
+		w.CastShadow = false
+	end
 	hechos += 1
+	sumaTalud += talud
 	if hechos % 40 == 0 then
 		task.wait()
 	end
 end
-print(string.format("[Estacas] %s: %d orillas, %d mallas, %d palos al respaldo, %d orillas sin agua clara (usé los palos)",
-	ACCION, hechos, mallas, movidos, dudas))
+print(string.format("[Estacas] %s: %d orillas, %d mallas, %d palos al respaldo, %d orillas sin agua clara (usé los palos), talud medio %.2f studs",
+	ACCION, hechos, mallas, movidos, dudas, hechos > 0 and sumaTalud / hechos or 0))
