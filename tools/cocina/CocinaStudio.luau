@@ -1,6 +1,8 @@
 -- Cocina y puestos de comida (Max, 14-dic). Barra de comandos de Studio.
 --
--- 1) Max importa (Importar 3D) Cocina_Objetos.glb, Puesto_Comida.glb y Nopalera.glb y Puesto_Chico.glb de cocina/v7 (1.3 veces más grandes); Cocina_Objetos.glb de cocina/v6 (trae Agua_Chia).
+-- 1) Max importa (Importar 3D) Puesto_Comida.glb y Puesto_Chico.glb de cocina/v7 (1.3 veces más grandes),
+--    Cocina_Objetos.glb de cocina/v6 (trae Agua_Chia) y Nopalera.glb de cocina/v3. Lo que no se importe
+--    se toma de la plantilla que ya esté en ServerStorage.Cocina.
 -- 2) _G.COCINA("armar")
 --      ServerStorage.Agricultura.Objetos  <- los platillos en la mano (Tortillas, Tamales, Atole, Calabaza_Guisada,
 --                                            Tacos_Frijol, Elote_Asado, Agua_Tuna, Caldo_Pescado, Tuna)
