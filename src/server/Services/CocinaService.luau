@@ -1,0 +1,536 @@
+--!strict
+-- CocinaService: cocinar en el fogón y vender en los puestos de comida
+-- (Max, 14-dic).
+--
+-- Cocinar:
+--   * Fogones: el "Fogon" de cada casa con dueño (lo usa quien puede comer
+--     ahí: dueño, llave con permiso de comer o casa abierta para todos) y las
+--     piezas con la etiqueta FogonComunal (cualquiera menos Criminales).
+--   * [E] en el fogón abre el menú (CocinaController). El cliente pide
+--     RequestAction("Cocina", { op = "cocinar", receta = Id }); el servidor
+--     revisa que esté junto a un fogón que pueda usar, que traiga los
+--     ingredientes y que le quepa lo que sale. Quita los ingredientes y,
+--     después de Seconds, le da los platillos. Si se aleja o muere, se
+--     cancela y le regresa los ingredientes (si siguen cabiendo).
+--   * Atributo "Cocinando" del jugador = Id de la receta, y "CocinandoHasta"
+--     = hora del servidor (GetServerTimeNow) en que termina.
+--
+-- Puestos de comida (Config.Agriculture.Stalls):
+--   * Modelos con la etiqueta PuestoComida. El estado se ve en atributos del
+--     modelo: Dueno (UserId, 0 = libre), DuenoNombre y Existencias (JSON
+--     { Tamal = 4, ... }).
+--   * RequestAction("Puesto", { op = "atender" | "dejar" | "surtir" |
+--     "retirar" | "comprar", puesto = número, item = Id, n = número }).
+--   * Un jugador atiende un puesto a la vez. Al salir del juego el puesto
+--     queda libre y lo que tenía se pierde. Lo que surte se vende aunque se
+--     aleje; si muere, sigue atendiendo.
+--   * Comprar: precio fijo × inflación; el tributo va al Emperador.
+--   * Clientes NPC: con menos de Npc.FewPlayers jugadores, cada
+--     Npc.EverySeconds un puesto atendido puede vender 1 platillo a la
+--     ciudad (más probable con menos jugadores).
+
+local CollectionService = game:GetService("CollectionService")
+local HttpService = game:GetService("HttpService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared.Config)
+local HouseRules = require(Shared.HouseRules)
+local Strings = require(Shared.Strings)
+local Net = require(script.Parent.Parent.Util.Net)
+local DataService = require(script.Parent.DataService)
+local EconomyService = require(script.Parent.EconomyService)
+local InventoryService = require(script.Parent.InventoryService)
+local RoleSpawnService = require(script.Parent.RoleSpawnService)
+
+local Agriculture = Config.Agriculture
+local Cooking = Agriculture.Cooking
+local Stalls = Agriculture.Stalls
+
+local CocinaService = {
+	Priority = 80,
+}
+
+type Job = {
+	recipe: any,
+	stove: BasePart,
+	token: number,
+}
+
+local cooking: { [Player]: Job } = {}
+local tokens = 0
+
+---------------------------------------------------------------- fogones
+
+local function itemName(id: string, lower: boolean?): string
+	local item = Agriculture.ItemsById[id]
+	local text = if item then Strings.Get(item.Name) else id
+	return if lower then string.lower(text) else text
+end
+
+-- Pieza del fogón donde va el [E] (y desde donde se mide la distancia).
+local function stovePart(stove: Instance): BasePart?
+	if stove:IsA("BasePart") then
+		return stove
+	end
+	if stove:IsA("Model") then
+		local primary = stove.PrimaryPart
+		if primary then
+			return primary
+		end
+		local best: BasePart? = nil
+		for _, part in stove:GetDescendants() do
+			if part:IsA("BasePart") and (not best or part.Size.Magnitude > best.Size.Magnitude) then
+				best = part
+			end
+		end
+		return best
+	end
+	return nil
+end
+
+local function isHouseStove(instance: Instance): boolean
+	if not instance:IsA("Model") and not instance:IsA("BasePart") then
+		return false
+	end
+	if not string.find(string.lower(instance.Name), string.lower(Cooking.HouseWord), 1, true) then
+		return false
+	end
+	local parent = instance.Parent
+	return parent ~= nil and table.find(Config.Houses.FurnitureFolders, parent.Name) ~= nil
+		and HouseRules.HouseOf(instance) ~= nil
+end
+
+local function isCommunal(stove: Instance): boolean
+	return CollectionService:HasTag(stove, Cooking.CommunalTag)
+end
+
+-- ¿Puede este jugador cocinar en este fogón?
+local function canUse(player: Player, stove: Instance): (boolean, string?)
+	local role = RoleSpawnService.RoleOf(player).Id
+	if role == "Criminal" then
+		return false, "COOK_NOT_ALLOWED"
+	end
+	if isCommunal(stove) then
+		return true
+	end
+	local house = HouseRules.HouseOf(stove)
+	if not house or HouseRules.Owner(house) == nil then
+		return false, "COOK_HOUSE_FREE"
+	end
+	if not HouseRules.CanEat(house, player.UserId) then
+		return false, "COOK_NOT_YOURS"
+	end
+	return true
+end
+
+local stoves: { [Instance]: BasePart } = {}
+
+local function addPrompt(stove: Instance)
+	if stoves[stove] then
+		return
+	end
+	local part = stovePart(stove)
+	if not part then
+		return
+	end
+	local old = part:FindFirstChild("CocinarAncla")
+	if old then
+		old:Destroy()
+	end
+	local anchor = Instance.new("Attachment")
+	anchor.Name = "CocinarAncla"
+	local top = if stove:IsA("Model")
+		then (stove :: Model):GetBoundingBox().Position + Vector3.new(0, Cooking.PromptHeight, 0)
+		else part.Position + Vector3.new(0, part.Size.Y / 2 + Cooking.PromptHeight, 0)
+	anchor.WorldPosition = top
+	anchor.Parent = part
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = "CocinarPrompt"
+	prompt.ActionText = Strings.Get("COOK_ACTION")
+	prompt.ObjectText = Strings.Get("COOK_OBJECT")
+	prompt.HoldDuration = 0.3
+	prompt.MaxActivationDistance = Cooking.PromptDistance
+	prompt.RequiresLineOfSight = false
+	prompt.Exclusivity = Enum.ProximityPromptExclusivity.AlwaysShow
+	prompt.Parent = anchor
+	stoves[stove] = part
+	stove.Destroying:Connect(function()
+		stoves[stove] = nil
+	end)
+end
+
+local function watchInstance(instance: Instance)
+	if isHouseStove(instance) then
+		addPrompt(instance)
+	end
+end
+
+-- El fogón más cercano que el jugador pueda usar (o el motivo de que no).
+local function nearStove(player: Player): (BasePart?, string?)
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not (root and root:IsA("BasePart")) then
+		return nil, nil
+	end
+	local best: BasePart? = nil
+	local bestDistance = Cooking.MaxDistance
+	local reason: string? = "COOK_FAR"
+	for stove, part in stoves do
+		if part.Parent and part:IsDescendantOf(Workspace) then
+			local distance = (part.Position - root.Position).Magnitude
+			if distance <= bestDistance then
+				local ok, why = canUse(player, stove)
+				if ok then
+					best, bestDistance = part, distance
+				else
+					reason = why
+				end
+			end
+		end
+	end
+	return best, if best then nil else reason
+end
+
+local function stopCooking(player: Player)
+	cooking[player] = nil
+	player:SetAttribute("Cocinando", nil)
+	player:SetAttribute("CocinandoHasta", nil)
+end
+
+local function refund(player: Player, recipe: any)
+	for id, amount in recipe.Needs do
+		InventoryService.Add(player, id, amount)
+	end
+end
+
+local function cook(player: Player, recipeId: any)
+	if type(recipeId) ~= "string" then
+		return
+	end
+	local recipe = Agriculture.RecipesById[recipeId]
+	if not recipe then
+		return
+	end
+	if cooking[player] then
+		Net.Fire(player, "Notify", "COOK_BUSY")
+		return
+	end
+	local stove, why = nearStove(player)
+	if not stove then
+		Net.Fire(player, "Notify", why or "COOK_FAR")
+		return
+	end
+	for id, amount in recipe.Needs do
+		if InventoryService.Count(player, id) < amount then
+			Net.Fire(player, "Notify", "COOK_MISSING", { item = itemName(id, true), n = amount })
+			return
+		end
+	end
+	-- Lo que sale tiene que caber (contando las casillas que se vacían).
+	for id, amount in recipe.Needs do
+		InventoryService.Remove(player, id, amount)
+	end
+	if InventoryService.Room(player, recipe.Gives) < recipe.Count then
+		refund(player, recipe)
+		Net.Fire(player, "Notify", "COOK_NO_ROOM")
+		return
+	end
+	tokens += 1
+	local token = tokens
+	cooking[player] = { recipe = recipe, stove = stove, token = token }
+	player:SetAttribute("Cocinando", recipe.Id)
+	player:SetAttribute("CocinandoHasta", Workspace:GetServerTimeNow() + recipe.Seconds)
+	Net.Fire(player, "Notify", "COOK_STARTED", { item = itemName(recipe.Gives, true) })
+
+	task.spawn(function()
+		local finish = os.clock() + recipe.Seconds
+		while os.clock() < finish do
+			task.wait(0.5)
+			local job = cooking[player]
+			if not job or job.token ~= token or player.Parent ~= Players then
+				return
+			end
+			local character = player.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart")
+			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+			local far = not (root and root:IsA("BasePart"))
+				or (root.Position - stove.Position).Magnitude > Cooking.MaxDistance
+			if far or not humanoid or humanoid.Health <= 0 then
+				stopCooking(player)
+				if humanoid and humanoid.Health > 0 then
+					refund(player, recipe)
+					Net.Fire(player, "Notify", "COOK_CANCELLED")
+				end
+				return
+			end
+		end
+		local job = cooking[player]
+		if not job or job.token ~= token then
+			return
+		end
+		stopCooking(player)
+		local added = InventoryService.Add(player, recipe.Gives, recipe.Count)
+		Net.Fire(player, "Notify", "COOK_DONE", { n = added, item = itemName(recipe.Gives, true) })
+	end)
+end
+
+---------------------------------------------------------------- puestos
+
+type Stall = {
+	model: Instance,
+	part: BasePart,
+	owner: Player?,
+	stock: { [string]: number },
+}
+
+local stalls: { [number]: Stall } = {}
+
+local function stallTotal(stall: Stall): number
+	local total = 0
+	for _, count in stall.stock do
+		total += count
+	end
+	return total
+end
+
+local function publish(stall: Stall)
+	local model = stall.model
+	model:SetAttribute("Dueno", if stall.owner then stall.owner.UserId else 0)
+	model:SetAttribute("DuenoNombre", if stall.owner then stall.owner.DisplayName else "")
+	model:SetAttribute("Existencias", HttpService:JSONEncode(stall.stock))
+	local prompt = stall.part:FindFirstChild("PuestoComidaPrompt", true)
+	if prompt and prompt:IsA("ProximityPrompt") then
+		prompt.ObjectText = if stall.owner
+			then Strings.Get("STALL_OBJECT_OWNER", { name = stall.owner.DisplayName })
+			else Strings.Get("STALL_OBJECT_FREE")
+	end
+end
+
+local function stallOf(player: Player): Stall?
+	for _, stall in stalls do
+		if stall.owner == player then
+			return stall
+		end
+	end
+	return nil
+end
+
+local function release(stall: Stall)
+	stall.owner = nil
+	table.clear(stall.stock)
+	publish(stall)
+end
+
+local function near(player: Player, part: BasePart, distance: number): boolean
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	return root ~= nil and root:IsA("BasePart") and (root.Position - part.Position).Magnitude <= distance
+end
+
+local function dishPrice(id: string): number?
+	local base = (Stalls.Prices :: any)[id]
+	return if type(base) == "number" then EconomyService.Price(base) else nil
+end
+
+-- Vende n platillos del puesto. buyer = nil es un cliente NPC (paga la ciudad).
+local function sell(stall: Stall, id: string, n: number, buyer: Player?): number
+	local owner = stall.owner
+	local price = dishPrice(id)
+	local have = stall.stock[id] or 0
+	if not (owner and price) or have <= 0 then
+		return 0
+	end
+	n = math.min(n, have)
+	if buyer == owner then
+		return 0 -- para eso está "retirar"
+	end
+	if buyer then
+		n = math.min(n, InventoryService.Room(buyer, id))
+		if n <= 0 then
+			Net.Fire(buyer, "Notify", "STALL_NO_ROOM")
+			return 0
+		end
+		if not DataService.SpendCacao(buyer, price * n, "Comida") then
+			Net.Fire(buyer, "Notify", "STALL_NO_CACAO", { price = price * n })
+			return 0
+		end
+		InventoryService.Add(buyer, id, n)
+	end
+	stall.stock[id] = have - n
+	if stall.stock[id] <= 0 then
+		stall.stock[id] = nil
+	end
+	local net = EconomyService.ApplyTax(owner, price * n)
+	DataService.AddCacao(owner, net, "Puesto de comida")
+	publish(stall)
+	local args = { n = n, item = itemName(id, true), amount = net }
+	if buyer then
+		Net.Fire(buyer, "Notify", "STALL_BOUGHT", { n = n, item = itemName(id, true), price = price * n })
+		if buyer ~= owner then
+			Net.Fire(owner, "Notify", "STALL_SOLD", args)
+		end
+	else
+		Net.Fire(owner, "Notify", "STALL_SOLD_NPC", args)
+	end
+	return n
+end
+
+local function onStall(player: Player, data: any)
+	if type(data) ~= "table" then
+		return
+	end
+	local stall = stalls[tonumber(data.puesto) or -1]
+	if not stall or type(data.op) ~= "string" then
+		return
+	end
+	local op: string = data.op
+	local leaving = op == "dejar" -- dejar el puesto se puede desde lejos
+	if not leaving and not near(player, stall.part, Stalls.MaxDistance) then
+		Net.Fire(player, "Notify", "STALL_FAR")
+		return
+	end
+	if op == "atender" then
+		local role = RoleSpawnService.RoleOf(player).Id
+		if (Stalls.ForbiddenRoles :: any)[role] then
+			Net.Fire(player, "Notify", "STALL_ROLE")
+		elseif stall.owner and stall.owner ~= player then
+			Net.Fire(player, "Notify", "STALL_TAKEN", { name = stall.owner.DisplayName })
+		elseif stallOf(player) and stallOf(player) ~= stall then
+			Net.Fire(player, "Notify", "STALL_ONE")
+		else
+			stall.owner = player
+			publish(stall)
+			Net.Fire(player, "Notify", "STALL_YOURS")
+		end
+	elseif op == "dejar" then
+		if stall.owner == player then
+			-- Lo que quedaba regresa a su barra (lo que quepa).
+			for id, count in stall.stock do
+				InventoryService.Add(player, id, count)
+			end
+			release(stall)
+			Net.Fire(player, "Notify", "STALL_LEFT")
+		end
+	elseif op == "surtir" or op == "retirar" then
+		local id = data.item
+		local n = math.floor(tonumber(data.n) or 0)
+		if stall.owner ~= player or type(id) ~= "string" or not dishPrice(id) or n < 1 then
+			return
+		end
+		if op == "surtir" then
+			n = math.min(n, InventoryService.Count(player, id), Stalls.MaxStock - stallTotal(stall))
+			if n <= 0 then
+				Net.Fire(player, "Notify", "STALL_FULL", { max = Stalls.MaxStock })
+				return
+			end
+			if InventoryService.Remove(player, id, n) then
+				stall.stock[id] = (stall.stock[id] or 0) + n
+			end
+		else
+			n = math.min(n, stall.stock[id] or 0)
+			local added = InventoryService.Add(player, id, n)
+			stall.stock[id] = (stall.stock[id] or 0) - added
+			if stall.stock[id] <= 0 then
+				stall.stock[id] = nil
+			end
+		end
+		publish(stall)
+	elseif op == "comprar" then
+		local id = data.item
+		local n = math.clamp(math.floor(tonumber(data.n) or 1), 1, 10)
+		if type(id) == "string" then
+			sell(stall, id, n, player)
+		end
+	end
+end
+
+local function addStall(model: Instance)
+	local number = tonumber(model:GetAttribute("Puesto"))
+	if not number or stalls[number] then
+		if not number then
+			warn(`[Cocina] {model:GetFullName()} no tiene atributo Puesto`)
+		end
+		return
+	end
+	local part = model:FindFirstChild("Puesto_Mostrador", true) or model:FindFirstChild("Mostrador", true) or stovePart(model)
+	if not (part and part:IsA("BasePart")) then
+		return
+	end
+	local old = part:FindFirstChild("PuestoComidaPrompt")
+	if old then
+		old:Destroy()
+	end
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = "PuestoComidaPrompt"
+	prompt.ActionText = Strings.Get("STALL_ACTION")
+	prompt.MaxActivationDistance = Stalls.PromptDistance
+	prompt.RequiresLineOfSight = false
+	prompt:SetAttribute("Puesto", number)
+	prompt.Parent = part
+	local stall: Stall = { model = model, part = part, owner = nil, stock = {} }
+	stalls[number] = stall
+	publish(stall)
+end
+
+---------------------------------------------------------------- clientes NPC
+
+local function npcLoop()
+	while true do
+		task.wait(Stalls.Npc.EverySeconds)
+		local players = #Players:GetPlayers()
+		if players < Stalls.Npc.FewPlayers then
+			local chance = (Stalls.Npc.FewPlayers - players) / Stalls.Npc.FewPlayers
+			for _, stall in stalls do
+				if stall.owner and stallTotal(stall) > 0 and math.random() < chance then
+					local ids = {}
+					for id in stall.stock do
+						table.insert(ids, id)
+					end
+					sell(stall, ids[math.random(1, #ids)], 1, nil)
+				end
+			end
+		end
+	end
+end
+
+---------------------------------------------------------------- arranque
+
+function CocinaService.Start()
+	Net.OnAction("Cocina", function(player, data)
+		if type(data) == "table" and data.op == "cocinar" then
+			cook(player, data.receta)
+		end
+	end)
+	Net.OnAction("Puesto", onStall)
+
+	for _, stove in CollectionService:GetTagged(Cooking.CommunalTag) do
+		addPrompt(stove)
+	end
+	CollectionService:GetInstanceAddedSignal(Cooking.CommunalTag):Connect(addPrompt)
+	local houses = HouseRules.Folder()
+	if houses then
+		for _, instance in houses:GetDescendants() do
+			watchInstance(instance)
+		end
+		houses.DescendantAdded:Connect(watchInstance)
+	end
+
+	for _, model in CollectionService:GetTagged(Stalls.Tag) do
+		addStall(model)
+	end
+	CollectionService:GetInstanceAddedSignal(Stalls.Tag):Connect(addStall)
+
+	Players.PlayerRemoving:Connect(function(player)
+		cooking[player] = nil
+		local stall = stallOf(player)
+		if stall then
+			release(stall)
+		end
+	end)
+	task.spawn(npcLoop)
+end
+
+return CocinaService

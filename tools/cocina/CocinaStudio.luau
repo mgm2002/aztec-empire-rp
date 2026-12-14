@@ -1,0 +1,273 @@
+-- Cocina y puestos de comida (Max, 14-dic). Barra de comandos de Studio.
+--
+-- 1) Max importa (Importar 3D) Cocina_Objetos.glb y Puesto_Comida.glb.
+-- 2) _G.COCINA("armar")
+--      ServerStorage.Agricultura.Objetos  <- Tortillas, Tamales, Atole, Calabaza_Guisada (los platillos en la mano)
+--      ServerStorage.Cocina.Piezas        <- Comal, Olla_Atole (adorno para casas)
+--      ServerStorage.Cocina.Puesto_Comida <- Model armado: 4 mallas, colisiones invisibles, 2 fuegos y la pieza Base
+-- 3) _G.COCINA("ensayo" | "aplicar" | "deshacer")
+--      Pone Workspace.Puestos_Comida con un puesto por cada lugar de _G.COCINA_POS
+--      ({ x, z, giro en grados }; el frente del puesto mira a -Z con giro 0).
+--      Cada puesto lleva la etiqueta PuestoComida y el atributo Puesto = 1, 2...;
+--      su fogón (Puesto_Fogon) lleva la etiqueta FogonComunal.
+--      "ensayo" solo revisa el piso y lo que estorba.
+-- El informe sale en pantalla (StarterGui._InformeCocina) y en workspace:GetAttribute("_InformeCocina").
+-- No guarda el lugar.
+
+_G.COCINA = function(ACCION)
+	local CS = game:GetService("CollectionService")
+	local SS = game:GetService("ServerStorage")
+	local SG = game:GetService("StarterGui")
+	local rep, problemas = {}, 0
+	local function log(s)
+		table.insert(rep, s)
+	end
+	local function problema(s)
+		problemas += 1
+		log("PROBLEMA: " .. s)
+	end
+	local function informe()
+		local texto = table.concat(rep, "\n")
+		workspace:SetAttribute("_InformeCocina", texto)
+		local old = SG:FindFirstChild("_InformeCocina")
+		if old then
+			old:Destroy()
+		end
+		local g = Instance.new("ScreenGui")
+		g.Name = "_InformeCocina"
+		local l = Instance.new("TextLabel")
+		l.Size = UDim2.fromScale(0.7, 0.6)
+		l.Position = UDim2.fromScale(0.02, 0.2)
+		l.BackgroundColor3 = Color3.new(1, 1, 1)
+		l.TextColor3 = Color3.new(0, 0, 0)
+		l.TextSize = 16
+		l.TextWrapped = true
+		l.TextXAlignment = Enum.TextXAlignment.Left
+		l.TextYAlignment = Enum.TextYAlignment.Top
+		l.Text = texto
+		l.Parent = g
+		g.Parent = SG
+	end
+	-- Blender (x, y, z) -> Roblox (-x, z, y) (el importador gira 180°)
+	local function R(x, y, z)
+		return Vector3.new(-x, z, y)
+	end
+	local function carpeta(padre, nombre)
+		local f = padre:FindFirstChild(nombre)
+		if not f then
+			f = Instance.new("Folder")
+			f.Name = nombre
+			f.Parent = padre
+		end
+		return f
+	end
+	local vacios = {}
+	local function buscar(nombre, destino)
+		local p = destino and destino:FindFirstChild(nombre)
+		if p then
+			return p
+		end
+		for _, d in workspace:GetDescendants() do
+			if d:IsA("MeshPart") and d.Name == nombre then
+				if d.Parent ~= workspace then
+					vacios[d.Parent] = true
+				end
+				return d
+			end
+		end
+		return nil
+	end
+
+	if ACCION == "armar" then
+		local agri = carpeta(SS, "Agricultura")
+		local objetos = carpeta(agri, "Objetos")
+		local cocina = carpeta(SS, "Cocina")
+		local piezas = carpeta(cocina, "Piezas")
+		for _, nombre in { "Tortillas", "Tamales", "Atole", "Calabaza_Guisada", "Comal", "Olla_Atole" } do
+			local destino = if nombre == "Comal" or nombre == "Olla_Atole" then piezas else objetos
+			local p = buscar(nombre, destino)
+			if not p then
+				problema("falta " .. nombre)
+				continue
+			end
+			p.Parent = destino
+			p.Anchored = true
+			p.CanCollide = false
+			p.CanTouch = false
+			p.CastShadow = true
+			log(("%s: %.2f x %.2f x %.2f"):format(nombre, p.Size.X, p.Size.Y, p.Size.Z))
+		end
+
+		local viejo = cocina:FindFirstChild("Puesto_Comida")
+		local M = Instance.new("Model")
+		M.Name = "Puesto_Comida"
+		local partes = {}
+		for _, nombre in { "Puesto_Estructura", "Puesto_Mostrador", "Puesto_Fogon", "Puesto_Loza" } do
+			local p = buscar(nombre, viejo)
+			if not p then
+				problema("falta " .. nombre)
+				continue
+			end
+			p.Parent = M
+			p.Anchored = true
+			p.CastShadow = true
+			p.CanCollide = false
+			p.CanTouch = false
+			partes[nombre] = p
+		end
+		if viejo then
+			viejo:Destroy()
+		end
+		local mostrador = partes.Puesto_Mostrador
+		if not mostrador then
+			informe()
+			return
+		end
+		-- Origen = centro del piso. En Blender el mostrador ocupa x ±5.2, y -3.3..-1.5, z 0..3.
+		local O = mostrador.Position - R(0, -2.4, 1.5)
+		local base = Instance.new("Part")
+		base.Name = "Base"
+		base.Anchored = true
+		base.CanCollide = false
+		base.CanQuery = false
+		base.CanTouch = false
+		base.Transparency = 1
+		base.Size = Vector3.new(12, 0.2, 8)
+		base.CFrame = CFrame.new(O)
+		base.Parent = M
+		M.PrimaryPart = base
+		-- Colisiones invisibles: 4 postes, el mostrador y la banca.
+		local function caja(nombre, centro, tam)
+			local c = Instance.new("Part")
+			c.Name = nombre
+			c.Anchored = true
+			c.CanCollide = true
+			c.CanTouch = false
+			c.Transparency = 1
+			c.Size = tam
+			c.CFrame = CFrame.new(O + centro)
+			c.Parent = M
+		end
+		for _, p in { { -5.7, -3.7, 7.8 }, { 5.7, -3.7, 7.8 }, { -5.7, 3.7, 9 }, { 5.7, 3.7, 9 } } do
+			caja("Colision_Poste", R(p[1], p[2], p[3] / 2), Vector3.new(0.5, p[3], 0.5))
+		end
+		caja("Colision_Mostrador", R(0, -2.4, 1.5), Vector3.new(10.4, 3, 1.8))
+		caja("Colision_Banca", R(0, -5.4, 0.7), Vector3.new(5, 1.4, 1.1))
+		-- Fuegos bajo el comal y bajo la olla.
+		for i, p in { { -2.5, 2.0, 0.6 }, { 1.8, 2.0, 0.5 } } do
+			local a = Instance.new("Part")
+			a.Name = "Fuego_" .. i
+			a.Anchored = true
+			a.CanCollide = false
+			a.CanQuery = false
+			a.CanTouch = false
+			a.Transparency = 1
+			a.Size = Vector3.new(1, 1, 1)
+			a.CFrame = CFrame.new(O + R(p[1], p[2], p[3]))
+			a.Parent = M
+			local f = Instance.new("Fire")
+			f.Size = 2
+			f.Heat = 3
+			f.Parent = a
+			local l = Instance.new("PointLight")
+			l.Color = Color3.fromRGB(255, 150, 80)
+			l.Range = 12
+			l.Brightness = 1
+			l.Parent = a
+		end
+		M.Parent = cocina
+		for m in vacios do
+			if m.Parent and #m:GetDescendants() == 0 then
+				m:Destroy()
+			end
+		end
+		log("Puesto_Comida armado en ServerStorage.Cocina (" .. #M:GetChildren() .. " piezas).")
+		informe()
+		return
+	end
+
+	if ACCION == "deshacer" then
+		local f = workspace:FindFirstChild("Puestos_Comida")
+		if f then
+			f:Destroy()
+		end
+		log("Quitado Workspace.Puestos_Comida.")
+		informe()
+		return
+	end
+
+	local plantilla = SS:FindFirstChild("Cocina") and SS.Cocina:FindFirstChild("Puesto_Comida")
+	if not plantilla then
+		problema("primero _G.COCINA(\"armar\")")
+		informe()
+		return
+	end
+	local POS = _G.COCINA_POS or {}
+	if #POS == 0 then
+		problema("pon los lugares en _G.COCINA_POS = { { x, z, giro }, ... }")
+		informe()
+		return
+	end
+	local destino = workspace:FindFirstChild("Puestos_Comida")
+	if ACCION == "aplicar" then
+		if destino then
+			destino:Destroy()
+		end
+		destino = Instance.new("Folder")
+		destino.Name = "Puestos_Comida"
+		destino.Parent = workspace
+	end
+	local params = RaycastParams.new()
+	params.RespectCanCollide = true
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { destino or plantilla }
+	for i, p in POS do
+		local x, z, giro = p[1], p[2], p[3] or 0
+		local hit = workspace:Raycast(Vector3.new(x, 200, z), Vector3.new(0, -300, 0), params)
+		-- ignora las cajas gigantes (p. ej. la del Coatepantli)
+		while hit and hit.Instance:IsA("BasePart") and hit.Instance.Size.Magnitude > 600 do
+			local lista = params.FilterDescendantsInstances
+			table.insert(lista, hit.Instance)
+			params.FilterDescendantsInstances = lista
+			hit = workspace:Raycast(Vector3.new(x, 200, z), Vector3.new(0, -300, 0), params)
+		end
+		if not hit then
+			problema(("puesto %d: no hay piso en x %d z %d"):format(i, x, z))
+			continue
+		end
+		local y = hit.Position.Y
+		local cf = CFrame.new(x, y, z) * CFrame.Angles(0, math.rad(giro), 0)
+		-- estorbos: lo que haya dentro del volumen del puesto (12 x 8, de 0.5 a 9 de alto)
+		local op = OverlapParams.new()
+		op.FilterType = Enum.RaycastFilterType.Exclude
+		op.FilterDescendantsInstances = { destino or plantilla, workspace.Terrain }
+		local estorbos = {}
+		for _, parte in workspace:GetPartBoundsInBox(cf * CFrame.new(0, 4.75, 0), Vector3.new(12, 8.5, 8), op) do
+			if parte.Size.Magnitude < 600 and parte.Transparency < 1 then
+				estorbos[parte:GetFullName()] = true
+			end
+		end
+		local n = 0
+		for nombre in estorbos do
+			n += 1
+			if n <= 4 then
+				log(("  puesto %d estorba: %s"):format(i, nombre))
+			end
+		end
+		log(("puesto %d: x %d z %d piso y %.1f (%s), %d estorbos"):format(i, x, z, y, hit.Instance.Name, n))
+		if ACCION == "aplicar" then
+			local c = plantilla:Clone()
+			c.Name = "Puesto_" .. i
+			c:SetAttribute("Puesto", i)
+			c:PivotTo(cf)
+			CS:AddTag(c, "PuestoComida")
+			local fogon = c:FindFirstChild("Puesto_Fogon")
+			if fogon then
+				CS:AddTag(fogon, "FogonComunal")
+			end
+			c.Parent = destino
+		end
+	end
+	log(if ACCION == "aplicar" then "Puestos colocados en Workspace.Puestos_Comida. NO se guardó el lugar." else "Ensayo: no se movió nada.")
+	informe()
+end
