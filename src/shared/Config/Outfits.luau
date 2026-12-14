@@ -22,6 +22,9 @@ export type RoleOutfit = {
 	Accessories: { H: { string }, M: { string } },
 	-- Pieza que el jugador elige (solo Emperador): atributo del Player y opciones.
 	Choice: { Attribute: string, Options: { string } }?,
+	-- Pintura de cara (clave de Images): calcomanía en el frente de la cabeza,
+	-- debajo de los ojos y la boca.
+	FacePaint: string?,
 }
 
 export type NpcOutfit = {
@@ -72,6 +75,8 @@ local IMAGES: { [string]: number } = {
 	shirt_Citizen_H = 135646492871917, pants_Citizen_H = 127064820520647, shirt_Citizen_M = 91232337197413, pants_Citizen_M = 139675723182825,
 	shirt_Peasant_H = 128344473743347, pants_Peasant_H = 81716766807354, shirt_Peasant_M = 131746606205760, pants_Peasant_M = 139970535737877,
 	shirt_Criminal_H = 95435275692323, pants_Criminal_H = 79414114803926, shirt_Criminal_M = 108067377660324, pants_Criminal_M = 79135806974507,
+	-- Pintura de cara (0 = todavía sin subir: no se pone nada).
+	face_HighPriest = 0,
 }
 
 local function civil(id: string, cloth: Color3, accH: { string }, accM: { string }): RoleOutfit
@@ -108,12 +113,13 @@ local ROLES: { [string]: RoleOutfit } = {
 		{ "Tocado_Diadema", "Capa_Noble", "Orejeras_Jade" },
 		{ "Tocado_Diadema", "Capa_Noble", "Orejeras_Jade" }),
 	HighPriest = civil("HighPriest", Color3.fromRGB(29, 27, 28),
-		-- La franja roja-ocre en los ojos irá como calcomanía de cara (pendiente de imagen).
 		{ "Bolsa_Copal", "Orejeras_Obsidiana" },
 		{ "Bolsa_Copal", "Orejeras_Obsidiana" }),
 	General = warrior("General", Color3.fromRGB(179, 38, 42),
 		{ "Bandera_General", "Tocado_Quetzal", "Escudo_General", "Macuahuitl", "Orejeras_Oro" }),
 	Eagle = warrior("Eagle", Color3.fromRGB(107, 74, 46), { "Casco_Aguila", "Escudo_Guerrero", "Macuahuitl", "Orejeras_Simples" }),
+	-- Guerrero raso (Max, 13-dic): traje del Águila sin casco ni armas, diadema austera de una pluma.
+	Warrior = warrior("Eagle", Color3.fromRGB(107, 74, 46), { "Tocado_Guerrero", "Orejeras_Simples" }),
 	Jaguar = warrior("Jaguar", Color3.fromRGB(217, 154, 43), { "Casco_Jaguar", "Escudo_Guerrero", "Macuahuitl", "Orejeras_Simples" }),
 	Sage = civil("Sage", Color3.fromRGB(242, 239, 230),
 		{ "Capa_Sabio", "Codice", "Orejeras_Simples" }, { "Capa_Sabio", "Codice", "Orejeras_Simples" }),
@@ -123,6 +129,10 @@ local ROLES: { [string]: RoleOutfit } = {
 	Peasant = civil("Peasant", Color3.fromRGB(201, 180, 140), { "Orejeras_Barro" }, { "Orejeras_Barro" }),
 	Criminal = civil("Criminal", Color3.fromRGB(143, 138, 132), { "Cuerda_Izq", "Cuerda_Der" }, { "Cuerda_Izq", "Cuerda_Der" }),
 }
+
+-- Sumos Sacerdotes: franja roja-ocre en los ojos (Max, 13-dic: no cara negra).
+-- Imagen: tools/vestimenta/sacerdote/franja_sacerdote.png (subir y poner su Id en IMAGES).
+ROLES.HighPriest.FacePaint = "face_HighPriest"
 
 -- Pelo: accesorios gratis del catálogo de Roblox (creador Roblox), por decisión de Max (13-dic).
 -- Van en el HumanoidDescription (HairAccessory); no hace falta que el jugador los tenga.
@@ -177,8 +187,39 @@ local NPCS: { [string]: NpcOutfit } = {
 
 return {
 	Bodies = BODIES,
-	-- Mismo tono de piel para todos los jugadores y NPC.
-	SkinColor = Color3.fromRGB(150, 98, 66),
+	SkinColor = Color3.fromRGB(150, 98, 66), -- piel por defecto (antes de elegir)
+	-- Tonos de piel que elige el jugador después del género (Max, 14-dic):
+	-- de blanco pálido a piel negra.
+	SkinTones = {
+		Color3.fromRGB(241, 212, 190),
+		Color3.fromRGB(222, 178, 142),
+		Color3.fromRGB(194, 138, 98),
+		Color3.fromRGB(150, 98, 66),
+		Color3.fromRGB(110, 68, 42),
+		Color3.fromRGB(70, 43, 28),
+	},
+	-- Rostros que elige el jugador (Max, 14-dic). Id = cara clásica (tipo Face,
+	-- creador Roblox); Head = cabeza dinámica de un paquete del catálogo (las
+	-- "caras serias" que escogió Max; traen la cara pintada y reemplazan la
+	-- cabeza). El juego las puede poner aunque el jugador no las tenga.
+	-- Ids leídos del catálogo el 14-dic. Los NPC solo usan las de Id.
+	Faces = {
+		{ Id = 144075659 }, -- Smile
+		{ Id = 7074764 }, -- Chill
+		{ Id = 7074786 }, -- Check It
+		{ Id = 7074864 }, -- Winky
+		{ Id = 7074991 }, -- Fearless
+		{ Id = 12145366 }, -- Freckles
+		{ Id = 8560971 }, -- Stare
+		{ Id = 7076076 }, -- Hmmm...
+		{ Id = 7075469 }, -- :-/
+		{ Head = 84057525262855 }, -- Serious Face (KelIn 44, paquete 7063489547906)
+		{ Head = 77076161382706 }, -- Serious Scar Face (Zolovian, paquete 1038697)
+		{ Head = 71492639976896 }, -- Serious Face, ojos abiertos (Dynamic Faces, paquete 78322382239336)
+		{ Head = 102381767446808 }, -- Serious Blue eyes Face (KelIn 44, paquete 156853711491158)
+		{ Head = 120890505355201 }, -- Intimidating Serious Man Face (brodtism, paquete 259997686535488)
+		{ Head = 105339214046484 }, -- Serious Scar Face (Face Galaxy, paquete 45105450777861)
+	},
 	Face = 0, -- 0 = cara normal de Roblox (después: caras propias H y M)
 	Images = IMAGES,
 	Hair = HAIR,
