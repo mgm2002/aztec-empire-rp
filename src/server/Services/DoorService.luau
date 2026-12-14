@@ -29,6 +29,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Tagged = require(Shared.Util.Tagged)
 local Tags = require(Shared.Tags)
 local DoorRules = require(Shared.DoorRules)
 local DoorsConfig = require(Shared.Config:WaitForChild("Doors"))
@@ -228,7 +229,7 @@ end
 local function nearestDoor(position: Vector3, maxDistance: number): Instance?
 	local best: Instance? = nil
 	local bestDistance = maxDistance
-	for _, door in CollectionService:GetTagged(Tags.HouseDoor) do
+	for _, door in Tagged.Get(Tags.HouseDoor) do
 		local aviso = door:FindFirstChild("Aviso")
 		if aviso and aviso:IsA("BasePart") and inWorld(door) then
 			local distance = (aviso.Position - position).Magnitude
@@ -262,17 +263,9 @@ local function onDevChat(player: Player, message: string)
 end
 
 function DoorService.Start()
-	for _, door in CollectionService:GetTagged(Tags.HouseDoor) do
-		task.spawn(setupDoor, door)
-	end
-	CollectionService:GetInstanceAddedSignal(Tags.HouseDoor):Connect(setupDoor)
-	-- Una casa que ya existía fuera del mundo (ServerStorage) y se mueve a
-	-- Workspace no vuelve a disparar la señal de la etiqueta.
-	Workspace.DescendantAdded:Connect(function(instance)
-		if CollectionService:HasTag(instance, Tags.HouseDoor) then
-			setupDoor(instance)
-		end
-	end)
+	-- Solo puertas en Workspace; Tagged.Each también avisa cuando una casa de
+	-- ServerStorage se mueve al mundo.
+	Tagged.Each(Tags.HouseDoor, setupDoor)
 	CollectionService:GetInstanceRemovedSignal(Tags.HouseDoor):Connect(function(door)
 		local connection = readyDoors[door]
 		if connection then

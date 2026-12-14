@@ -5,11 +5,11 @@
 -- Si el dios pide ofrenda, el aviso lo dice. Los cambios son solo para este
 -- jugador; el servidor (AltarService) vuelve a revisar todo al pulsar [E].
 
-local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Tagged = require(Shared.Util.Tagged)
 local Config = require(Shared.Config)
 local Tags = require(Shared.Tags)
 local Strings = require(Shared.Strings)
@@ -63,14 +63,9 @@ local function watch(altar: Instance)
 end
 
 function AltarController.Start()
-	for _, altar in CollectionService:GetTagged(Tags.Altar) do
-		task.spawn(watch, altar)
-	end
-	CollectionService:GetInstanceAddedSignal(Tags.Altar):Connect(function(altar)
-		task.spawn(watch, altar)
-	end)
+	Tagged.Each(Tags.Altar, watch)
 	Players.LocalPlayer:GetPropertyChangedSignal("Team"):Connect(function()
-		for _, altar in CollectionService:GetTagged(Tags.Altar) do
+		for _, altar in Tagged.Get(Tags.Altar) do
 			refresh(altar)
 		end
 	end)

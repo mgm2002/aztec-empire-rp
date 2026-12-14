@@ -41,6 +41,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Tagged = require(Shared.Util.Tagged)
 local Config = require(Shared.Config)
 local HouseRules = require(Shared.HouseRules)
 local Strings = require(Shared.Strings)
@@ -630,10 +631,7 @@ function CocinaService.Start()
 	end)
 	Net.OnAction("Puesto", onStall)
 
-	for _, stove in CollectionService:GetTagged(Cooking.CommunalTag) do
-		addPrompt(stove)
-	end
-	CollectionService:GetInstanceAddedSignal(Cooking.CommunalTag):Connect(addPrompt)
+	Tagged.Each(Cooking.CommunalTag, addPrompt)
 	local houses = HouseRules.Folder()
 	if houses then
 		for _, instance in houses:GetDescendants() do
@@ -642,10 +640,7 @@ function CocinaService.Start()
 		houses.DescendantAdded:Connect(watchInstance)
 	end
 
-	for _, model in CollectionService:GetTagged(Stalls.Tag) do
-		addStall(model)
-	end
-	CollectionService:GetInstanceAddedSignal(Stalls.Tag):Connect(addStall)
+	Tagged.Each(Stalls.Tag, addStall)
 
 	Players.PlayerRemoving:Connect(function(player)
 		cooking[player] = nil
@@ -656,10 +651,7 @@ function CocinaService.Start()
 	end)
 	task.spawn(npcLoop)
 
-	for _, nopalera in CollectionService:GetTagged(Nopaleras.Tag) do
-		addNopalera(nopalera)
-	end
-	CollectionService:GetInstanceAddedSignal(Nopaleras.Tag):Connect(addNopalera)
+	Tagged.Each(Nopaleras.Tag, addNopalera)
 end
 
 return CocinaService

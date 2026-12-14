@@ -10,10 +10,10 @@
 -- En el lugar: una pieza con la etiqueta "Capataz" (la pone el script de
 -- tools/campesinos). Aquí se pone encima un personaje y el [E] "Vender costales".
 
-local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Tagged = require(Shared.Util.Tagged)
 local Config = require(Shared.Config)
 local Strings = require(Shared.Strings)
 local Net = require(script.Parent.Parent.Util.Net)
@@ -96,10 +96,7 @@ local function setupSpot(instance: Instance)
 end
 
 function CapatazService.Start()
-	for _, instance in CollectionService:GetTagged(Campesinos.CapatazTag) do
-		setupSpot(instance)
-	end
-	CollectionService:GetInstanceAddedSignal(Campesinos.CapatazTag):Connect(setupSpot)
+	Tagged.Each(Campesinos.CapatazTag, setupSpot)
 end
 
 return CapatazService

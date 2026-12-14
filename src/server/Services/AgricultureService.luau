@@ -33,6 +33,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Tagged = require(Shared.Util.Tagged)
 local Config = require(Shared.Config)
 local GameState = require(Shared.GameState)
 local HouseRules = require(Shared.HouseRules)
@@ -554,10 +555,7 @@ end
 ---------------------------------------------------------------- ciclo
 
 function AgricultureService.Start()
-	for _, part in CollectionService:GetTagged(Plot.Tag) do
-		setupPlot(part)
-	end
-	CollectionService:GetInstanceAddedSignal(Plot.Tag):Connect(setupPlot)
+	Tagged.Each(Plot.Tag, setupPlot)
 	CollectionService:GetInstanceRemovedSignal(Plot.Tag):Connect(forgetPlot)
 
 	local count = 0

@@ -12,10 +12,10 @@
 -- se pone encima el personaje y el [E]. Se pueden poner más (por ejemplo en
 -- las calzadas) y todas funcionan igual.
 
-local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Tagged = require(Shared.Util.Tagged)
 local Config = require(Shared.Config)
 local Strings = require(Shared.Strings)
 local Tags = require(Shared.Tags)
@@ -103,15 +103,12 @@ function CitizenshipService.Start()
 	Net.OnAction("Ciudadania", function(player: Player, _data: any)
 		CitizenshipService.Buy(player)
 	end)
-	for _, instance in CollectionService:GetTagged(Tags.CitizenGate) do
-		setupSpot(instance)
-	end
-	CollectionService:GetInstanceAddedSignal(Tags.CitizenGate):Connect(setupSpot)
+	Tagged.Each(Tags.CitizenGate, setupSpot)
 	-- El precio sigue a la inflación.
 	task.spawn(function()
 		while true do
 			task.wait(30)
-			for _, instance in CollectionService:GetTagged(Tags.CitizenGate) do
+			for _, instance in Tagged.Get(Tags.CitizenGate) do
 				local prompt = instance:FindFirstChild(PROMPT_NAME)
 				if prompt and prompt:IsA("ProximityPrompt") then
 					refreshText(prompt)

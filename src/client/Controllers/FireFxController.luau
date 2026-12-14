@@ -10,6 +10,7 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Tagged = require(Shared.Util.Tagged)
 local FireConfig = require(Shared.Config).Lighting.Fires
 
 local TAG = "LuzFuego"
@@ -74,10 +75,7 @@ local function refreshNear()
 end
 
 function FireFxController.Start()
-	for _, instance in CollectionService:GetTagged(TAG) do
-		add(instance)
-	end
-	CollectionService:GetInstanceAddedSignal(TAG):Connect(add)
+	Tagged.Each(TAG, add)
 	CollectionService:GetInstanceRemovedSignal(TAG):Connect(remove)
 
 	local amount = FireConfig.FlickerAmount

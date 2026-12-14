@@ -19,12 +19,12 @@
 -- Para probar en Studio (chat): /rol HighPriest, /dioses 40 (DevService),
 -- /pide Tlaloc (este servicio) cambia el dios que pide ofrenda.
 
-local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Tagged = require(Shared.Util.Tagged)
 local Config = require(Shared.Config)
 local GameState = require(Shared.GameState)
 local Tags = require(Shared.Tags)
@@ -235,7 +235,7 @@ end
 -- Cambia el dios que pide ofrenda (a uno distinto de except, si se puede).
 function AltarService.RotateWanted(except: string?, forced: string?)
 	local present: { string } = {}
-	for _, altar in CollectionService:GetTagged(Tags.Altar) do
+	for _, altar in Tagged.Get(Tags.Altar) do
 		local id = godOf(altar)
 		if id and id ~= except and not table.find(present, id) then
 			table.insert(present, id)
@@ -243,7 +243,7 @@ function AltarService.RotateWanted(except: string?, forced: string?)
 	end
 	local pick = forced or (if #present > 0 then present[math.random(#present)] else "")
 	GameState.Set("GodWanting", pick)
-	for _, altar in CollectionService:GetTagged(Tags.Altar) do
+	for _, altar in Tagged.Get(Tags.Altar) do
 		altar:SetAttribute("Pide", godOf(altar) == pick)
 	end
 	local god = A.Gods[pick]
@@ -274,10 +274,7 @@ local function wantedLoop()
 end
 
 function AltarService.Start()
-	for _, altar in CollectionService:GetTagged(Tags.Altar) do
-		task.spawn(setupAltar, altar)
-	end
-	CollectionService:GetInstanceAddedSignal(Tags.Altar):Connect(setupAltar)
+	Tagged.Each(Tags.Altar, setupAltar)
 	AltarService.RotateWanted()
 	task.spawn(decayLoop)
 	task.spawn(wantedLoop)
@@ -302,7 +299,7 @@ function AltarService.Start()
 			hook(player)
 		end
 	end
-	print(`[Altares] {#CollectionService:GetTagged(Tags.Altar)} altares listos`)
+	print(`[Altares] {#Tagged.Get(Tags.Altar)} altares listos`)
 end
 
 return AltarService

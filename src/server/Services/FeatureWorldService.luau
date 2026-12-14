@@ -23,6 +23,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Tagged = require(Shared.Util.Tagged)
 local Config = require(Shared.Config)
 local Strings = require(Shared.Strings)
 local Features = Config.Features
@@ -70,13 +71,13 @@ end
 
 local function removeTagged()
 	local removed = 0
-	for _, instance in CollectionService:GetTagged(Features.OnlyWithTag) do
+	for _, instance in Tagged.Get(Features.OnlyWithTag) do
 		if instance:IsDescendantOf(Workspace) and not Features.IsOn(attributeOf(instance)) then
 			instance:Destroy()
 			removed += 1
 		end
 	end
-	for _, instance in CollectionService:GetTagged(Features.OnlyWithoutTag) do
+	for _, instance in Tagged.Get(Features.OnlyWithoutTag) do
 		local name = attributeOf(instance)
 		if instance:IsDescendantOf(Workspace) and name ~= nil and Features.IsOn(name) then
 			instance:Destroy()
@@ -138,7 +139,7 @@ local function removeHouses(feature: string, rule: any)
 	-- Sembríos de esas casas: también se quitan (y se vuelven jardín).
 	local plotRects: { [number]: Rect } = {}
 	local plots = 0
-	for _, part in CollectionService:GetTagged(PLOT_TAG) do
+	for _, part in Tagged.Get(PLOT_TAG) do
 		local id = part:GetAttribute("CasaId")
 		if type(id) == "number" and ids[id] and part:IsA("BasePart") and part:IsDescendantOf(Workspace) then
 			plotRects[id] = addBox(plotRects[id], part.CFrame, part.Size)
@@ -218,7 +219,7 @@ local function loadTemplates(): boolean
 	-- Centro de cada variante respecto a la base del tronco, medido de un
 	-- árbol ya puesto en el mapa (como tools/casas/ColocarV9.luau).
 	for _, tag in { "FloraNueva", "FloraPlantas", FLORA_TAG } do
-		for _, model in CollectionService:GetTagged(tag) do
+		for _, model in Tagged.Get(tag) do
 			local name = model:GetAttribute("Variante")
 			if type(name) ~= "string" or centers[name] or not model:IsA("Model") or not model.PrimaryPart then
 				continue

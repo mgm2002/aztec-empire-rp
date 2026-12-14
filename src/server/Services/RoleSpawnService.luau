@@ -9,12 +9,12 @@
 -- Quien entra sin Team recibe el del rol inicial (Config.Roles.StartingRole,
 -- Campesino), igual que lo que ya muestran el HUD y la tabla de jugadores.
 
-local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Teams = game:GetService("Teams")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Tagged = require(Shared.Util.Tagged)
 local Config = require(Shared.Config)
 
 local RoleSpawnService = {
@@ -74,7 +74,7 @@ local function onCharacter(player: Player, character: Model)
 		return
 	end
 	local spots = {}
-	for _, instance in CollectionService:GetTagged(tag) do
+	for _, instance in Tagged.Get(tag) do
 		if instance:IsA("BasePart") and instance:IsDescendantOf(workspace) then
 			table.insert(spots, instance)
 		end

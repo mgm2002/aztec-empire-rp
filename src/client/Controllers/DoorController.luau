@@ -8,11 +8,11 @@
 --   puerta de un solo rol (SoloRol) y no es ese rol      -> sin aviso
 -- El servidor (DoorService) vuelve a revisar todo al pulsar [E].
 
-local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Tagged = require(Shared.Util.Tagged)
 local Tags = require(Shared.Tags)
 local Strings = require(Shared.Strings)
 local DoorRules = require(Shared.DoorRules)
@@ -70,17 +70,14 @@ function DoorController.Start()
 		end)
 		refresh(door, nil)
 	end
-	for _, door in CollectionService:GetTagged(Tags.HouseDoor) do
-		onAdded(door)
-	end
-	CollectionService:GetInstanceAddedSignal(Tags.HouseDoor):Connect(onAdded)
+	Tagged.Each(Tags.HouseDoor, onAdded)
 
 	while true do
 		task.wait(UPDATE_EVERY)
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 		if root and root:IsA("BasePart") then
-			for _, door in CollectionService:GetTagged(Tags.HouseDoor) do
+			for _, door in Tagged.Get(Tags.HouseDoor) do
 				local aviso = door:FindFirstChild("Aviso")
 				if aviso and aviso:IsA("BasePart") and (aviso.Position - root.Position).Magnitude < NEAR then
 					refresh(door, root.Position)

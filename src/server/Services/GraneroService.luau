@@ -27,13 +27,13 @@
 --   /granero Maiz 300    pone la comida hecha (en porciones)
 --   /costales Maiz 10    pone los costales sin moler
 
-local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Tagged = require(Shared.Util.Tagged)
 local Config = require(Shared.Config)
 local GameState = require(Shared.GameState)
 local Strings = require(Shared.Strings)
@@ -255,7 +255,7 @@ end
 ---------------------------------------------------------------- mostrador
 
 local function findGranero(): Instance?
-	local tagged = CollectionService:GetTagged(Granero.Tag)
+	local tagged = Tagged.Get(Granero.Tag)
 	if tagged[1] then
 		return tagged[1]
 	end

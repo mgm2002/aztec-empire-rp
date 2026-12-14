@@ -15,12 +15,12 @@
 -- workspace:GetServerTimeNow()) para que el pergamino del cliente
 -- (IdolController) muestre cuánto falta para volver a rezar.
 
-local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Tagged = require(Shared.Util.Tagged)
 local Config = require(Shared.Config)
 local Tags = require(Shared.Tags)
 local Strings = require(Shared.Strings)
@@ -263,15 +263,12 @@ local function setupIdol(idol: Instance)
 end
 
 function IdolService.Start()
-	for _, idol in CollectionService:GetTagged(Tags.Idol) do
-		task.spawn(setupIdol, idol)
-	end
-	CollectionService:GetInstanceAddedSignal(Tags.Idol):Connect(setupIdol)
+	Tagged.Each(Tags.Idol, setupIdol)
 	Players.PlayerRemoving:Connect(function(player)
 		lastPrayer[player] = nil
 		praying[player] = nil
 	end)
-	print(`[Ídolos] {#CollectionService:GetTagged(Tags.Idol)} ídolos listos`)
+	print(`[Ídolos] {#Tagged.Get(Tags.Idol)} ídolos listos`)
 end
 
 return IdolService
