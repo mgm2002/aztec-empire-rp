@@ -32,10 +32,13 @@ local Economy = {
 	-- el jugador de mayor rango (orden de Config.Roles), luego el de más
 	-- edad y luego el de más cacao. Se pierde al salir, morir, volverse
 	-- criminal o pasar AfkSeconds sin moverse (si hay alguien más que lo tome).
-	Throne = { AfkSeconds = 600, AfkMoveStuds = 2, CheckSeconds = 5 },
+	Throne = { AfkSeconds = 600, AfkMoveStuds = 2, CheckSeconds = 5, ResignSeconds = 300 },
 
 	-- Compras grandes (se multiplican por el índice de precios).
 	Citizenship = 50,
+	-- Alistarse como Guerrero (Max, 13-dic): menú de roles o letrero del cuartel.
+	Warrior = 200,
+	WarriorMinAge = 16,
 	Houses = { 150, 500, 1500 }, -- básica, media, alta
 	Exams = { Jaguar = 300, Eagle = 600, Sage = 1000 },
 	BailPerMinute = 25,

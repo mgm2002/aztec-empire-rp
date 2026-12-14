@@ -13,6 +13,17 @@ return {
 	-- abierta y cualquiera la usa. Al asignar dueño se cierra.
 	OpenWithoutOwner = true,
 
+	-- Puertas que solo abre y cierra un rol (Max 13-dic: solo el Emperador).
+	-- Nombre del Model de la puerta -> Id del rol. Empiezan abiertas.
+	OnlyRoleByName = {
+		Puerta_Barda_Poniente = "Emperor",
+		Puerta_Barda_Sur = "Emperor",
+		Puerta_Aguilas_Oeste = "Emperor",
+		Puerta_Aguilas_Sur = "Emperor",
+		-- compuerta levadiza del Canal Imperial al canal público (Max 14-dic)
+		Compuerta_Canal_Imperial = "Emperor",
+	} :: { [string]: string },
+
 	OpenSoundId = "",
 	CloseSoundId = "",
 	KnockSoundId = "",

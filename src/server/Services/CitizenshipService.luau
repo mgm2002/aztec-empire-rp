@@ -99,6 +99,10 @@ local function setupSpot(instance: Instance)
 end
 
 function CitizenshipService.Start()
+	-- Compra desde el menú de roles (sin ir con el señor).
+	Net.OnAction("Ciudadania", function(player: Player, _data: any)
+		CitizenshipService.Buy(player)
+	end)
 	for _, instance in CollectionService:GetTagged(Tags.CitizenGate) do
 		setupSpot(instance)
 	end

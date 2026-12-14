@@ -338,6 +338,10 @@ function HudController.Start()
 			require(script.Parent.MapController).Toggle()
 			return
 		end
+		if id == "Role" then -- menú de roles
+			require(script.Parent.RoleController).Toggle()
+			return
+		end
 		if id == "Inventory" then -- lo mismo que la casilla "+" de la barra
 			HudController.ShowToast(Strings.Get("INVENTORY_SOON"))
 			return

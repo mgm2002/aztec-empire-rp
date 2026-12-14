@@ -11,6 +11,7 @@ return {
 	PrisonSpawn = "PrisonSpawn", -- celda de la prisión
 	CityZone = "CityZone", -- bloques invisibles que cubren Tenochtitlan
 	CitizenGate = "CitizenGate", -- puesto de la calzada donde se compra la ciudadanía
+	WarriorSign = "WarriorSign", -- letrero del cuartel donde un Ciudadano se alista como Guerrero
 	JobBoard = "JobBoard", -- tablero de trabajos (atributo Zone = "Outside" o "City")
 	JobSpot = "JobSpot", -- lugar de una tarea (atributo Job)
 	ShopStall = "ShopStall", -- puesto del tianguis (atributo Stall)

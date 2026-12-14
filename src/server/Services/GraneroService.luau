@@ -219,9 +219,33 @@ local function buildSign(model: Instance)
 	local ink = Color3.fromRGB(70, 38, 22)
 	local red = Color3.fromRGB(150, 40, 30)
 	signNote = line(0.055, 0.08, red, Enum.Font.GothamBold)
-	local rowsY = { 0.185, 0.395, 0.61, 0.825 }
+	-- Renglones junto a los íconos pintados. El letrero viejo (4 íconos) los
+	-- trae en 0.185/0.395/0.61/0.825; con más cultivos se reparten parejo
+	-- entre el título y la línea del encargado, o se leen del atributo
+	-- "Renglones" de Letrero_Pantalla ("0.17,0.32,...") si el letrero nuevo
+	-- trae los íconos en otro lugar.
+	local count = #Agriculture.Crops
+	local rowsY: { number } = {}
+	local custom = screen:GetAttribute("Renglones")
+	if type(custom) == "string" then
+		for value in string.gmatch(custom, "[^,%s]+") do
+			local number = tonumber(value)
+			if number then
+				table.insert(rowsY, number)
+			end
+		end
+	end
+	if #rowsY < count then
+		rowsY = if count <= 4 then { 0.185, 0.395, 0.61, 0.825 } else {}
+		if #rowsY < count then
+			for index = 1, count do
+				table.insert(rowsY, 0.17 + (0.84 - 0.17) * (index - 1) / math.max(1, count - 1))
+			end
+		end
+	end
+	local rowHeight = math.min(0.13, 0.8 / count)
 	for index, crop in Agriculture.Crops do
-		signRows[crop.Id] = line(rowsY[index] or (0.185 + 0.21 * (index - 1)), 0.13, ink, Enum.Font.GothamBlack)
+		signRows[crop.Id] = line(rowsY[index], rowHeight, ink, Enum.Font.GothamBlack)
 	end
 	signJob = line(0.95, 0.07, red, Enum.Font.GothamBold)
 	gui.Parent = screen
@@ -570,7 +594,11 @@ local function onDevChat(player: Player, message: string)
 	end
 	local crop = cropId and Agriculture.CropsById[cropId]
 	if not crop then
-		print(`[Dev] /{command}: usa Maiz, Frijol, Calabaza o Chile`)
+		local ids = {}
+		for _, each in Agriculture.Crops do
+			table.insert(ids, each.Id)
+		end
+		print(`[Dev] /{command}: usa {table.concat(ids, ", ")}`)
 		return
 	end
 	if command == "granero" then

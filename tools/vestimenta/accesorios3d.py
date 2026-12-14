@@ -476,6 +476,24 @@ def tocado_guardia(p):
                  bend=Vector((sx * 0.05, 0.12, 0)), rib="cafe_osc")
 
 
+@piece("Tocado_Guerrero", "HatAttachment", "Diadema austera de guerrero: banda de algodón con cordel, nudo atrás y una sola pluma de águila")
+def tocado_guerrero(p):
+    z = HEAD_C.z + 0.25
+    R = HEAD_R + 0.035
+    p.cyl((0, 0, z), R, 0.18, "manta", verts=24)
+    p.torus((0, 0, z - 0.02), R + 0.012, 0.018, "cordel", seg=24, mseg=4)
+    # nudo atrás con dos puntas cortas
+    p.sphere((0, R + 0.05, z), (0.1, 0.07, 0.09), "manta", seg=8, rings=5)
+    for sx in (-1, 1):
+        p.mesh([(sx * 0.03, R + 0.07, z), (sx * 0.12, R + 0.07, z), (sx * 0.16, R + 0.12, z - 0.38),
+                (sx * 0.07, R + 0.12, z - 0.42)], [(0, 1, 2, 3)], "manta", 0.02)
+    # una sola pluma de águila parada atrás, un poco inclinada
+    base = Vector((0.05, R + 0.03, z + 0.06))
+    d = Vector((0.12, 0.28, 1.0))
+    feather2(p, base, d, 0.95, 0.21, [(0.55, "blanco"), (0.85, "cafe"), (1.0, "cafe_osc")], side=Vector((1, 0, -0.12)),
+             bend=Vector((0.03, 0.12, 0)), rib="cafe_osc")
+
+
 @piece("Lanza", "RightGripAttachment", "Lanza de guardia: asta de madera, punta ancha con navajas de obsidiana y borla roja")
 def lanza(p):
     x, y, hz = -1.5, -0.05, 1.75
