@@ -12,6 +12,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Remotes = require(Shared.Remotes)
 local Strings = require(Shared.Strings)
+local Assets = require(script.Parent.Parent.UI.Assets)
 local Kit = require(script.Parent.Parent.UI.Kit)
 local Theme = require(script.Parent.Parent.UI.Theme)
 
@@ -48,53 +49,130 @@ end
 
 type Step = "Gender" | "Skin" | "Face"
 
+-- Estilo códice (Max, 14-dic), como el menú de casas: papel amate claro,
+-- greca roja bajo el título y contornos de tinta.
+local INK = Color3.fromRGB(28, 20, 14)
+local INK_SOFT = Color3.fromRGB(96, 64, 38)
+local SHEET_COLOR = Color3.fromRGB(238, 226, 198)
+local SEAL_RED = Color3.fromRGB(158, 46, 32)
+local TOP = 84 -- donde empieza el contenido (debajo del título y la greca)
+
+local function has(id: string?): boolean
+	return id ~= nil and id ~= ""
+end
+
 local pickerStep: Step? = nil
 
--- Panel base de cada paso: título arriba y el resto lo pone cada paso.
+-- Panel base de cada paso: hoja de códice con título y greca; el resto lo pone cada paso.
 local function newPanel(width: number, height: number, titleKey: string): Frame
-	local panel = Kit.panel({
+	local panel = make("Frame", {
 		Name = "ElegirPersonaje",
 		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundColor3 = SHEET_COLOR,
+		BorderSizePixel = 0,
 		Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.fromOffset(width, height),
 		ZIndex = 2,
+	}, {
+		Kit.corner(6),
+		make("UIStroke", { Color = INK, Thickness = 2.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }),
+		-- Fibras del amate (assets/casas/Amate.png, se repite), apenas visibles.
+		make("ImageLabel", {
+			Name = "Amate",
+			BackgroundTransparency = 1,
+			Image = if has(Assets.Amate) then Assets.Amate else "",
+			ImageTransparency = 0.78,
+			ScaleType = Enum.ScaleType.Tile,
+			Size = UDim2.fromScale(1, 1),
+			TileSize = UDim2.fromOffset(512, 512),
+			ZIndex = 2,
+		}, { Kit.corner(6) }),
+		-- Línea fina de tinta por dentro, como el borde de una hoja pintada.
+		make("Frame", {
+			Name = "Marco",
+			BackgroundTransparency = 1,
+			Position = UDim2.fromOffset(6, 6),
+			Size = UDim2.new(1, -12, 1, -12),
+			ZIndex = 2,
+		}, {
+			Kit.corner(4),
+			make("UIStroke", { Color = INK, Thickness = 1 }),
+		}),
 	})
 	Kit.label({
 		Text = Strings.Get(titleKey),
 		FontFace = Theme.FontTitle,
+		TextColor3 = INK,
+		TextStrokeTransparency = 1,
 		TextSize = 28,
 		TextXAlignment = Enum.TextXAlignment.Center,
-		Position = UDim2.fromOffset(0, 18),
+		Position = UDim2.fromOffset(0, 14),
 		Size = UDim2.new(1, 0, 0, 34),
+		ZIndex = 3,
+		Parent = panel,
+	})
+	-- Greca escalonada roja (assets/casas/Greca.png); sin imagen, franja roja.
+	local hasGreca = has(Assets.Greca)
+	make("ImageLabel", {
+		Name = "Greca",
+		BackgroundColor3 = SEAL_RED,
+		BackgroundTransparency = if hasGreca then 1 else 0,
+		BorderSizePixel = 0,
+		Image = if hasGreca then Assets.Greca else "",
+		Position = UDim2.fromOffset(18, if hasGreca then 52 else 59),
+		ScaleType = Enum.ScaleType.Tile,
+		Size = UDim2.new(1, -36, 0, if hasGreca then 18 else 4),
+		TileSize = UDim2.fromOffset(24, 18),
+		ZIndex = 3,
+		Parent = panel,
+	})
+	make("Frame", {
+		Name = "Linea",
+		BackgroundColor3 = INK,
+		BorderSizePixel = 0,
+		Position = UDim2.fromOffset(18, 72),
+		Size = UDim2.new(1, -36, 0, 2),
 		ZIndex = 3,
 		Parent = panel,
 	})
 	return panel
 end
 
+-- Botón de tinta sobre el papel.
+local function inkStroke(guiObject: GuiObject, thickness: number)
+	local stroke = guiObject:FindFirstChildOfClass("UIStroke")
+	if stroke then
+		stroke.Color = INK
+		stroke.Thickness = thickness
+	end
+end
+
 local function genderStep(): Frame
-	local panel = newPanel(360, 200, "OUTFIT_PICK_TITLE")
+	local panel = newPanel(360, 214, "OUTFIT_PICK_TITLE")
 	Kit.label({
 		Text = Strings.Get("OUTFIT_PICK_HINT"),
 		FontFace = Theme.FontRegular,
-		TextColor3 = Theme.TextDim,
+		TextColor3 = INK_SOFT,
+		TextStrokeTransparency = 1,
 		TextSize = 15,
 		TextWrapped = true,
 		TextTruncate = Enum.TextTruncate.None,
 		TextXAlignment = Enum.TextXAlignment.Center,
-		Position = UDim2.fromOffset(20, 56),
+		Position = UDim2.fromOffset(20, TOP - 4),
 		Size = UDim2.new(1, -40, 0, 40),
 		ZIndex = 3,
 		Parent = panel,
 	})
 	local male = button(Strings.Get("OUTFIT_MALE"), Theme.TurquoiseDark)
-	male.Position = UDim2.new(0.5, -150, 0, 120)
+	male.Position = UDim2.new(0.5, -150, 0, TOP + 44)
 	male.Size = UDim2.fromOffset(140, 52)
 	male.Parent = panel
 	local female = button(Strings.Get("OUTFIT_FEMALE"), Theme.TurquoiseDark)
-	female.Position = UDim2.new(0.5, 10, 0, 120)
+	female.Position = UDim2.new(0.5, 10, 0, TOP + 44)
 	female.Size = UDim2.fromOffset(140, 52)
 	female.Parent = panel
+	inkStroke(male, 2)
+	inkStroke(female, 2)
 	male.Activated:Connect(function()
 		request({ Gender = "H" })
 	end)
@@ -109,7 +187,8 @@ local function skinStep(): Frame
 	local tones = Config.Outfits.SkinTones
 	local size, gap = 56, 12
 	local rowWidth = #tones * size + (#tones - 1) * gap
-	local panel = newPanel(rowWidth + 48, 150, "OUTFIT_SKIN_TITLE")
+	local panel = newPanel(math.max(rowWidth + 48, 360), TOP + size + 26, "OUTFIT_SKIN_TITLE")
+	local left = (math.max(rowWidth + 48, 360) - rowWidth) // 2
 	for i, color in tones do
 		local swatch = make("TextButton", {
 			Name = `Tono{i}`,
@@ -117,12 +196,12 @@ local function skinStep(): Frame
 			BackgroundColor3 = color,
 			BorderSizePixel = 0,
 			Text = "",
-			Position = UDim2.fromOffset(24 + (i - 1) * (size + gap), 70),
+			Position = UDim2.fromOffset(left + (i - 1) * (size + gap), TOP + 6),
 			Size = UDim2.fromOffset(size, size),
 			ZIndex = 3,
 		}, {
 			Kit.corner(size // 2),
-			make("UIStroke", { Color = Theme.Gold, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }),
+			make("UIStroke", { Color = INK, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }),
 		})
 		swatch.Parent = panel
 		swatch.Activated:Connect(function()
@@ -138,7 +217,7 @@ local function faceStep(): Frame
 	local perRow, size, gap = 5, 72, 10
 	local rows = math.ceil(#faces / perRow)
 	local width = perRow * size + (perRow - 1) * gap + 48
-	local panel = newPanel(width, 70 + rows * (size + gap) + 14, "OUTFIT_FACE_TITLE")
+	local panel = newPanel(width, TOP + 6 + rows * (size + gap) + 14, "OUTFIT_FACE_TITLE")
 	for i, entry in faces do
 		local id = entry.Id or entry.Head
 		local col = (i - 1) % perRow
@@ -146,16 +225,16 @@ local function faceStep(): Frame
 		local face = make("ImageButton", {
 			Name = `Rostro{i}`,
 			AutoButtonColor = true,
-			BackgroundColor3 = Theme.Stone,
+			BackgroundColor3 = Color3.new(1, 1, 1), -- recuadro blanco (Max, 14-dic)
 			BorderSizePixel = 0,
 			Image = `rbxthumb://type=Asset&id={id}&w=150&h=150`,
 			ScaleType = Enum.ScaleType.Fit,
-			Position = UDim2.fromOffset(24 + col * (size + gap), 66 + row * (size + gap)),
+			Position = UDim2.fromOffset(24 + col * (size + gap), TOP + 6 + row * (size + gap)),
 			Size = UDim2.fromOffset(size, size),
 			ZIndex = 3,
 		}, {
 			Kit.corner(8),
-			make("UIStroke", { Color = Theme.Gold, Thickness = 1.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }),
+			make("UIStroke", { Color = INK, Thickness = 1.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }),
 		})
 		face.Parent = panel
 		face.Activated:Connect(function()
