@@ -28,6 +28,11 @@
 --   * Clientes NPC: con menos de Npc.FewPlayers jugadores, cada
 --     Npc.EverySeconds un puesto atendido puede vender 1 platillo a la
 --     ciudad (más probable con menos jugadores).
+--
+-- Nopaleras (Config.Agriculture.Nopaleras): modelos o piezas con la
+-- etiqueta Nopalera. [E] corta Gives tunas gratis; las partes cuyo nombre
+-- lleva "Tunas" se esconden y vuelven tras RegrowSeconds (atributo
+-- ConTunas del modelo).
 
 local CollectionService = game:GetService("CollectionService")
 local HttpService = game:GetService("HttpService")
@@ -48,6 +53,7 @@ local RoleSpawnService = require(script.Parent.RoleSpawnService)
 local Agriculture = Config.Agriculture
 local Cooking = Agriculture.Cooking
 local Stalls = Agriculture.Stalls
+local Nopaleras = Agriculture.Nopaleras
 
 local CocinaService = {
 	Priority = 80,
@@ -284,7 +290,20 @@ type Stall = {
 	part: BasePart,
 	owner: Player?,
 	stock: { [string]: number },
+	kind: any, -- Stalls.Kinds (o nil = vende todo)
 }
+
+local function sellsList(stall: Stall): string
+	local names = {}
+	for _, id in (stall.kind and stall.kind.Sells or {}) do
+		table.insert(names, string.lower(itemName(id)))
+	end
+	return table.concat(names, ", ")
+end
+
+local function sells(stall: Stall, id: string): boolean
+	return stall.kind == nil or table.find(stall.kind.Sells, id) ~= nil
+end
 
 local stalls: { [number]: Stall } = {}
 
@@ -394,7 +413,9 @@ local function onStall(player: Player, data: any)
 	end
 	if op == "atender" then
 		local role = RoleSpawnService.RoleOf(player).Id
-		if (Stalls.ForbiddenRoles :: any)[role] then
+		if stall.kind and stall.kind.Soon then
+			Net.Fire(player, "Notify", "STALL_SOON")
+		elseif (Stalls.ForbiddenRoles :: any)[role] then
 			Net.Fire(player, "Notify", "STALL_ROLE")
 		elseif stall.owner and stall.owner ~= player then
 			Net.Fire(player, "Notify", "STALL_TAKEN", { name = stall.owner.DisplayName })
@@ -421,6 +442,10 @@ local function onStall(player: Player, data: any)
 			return
 		end
 		if op == "surtir" then
+			if not sells(stall, id) then
+				Net.Fire(player, "Notify", "STALL_WRONG_DISH", { list = sellsList(stall) })
+				return
+			end
 			n = math.min(n, InventoryService.Count(player, id), Stalls.MaxStock - stallTotal(stall))
 			if n <= 0 then
 				Net.Fire(player, "Notify", "STALL_FULL", { max = Stalls.MaxStock })
@@ -470,7 +495,12 @@ local function addStall(model: Instance)
 	prompt.RequiresLineOfSight = false
 	prompt:SetAttribute("Puesto", number)
 	prompt.Parent = part
-	local stall: Stall = { model = model, part = part, owner = nil, stock = {} }
+	local kind = Agriculture.StallKind(model:GetAttribute("Tipo"), number)
+	if kind then
+		model:SetAttribute("Tipo", kind.Id)
+		prompt.ActionText = Strings.Get(kind.Name)
+	end
+	local stall: Stall = { model = model, part = part, owner = nil, stock = {}, kind = kind }
 	stalls[number] = stall
 	publish(stall)
 end
@@ -494,6 +524,100 @@ local function npcLoop()
 			end
 		end
 	end
+end
+
+---------------------------------------------------------------- nopaleras
+
+local function fruitParts(nopalera: Instance): { BasePart }
+	local parts = {}
+	local list: { Instance } = if nopalera:IsA("BasePart") then { nopalera } else nopalera:GetDescendants()
+	for _, item in list do
+		if item:IsA("BasePart") and string.find(item.Name, Nopaleras.FruitWord, 1, true) then
+			table.insert(parts, item)
+		end
+	end
+	return parts
+end
+
+local function setFruit(nopalera: Instance, visible: boolean)
+	nopalera:SetAttribute("ConTunas", visible)
+	for _, part in fruitParts(nopalera) do
+		if part ~= nopalera then
+			local saved = part:GetAttribute("TunasAlfa")
+			if saved == nil then
+				part:SetAttribute("TunasAlfa", part.Transparency)
+				saved = part.Transparency
+			end
+			part.Transparency = if visible then saved :: number else 1
+		end
+	end
+end
+
+local nopaleras: { [Instance]: boolean } = {}
+
+local function addNopalera(nopalera: Instance)
+	if nopaleras[nopalera] then
+		return
+	end
+	local part: BasePart? = nil
+	local top: Vector3
+	if nopalera:IsA("Model") then
+		local model = nopalera :: Model
+		part = model.PrimaryPart or model:FindFirstChildWhichIsA("BasePart", true)
+		-- A media altura de la planta: se ve al acercarse por cualquier lado.
+		top = model:GetBoundingBox().Position
+	elseif nopalera:IsA("BasePart") then
+		local single = nopalera :: BasePart
+		part = single
+		top = single.Position + Vector3.new(0, Nopaleras.PromptHeight, 0)
+	else
+		return
+	end
+	if not part then
+		return
+	end
+	local holder: BasePart = part
+	nopaleras[nopalera] = true
+	local anchor = Instance.new("Attachment")
+	anchor.Name = "NopalAncla"
+	anchor.WorldPosition = top
+	anchor.Parent = holder
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = "NopalPrompt"
+	prompt.ActionText = Strings.Get("NOPAL_ACTION")
+	prompt.ObjectText = Strings.Get("NOPAL_OBJECT")
+	prompt.HoldDuration = Nopaleras.HoldSeconds
+	prompt.MaxActivationDistance = Nopaleras.PromptDistance
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = anchor
+	setFruit(nopalera, true)
+
+	prompt.Triggered:Connect(function(player)
+		if nopalera:GetAttribute("ConTunas") == false then
+			Net.Fire(player, "Notify", "NOPAL_EMPTY")
+			return
+		end
+		if InventoryService.Room(player, "Tuna") < 1 then
+			Net.Fire(player, "Notify", "NOPAL_NO_ROOM")
+			return
+		end
+		local n = math.min(Nopaleras.Gives, InventoryService.Room(player, "Tuna"))
+		local added = InventoryService.Add(player, "Tuna", n)
+		if added > 0 then
+			Net.Fire(player, "Notify", "NOPAL_GOT", { n = added })
+			setFruit(nopalera, false)
+			prompt.Enabled = false
+			task.delay(Nopaleras.RegrowSeconds, function()
+				if nopalera.Parent then
+					setFruit(nopalera, true)
+					prompt.Enabled = true
+				end
+			end)
+		end
+	end)
+	nopalera.Destroying:Connect(function()
+		nopaleras[nopalera] = nil
+	end)
 end
 
 ---------------------------------------------------------------- arranque
@@ -531,6 +655,11 @@ function CocinaService.Start()
 		end
 	end)
 	task.spawn(npcLoop)
+
+	for _, nopalera in CollectionService:GetTagged(Nopaleras.Tag) do
+		addNopalera(nopalera)
+	end
+	CollectionService:GetInstanceAddedSignal(Nopaleras.Tag):Connect(addNopalera)
 end
 
 return CocinaService

@@ -287,8 +287,9 @@ local function rebuildPuesto()
 	if not model then
 		return
 	end
+	local kind = Agriculture.StallKind(model:GetAttribute("Tipo"), stallNumber)
 	if title then
-		title.Text = Strings.Get("STALL_TITLE") .. " " .. stallNumber
+		title.Text = if kind then Strings.Get(kind.Name) else Strings.Get("STALL_ACTION")
 	end
 	local ownerId = model:GetAttribute("Dueno")
 	local mine = ownerId == player.UserId
@@ -299,6 +300,17 @@ local function rebuildPuesto()
 		return order
 	end
 
+	if kind then
+		local names = {}
+		for _, id in kind.Sells do
+			table.insert(names, string.lower(itemName(id)))
+		end
+		text(card(nextOrder(), 26), Strings.Get("STALL_SELLS", { list = table.concat(names, ", ") }), 0, 3, 1, 20, Theme.Gold, 13)
+		if kind.Soon then
+			text(card(nextOrder(), 40), Strings.Get("STALL_SOON"), 0, 4, 1, 32, Theme.TextDim, 13)
+			return
+		end
+	end
 	local top = card(nextOrder(), 40)
 	if free then
 		text(top, Strings.Get("STALL_FREE_TEXT"), 0, 2, 0.6, 36, Theme.TextDim, 12)
@@ -352,7 +364,7 @@ local function rebuildPuesto()
 		local any = false
 		for _, item in Agriculture.Items do
 			local n = have[item.Id] or 0
-			if n > 0 and (Stalls.Prices :: any)[item.Id] then
+			if n > 0 and (Stalls.Prices :: any)[item.Id] and (not kind or table.find(kind.Sells, item.Id)) then
 				any = true
 				local row = card(nextOrder(), 36)
 				text(row, `{itemName(item.Id)} × {n}`, 0, 8, 0.4, 20)
