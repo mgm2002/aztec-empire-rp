@@ -28,7 +28,7 @@ export type RightDock = {
 	-- average 0-100, myVote 0-100 (nil = no puede votar: es el Emperador)
 	SetApproval: (average: number, voters: number, myVote: number?) -> (),
 	OnVote: (callback: (direction: number) -> ()) -> (),
-	-- Botón "Gobierno" arriba del marco: solo lo ve el Emperador.
+	-- Botón "Gobierno" junto al marco: solo lo ve el Emperador.
 	SetGovernVisible: (visible: boolean) -> (),
 	OnGovern: (callback: () -> ()) -> (),
 }
@@ -370,12 +370,13 @@ function RightDock.new(): RightDock
 
 	local govern = make("TextButton", {
 		Name = "Govern",
-		AnchorPoint = Vector2.new(1, 1),
+		-- A la izquierda del marco, arriba: encima chocaba con los botones de arriba.
+		AnchorPoint = Vector2.new(1, 0),
 		AutoButtonColor = true,
 		BackgroundColor3 = Theme.TurquoiseDark,
 		BorderSizePixel = 0,
 		FontFace = Theme.FontTitle,
-		Position = UDim2.new(1, -4, 0, -6),
+		Position = UDim2.new(0, -6, 0, 8),
 		Size = UDim2.fromOffset(150, 34),
 		Text = Strings.Get("GOV_BUTTON"),
 		TextColor3 = Theme.Gold,
