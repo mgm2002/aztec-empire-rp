@@ -20,6 +20,8 @@ return {
 		Puerta_Barda_Sur = "Emperor",
 		Puerta_Aguilas_Oeste = "Emperor",
 		Puerta_Aguilas_Sur = "Emperor",
+		-- compuerta levadiza del Canal Imperial al canal público (Max 14-dic)
+		Compuerta_Canal_Imperial = "Emperor",
 	} :: { [string]: string },
 
 	OpenSoundId = "",
