@@ -116,7 +116,6 @@ local es: { [string]: string } = {
 	EMPEROR_YOU = "¡Eres el Emperador! Abre Gobierno para fijar el salario y el tributo",
 	EMPEROR_LOST_DEATH = "{name} murió y dejó el trono",
 	EMPEROR_LOST_AFK = "{name} perdió el trono por estar inactivo",
-	EMPEROR_LOST_CRIMINAL = "{name} perdió el trono por criminal",
 	GOV_BUTTON = "Gobierno",
 	GOV_TITLE = "Gobierno del Imperio",
 	GOV_WAGE = "Salario cada 30 s",

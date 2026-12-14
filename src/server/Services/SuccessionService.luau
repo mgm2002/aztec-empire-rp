@@ -10,11 +10,12 @@
 -- El trono se vacía cuando el Emperador:
 --   * sale del juego,
 --   * muere (por edad o por lo que sea),
---   * se vuelve criminal,
 --   * pasa Config.Economy.Throne.AfkSeconds sin moverse ni usar su panel
 --     (solo si hay alguien más que pueda tomarlo).
 -- Al perder el trono vuelve al rol que tenía antes de subir.
 --
+-- El Emperador tiene impunidad (Max, 13-dic): nunca se vuelve criminal; el
+-- sistema de crimen debe preguntar SuccessionService.HasImpunity(player).
 -- Los criminales nunca suben al trono. En Studio, quien usó /rol tampoco
 -- (DevService le pone el atributo DevRole) para poder probar otros roles solo.
 
@@ -137,6 +138,11 @@ local function dethrone(player: Player, noticeKey: string?)
 	RoleSpawnService.SetRole(player, back)
 end
 
+-- El Emperador no puede ser acusado ni arrestado.
+function SuccessionService.HasImpunity(player: Player): boolean
+	return RoleSpawnService.RoleOf(player).Id == "Emperor"
+end
+
 function SuccessionService.GetPreviousRole(player: Player): string?
 	return previousRole[player]
 end
@@ -165,12 +171,6 @@ local function onPlayerAdded(player: Player)
 		task.spawn(watchCharacter, player, player.Character)
 	end
 	player:GetPropertyChangedSignal("Team"):Connect(function()
-		local role = RoleSpawnService.RoleOf(player)
-		if role.Id == "Criminal" and previousRole[player] then
-			-- Era el Emperador y lo hicieron criminal.
-			previousRole[player] = nil
-			Net.FireAll("Notify", "EMPEROR_LOST_CRIMINAL", { name = player.DisplayName })
-		end
 		task.defer(fillThrone, nil)
 	end)
 	task.spawn(function()
