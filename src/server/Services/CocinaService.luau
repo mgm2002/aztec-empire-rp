@@ -151,8 +151,8 @@ local function addPrompt(stove: Instance)
 	local top = if stove:IsA("Model")
 		then (stove :: Model):GetBoundingBox().Position + Vector3.new(0, Cooking.PromptHeight, 0)
 		else part.Position + Vector3.new(0, part.Size.Y / 2 + Cooking.PromptHeight, 0)
+	anchor.Parent = part -- primero el padre: sin padre, WorldPosition se guarda como posición local
 	anchor.WorldPosition = top
-	anchor.Parent = part
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "CocinarPrompt"
 	prompt.ActionText = Strings.Get("COOK_ACTION")
@@ -580,8 +580,8 @@ local function addNopalera(nopalera: Instance)
 	nopaleras[nopalera] = true
 	local anchor = Instance.new("Attachment")
 	anchor.Name = "NopalAncla"
-	anchor.WorldPosition = top
 	anchor.Parent = holder
+	anchor.WorldPosition = top
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "NopalPrompt"
 	prompt.ActionText = Strings.Get("NOPAL_ACTION")
