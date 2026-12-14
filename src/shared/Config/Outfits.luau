@@ -114,6 +114,8 @@ local ROLES: { [string]: RoleOutfit } = {
 	General = warrior("General", Color3.fromRGB(179, 38, 42),
 		{ "Bandera_General", "Tocado_Quetzal", "Escudo_General", "Macuahuitl", "Orejeras_Oro" }),
 	Eagle = warrior("Eagle", Color3.fromRGB(107, 74, 46), { "Casco_Aguila", "Escudo_Guerrero", "Macuahuitl", "Orejeras_Simples" }),
+	-- Guerrero raso (Max, 13-dic): traje del Águila sin casco ni armas, diadema austera de una pluma.
+	Warrior = warrior("Eagle", Color3.fromRGB(107, 74, 46), { "Tocado_Guerrero", "Orejeras_Simples" }),
 	Jaguar = warrior("Jaguar", Color3.fromRGB(217, 154, 43), { "Casco_Jaguar", "Escudo_Guerrero", "Macuahuitl", "Orejeras_Simples" }),
 	Sage = civil("Sage", Color3.fromRGB(242, 239, 230),
 		{ "Capa_Sabio", "Codice", "Orejeras_Simples" }, { "Capa_Sabio", "Codice", "Orejeras_Simples" }),

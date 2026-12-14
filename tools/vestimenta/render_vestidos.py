@@ -185,7 +185,12 @@ if GEN == "NPC":  # NPC de ambiente (Config/Outfits.luau, NPCS): rol base + piez
         ("Jaguar", "H", ["Tocado_Guardia", "Escudo_Guerrero", "Orejeras_Simples", "Lanza"]),
         ("HighPriest", "H", ["Bolsa_Copal", "Orejeras_Obsidiana", "Sahumador"]),
     ]
-for role, warrior, accs in ([] if GEN == "NPC" else ROLES):
+if GEN == "GUERRERO":  # rol Guerrero (v1): traje del guardia Águila + diadema de una pluma; al lado, el guardia NPC
+    LINEUP = [
+        ("Eagle", "H", ["Tocado_Guerrero", "Orejeras_Simples"]),
+        ("Eagle", "H", ["Tocado_Guardia", "Orejeras_Simples"]),
+    ]
+for role, warrior, accs in ([] if GEN in ("NPC", "GUERRERO") else ROLES):
     if accs is None:  # Ciudadanos: la tilma corta es solo de hombres
         accs = ["Capa_Corta_Blanca", "Orejeras_Simples"] if GEN == "H" else ["Orejeras_Simples"]
     LINEUP.append((role, "H" if warrior else GEN, accs))
@@ -215,6 +220,9 @@ cam = bpy.context.active_object
 cam.data.type = "ORTHO"
 cam.data.ortho_scale = 48
 sc.camera = cam
+if len(LINEUP) <= 3:  # pocas figuras: cámara más cerca
+    cam.data.ortho_scale = 13
+    sc.render.resolution_x, sc.render.resolution_y = 1500, 1100
 
 
 def shot(path, rotz):

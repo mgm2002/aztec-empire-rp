@@ -20,6 +20,8 @@ local Roles: { RoleInfo } = {
 	{ Id = "General", Team = "Aztec Militia General", Name = "ROLE_GENERAL", Quota = 1, Color = Color3.fromRGB(151, 0, 0), SpawnTag = "CitySpawn" },
 	{ Id = "Eagle", Team = "Eagle Warriors", Name = "ROLE_EAGLE", Quota = 10, Color = Color3.fromRGB(255, 140, 0), SpawnTag = "CitySpawn" },
 	{ Id = "Jaguar", Team = "Jaguar Warriors", Name = "ROLE_JAGUAR", Quota = 15, Color = Color3.fromRGB(34, 139, 34), SpawnTag = "CitySpawn" },
+	-- Guerrero raso (Max, 13-dic): sale en la v1; cuida al Emperador y la puerta y defiende en la Rebelión.
+	{ Id = "Warrior", Team = "Warriors", Name = "ROLE_WARRIOR", Quota = 15, Color = Color3.fromRGB(160, 82, 45), SpawnTag = "CitySpawn" },
 	{ Id = "Sage", Team = "Great Sages", Name = "ROLE_SAGE", Quota = 5, Color = Color3.fromRGB(4, 175, 236), SpawnTag = "CitySpawn" },
 	{ Id = "Elite", Team = "Elite Citizens", Name = "ROLE_ELITE", Quota = nil, Color = Color3.fromRGB(30, 144, 255), SpawnTag = "CitySpawn" },
 	{ Id = "Citizen", Team = "Citizens", Name = "ROLE_CITIZEN", Quota = nil, Color = Color3.fromRGB(242, 243, 243), SpawnTag = "CitySpawn" },

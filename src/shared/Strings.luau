@@ -16,6 +16,7 @@ local es: { [string]: string } = {
 	ROLE_GENERAL = "General Azteca",
 	ROLE_EAGLE = "Guerreros Águila",
 	ROLE_JAGUAR = "Guerreros Jaguar",
+	ROLE_WARRIOR = "Guerreros",
 	ROLE_SAGE = "Grandes Sabios",
 	ROLE_ELITE = "Ciudadanos de Élite",
 	ROLE_CITIZEN = "Ciudadanos",
