@@ -90,10 +90,11 @@ return {
 	-- Lo que dibuja cada jugador.
 	Visible = {
 		Radius = 260, -- studs desde la cámara
-		MaxPhone = 15, -- celulares y tabletas
-		MaxDesktop = 35, -- PC y consola
+		-- Medido 13-dic en la laptop de Max: 35 dibujados bajaban de 33 a 27 FPS.
+		MaxPhone = 10, -- celulares y tabletas
+		MaxDesktop = 20, -- PC y consola
 		ChooseEvery = 0.4, -- segundos entre cada repaso de quién se ve
-		AnimateRadius = 140, -- más lejos se mueven pero sin animar las piernas
+		AnimateRadius = 90, -- más lejos se mueven pero sin animar las piernas
 	},
 
 	-- Animaciones de Roblox (R15) que todos pueden usar.

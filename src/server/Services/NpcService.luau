@@ -403,6 +403,24 @@ local function sampleFloor(lo: Vector3, hi: Vector3, avoid: { { Vector3 } }): { 
 	return out
 end
 
+-- true si hacia los 4 lados hay algo (muro, columna) antes de salir de la caja
+-- del edificio: el punto está en su patio y no en la calle de afuera.
+local function enclosed(p: Vector3, lo: Vector3, hi: Vector3): boolean
+	local origin = p + Vector3.new(0, 3, 0)
+	local rays = {
+		Vector3.xAxis * (hi.X - p.X + 2),
+		-Vector3.xAxis * (p.X - lo.X + 2),
+		Vector3.zAxis * (hi.Z - p.Z + 2),
+		-Vector3.zAxis * (p.Z - lo.Z + 2),
+	}
+	for _, ray in rays do
+		if not Workspace:Raycast(origin, ray, rayParams) then
+			return false
+		end
+	end
+	return true
+end
+
 -- Escoge k puntos bien repartidos (el siguiente siempre es el más lejano a los ya escogidos).
 local function spread(points: { Vector3 }, k: number): { Vector3 }
 	if #points <= k then
@@ -513,7 +531,20 @@ local function buildIsland()
 	if market then
 		local lo, hi = worldBox(market)
 		marketBox = { lo, hi }
-		for _, p in spread(sampleFloor(lo, hi, {}), NET.MarketPoints) do
+		-- Solo el patio: puntos rodeados por las galerías (no la calle de afuera).
+		local floor = sampleFloor(lo, hi, {})
+		local inside = {}
+		for _, p in floor do
+			if enclosed(p, lo, hi) then
+				table.insert(inside, p)
+			end
+		end
+		if #inside >= 6 then
+			floor = inside
+		else
+			warn(`[NPC] Mercado: solo {#inside} puntos dentro del patio; uso todo el piso de su caja`)
+		end
+		for _, p in spread(floor, NET.MarketPoints) do
 			local id = addNode(p, "mercado", "mercado")
 			nodes[id].edge = math.min(p.X - lo.X, hi.X - p.X, p.Z - lo.Z, hi.Z - p.Z)
 			table.insert(marketNodes, id)
@@ -1211,6 +1242,7 @@ local function prepareMold(model: Model, kind: string)
 			d.CanQuery = false
 			d.CanTouch = false
 			d.Massless = true
+			d.CastShadow = false -- las sombras son lo más caro de este mapa
 		end
 	end
 	local humanoid = model:FindFirstChildOfClass("Humanoid")
@@ -1344,7 +1376,7 @@ local function drawNetwork()
 	print(`[NPC] Rutas visibles: {#legs} tramos, {#nodes} puntos (gris = punto que no se pudo unir)`)
 end
 
-local function printStatus()
+local function printStatus(): string
 	local loose = 0
 	for _, node in nodes do
 		if #node.edges == 0 then
@@ -1359,7 +1391,9 @@ local function printStatus()
 	for kind in Npcs.Population :: { [string]: number } do
 		table.insert(lines, `[NPC]   {kind}: {countOf(kind)} de {targetFor(kind)} (moldes {#(moldNames[kind] or {})})`)
 	end
-	print(table.concat(lines, "\n"))
+	local text = table.concat(lines, "\n")
+	print(text)
+	return text
 end
 
 ---------------------------------------------------------------- ciclo de vida
@@ -1407,6 +1441,18 @@ function NpcService.Start()
 		for _, player in Players:GetPlayers() do
 			hook(player)
 		end
+		-- Desde la barra de comandos del servidor (sin chat):
+		--   game.ServerStorage._NpcDebug:Invoke("npc")  /  :Invoke("rutas")
+		local bindable = Instance.new("BindableFunction")
+		bindable.Name = "_NpcDebug"
+		bindable.OnInvoke = function(command: string): string?
+			if command == "rutas" then
+				drawNetwork()
+				return if debugFolder then "rutas visibles" else "rutas ocultas"
+			end
+			return printStatus()
+		end
+		bindable.Parent = game:GetService("ServerStorage")
 	end
 
 	-- La red se arma por partes; cada parte ya sirve en cuanto termina.
