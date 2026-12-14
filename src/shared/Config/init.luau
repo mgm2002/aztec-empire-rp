@@ -1,6 +1,7 @@
 --!strict
 -- Configuración general del juego (ReplicatedStorage > Shared > Config).
 -- Los valores de cada sistema viven en los módulos hijos:
+--   Config.Features interruptores de lo que aún no sale (roles y mapa)
 --   Config.Roles    Teams, orden de sucesión, cupos y colores
 --   Config.Outfits  vestimenta de roles y NPC (cuerpo, ropa 2D, accesorios)
 --   Config.Economy  salario, tributo, inflación y precios grandes
@@ -9,6 +10,7 @@
 --   Config.Weather  clima del Valle de México
 --   Config.Lighting luz por hora del día, agua del lago y fuegos
 --   Config.Agriculture cultivos, objetos del inventario y Granero
+--   Config.Npcs     gente de ambiente que camina (cuánta, por dónde y a qué hora)
 -- Cambiar números aquí no requiere tocar el código de los sistemas.
 
 local Config = {
@@ -41,12 +43,16 @@ local Config = {
 		ApprovalVote = { Max = 4, Window = 1 },
 		RequestAction = { Max = 12, Window = 1 },
 		RespondRequest = { Max = 6, Window = 1 },
+		NpcSync = { Max = 2, Window = 10 }, -- el cliente solo saluda al entrar
 	},
 
 	-- Aprobación del Emperador: cada jugador mueve su voto con - y + en
 	-- pasos de Step; la barra muestra el promedio de quienes votaron.
 	-- Al cambiar de Emperador los votos vuelven a empezar.
 	Approval = { Start = 50, Step = 10, Min = 0, Max = 100 },
+
+	-- Lo que sale en cada actualización (false = apagado). Ver Config.Features.
+	Features = require(script.Features),
 
 	Roles = require(script.Roles),
 	Outfits = require(script.Outfits),
@@ -57,6 +63,7 @@ local Config = {
 	Lighting = require(script.Lighting),
 	Agriculture = require(script.Agriculture),
 	Houses = require(script.Houses),
+	Npcs = require(script.Npcs),
 }
 
 return Config

@@ -27,6 +27,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Monetization = require(Shared.Config.Monetization)
+local Features = require(Shared.Config.Features)
 local Strings = require(Shared.Strings)
 local Signal = require(Shared.Util.Signal)
 local DataService = require(script.Parent.DataService)
@@ -156,7 +157,8 @@ end
 
 function PurchaseService.PromptPass(player: Player, name: string)
 	local pass = Monetization.GamePasses[name]
-	if pass and pass.Id > 0 and not PurchaseService.HasPass(player, name) then
+	-- Un pase de algo que aún no sale (Config.Features apagado) no se ofrece.
+	if pass and pass.Id > 0 and Features.IsOn(pass.Feature) and not PurchaseService.HasPass(player, name) then
 		MarketplaceService:PromptGamePassPurchase(player, pass.Id)
 	end
 end

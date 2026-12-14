@@ -12,6 +12,8 @@
 --   /set Hunger 20   pone un atributo: Age, Hunger, Thirst, Energy, Cleanliness, Wisdom
 --   /vida 40         pone tu vida en 40
 --   /rol Noble       te pasa a un Team por su Id de Config.Roles (Emperor, Noble, Eagle...)
+--                    (también los que aún no salen, para probarlos antes)
+--   /funciones       imprime qué interruptores de Config.Features están prendidos
 --   /aviso           muestra un aviso de prueba arriba en la pantalla
 --   /dioses 40       pone la Alegría de los Dioses en 40 (de 0 a 100)
 --   /reputacion 40   pone la Reputación del Imperio en 40 (de 0 a 100)
@@ -77,7 +79,24 @@ local function onHudCommand(player: Player, message: string): boolean
 
 	local roleId = string.match(message, "^/rol%s+(%a+)$")
 	if roleId then
-		print(`[Dev] /rol {roleId} para {player.Name}: {if setRole(player, roleId) then "ok" else "ese rol no existe"}`)
+		local ok = setRole(player, roleId)
+		local role = Config.Roles.ById[roleId]
+		local note = if ok and role and not role.Enabled
+			then ` (OJO: este rol aún no sale, Config.Features.{role.Feature} = false)`
+			else ""
+		print(`[Dev] /rol {roleId} para {player.Name}: {if ok then "ok" else "ese rol no existe"}{note}`)
+		return true
+	end
+
+	if message == "/funciones" then
+		local flags: { string } = {}
+		for flag in Config.Features.Flags do
+			table.insert(flags, flag)
+		end
+		table.sort(flags)
+		for _, flag in flags do
+			print(`[Dev] {flag}: {if Config.Features.IsOn(flag) then "PRENDIDO" else "apagado"}`)
+		end
 		return true
 	end
 
@@ -134,7 +153,7 @@ function DevService.Start()
 	for _, player in Players:GetPlayers() do
 		hook(player)
 	end
-	print("[Dev] Comandos de prueba activos: /cacao <n>, /estado, /set <atributo> <n>, /vida <n>, /rol <Id>, /aviso, /dioses <n>, /reputacion <n>")
+	print("[Dev] Comandos de prueba activos: /cacao <n>, /estado, /set <atributo> <n>, /vida <n>, /rol <Id>, /funciones, /aviso, /dioses <n>, /reputacion <n>")
 end
 
 return DevService

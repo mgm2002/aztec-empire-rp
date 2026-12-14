@@ -8,7 +8,11 @@
 --   * Lo que se paga va al Emperador; lo de las casas de un Elite, al Elite.
 --   * Elite: hasta 3 casas y puede rentarlas; quien le renta puede
 --     proponerle comprarla.
---   * Nobles: residencia gratis en el recinto (CasaId 76-80) y 1 casa más.
+--   * Nobles: palacio gratis en el recinto (CasaId 76-79 = A-D) y 1 casa más.
+--     Max 13-dic: los palacios no están en el catálogo y conservan sus
+--     muebles; al 1er Noble que nombra el Emperador le toca el A, al 2o el B...
+--     Si muere, sube al trono, cambia de rol o sale, el palacio queda vacante
+--     para el siguiente Noble que se nombre.
 --   * La casa se pierde al morir o salir del juego.
 -- Precios en cacao a índice 1 (EconomyService.Price los ajusta).
 
@@ -83,8 +87,8 @@ return {
 		Criminal = {},
 	} :: { [string]: { string } },
 
-	-- Residencias del recinto imperial: gratis para los Nobles mientras lo sean.
-	NobleResidences = { 76, 77, 78, 79, 80 },
+	-- Palacios de los Nobles en el recinto imperial, en orden de entrega (A, B, C, D).
+	NobleResidences = { 76, 77, 78, 79 },
 
 	-- "Ir a mi casa"
 	Teleport = {

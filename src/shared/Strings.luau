@@ -22,6 +22,9 @@ local es: { [string]: string } = {
 	ROLE_PEASANT = "Campesinos",
 	ROLE_CRIMINAL = "Criminales",
 
+	-- Letrero de los lugares cerrados hasta su actualización (Config.Features.Closed)
+	COMING_SOON = "Próximamente",
+
 	-- Vestimenta (OutfitController)
 	OUTFIT_PICK_TITLE = "Elige tu personaje",
 	OUTFIT_PICK_HINT = "Todos los mexicas tienen el mismo cuerpo. Tu ropa cambia con tu rol.",
@@ -41,6 +44,7 @@ local es: { [string]: string } = {
 	DOOR_CLOSE = "Cerrar puerta",
 	DOOR_KNOCK = "Tocar la puerta",
 	DOOR_KNOCKED = "{name} toca a tu puerta",
+	DOOR_ONLY_EMPEROR = "Solo el Emperador abre y cierra esta puerta",
 	NOT_ENOUGH_CACAO = "No tienes suficiente cacao",
 	DATA_LOAD_FAILED = "No se pudieron cargar tus datos. Vuelve a entrar en un momento.",
 	DATA_SESSION_ENDED = "Tu partida se abrió en otro servidor.",
@@ -528,7 +532,8 @@ local es: { [string]: string } = {
 	HOUSE_ONLY_NOBLES = "Esta residencia es solo para Nobles",
 	HOUSE_PEASANT_ONLY_LOW = "Los campesinos solo pueden tener casas de clase baja",
 	HOUSE_CRIMINAL = "Los criminales no pueden tener casa nueva",
-	HOUSE_NOBLE_GIVEN = "Como Noble tienes residencia en el recinto imperial",
+	HOUSE_NOBLE_GIVEN = "Como Noble te toca el palacio {letter} del recinto imperial",
+	HOUSE_NOBLE_NONE = "Los 4 palacios de los Nobles están ocupados",
 	HOUSE_NOBLE_LOST = "Ya no eres Noble: dejaste tu residencia",
 	HOUSE_NOBLE_CANT_LEAVE = "La residencia de Noble se deja al dejar de ser Noble",
 	HOUSE_NONE = "No tienes casa",

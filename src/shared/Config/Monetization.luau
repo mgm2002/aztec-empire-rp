@@ -19,6 +19,7 @@
 export type GamePass = {
 	Id: number,
 	LabelKey: string, -- clave de Strings con el nombre visible
+	Feature: string?, -- interruptor de Config.Features: apagado = no se ofrece
 }
 
 export type Product = {
@@ -32,7 +33,7 @@ local Monetization = {
 	GamePasses = {
 		-- Ciudadanos de Élite (actualización del 15 de enero). Poner el Id
 		-- real cuando Max cree el pase.
-		Elite = { Id = 0, LabelKey = "ROLE_ELITE" },
+		Elite = { Id = 0, LabelKey = "ROLE_ELITE", Feature = "EliteCitizens" },
 	} :: { [string]: GamePass },
 
 	Products = {
