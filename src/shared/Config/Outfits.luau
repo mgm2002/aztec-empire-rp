@@ -31,28 +31,30 @@ export type NpcOutfit = {
 	Extras: { { Name: string, Chance: number } }?, -- piezas opcionales al azar
 }
 
--- Cuerpos gratuitos de Roblox (paquetes "Chico Roblox" 109 y "Chica Roblox" 108,
--- de dominio público). Cabeza 0 = cabeza normal de Roblox.
+-- Cuerpo cuadrado clásico de Roblox (piezas 0 = bloques R15 por defecto) para todos,
+-- por petición de Max (13-dic 7 PM: "un poco más cuadrados"). La mujer se distingue por
+-- el pelo, la ropa, las joyas y una escala un poco menor. Antes: paquetes "Chico Roblox"
+-- (Torso 376532000...) y "Chica Roblox" (Torso 376547767...), muy redondos.
 local BODIES = {
 	H = {
-		Torso = 376532000,
-		LeftArm = 376530220,
-		RightArm = 376531012,
-		LeftLeg = 376531300,
-		RightLeg = 376531703,
+		Torso = 0,
+		LeftArm = 0,
+		RightArm = 0,
+		LeftLeg = 0,
+		RightLeg = 0,
 		Head = 0,
 		HeightScale = 1,
 		WidthScale = 1,
 	},
 	M = {
-		Torso = 376547767,
-		LeftArm = 376547633,
-		RightArm = 376547341,
-		LeftLeg = 376546668,
-		RightLeg = 376547092,
+		Torso = 0,
+		LeftArm = 0,
+		RightArm = 0,
+		LeftLeg = 0,
+		RightLeg = 0,
 		Head = 0,
 		HeightScale = 0.96,
-		WidthScale = 0.95,
+		WidthScale = 0.92,
 	},
 }
 
