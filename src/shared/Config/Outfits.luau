@@ -22,6 +22,9 @@ export type RoleOutfit = {
 	Accessories: { H: { string }, M: { string } },
 	-- Pieza que el jugador elige (solo Emperador): atributo del Player y opciones.
 	Choice: { Attribute: string, Options: { string } }?,
+	-- Pintura de cara (clave de Images): calcomanía en el frente de la cabeza,
+	-- debajo de los ojos y la boca.
+	FacePaint: string?,
 }
 
 export type NpcOutfit = {
@@ -72,6 +75,8 @@ local IMAGES: { [string]: number } = {
 	shirt_Citizen_H = 135646492871917, pants_Citizen_H = 127064820520647, shirt_Citizen_M = 91232337197413, pants_Citizen_M = 139675723182825,
 	shirt_Peasant_H = 128344473743347, pants_Peasant_H = 81716766807354, shirt_Peasant_M = 131746606205760, pants_Peasant_M = 139970535737877,
 	shirt_Criminal_H = 95435275692323, pants_Criminal_H = 79414114803926, shirt_Criminal_M = 108067377660324, pants_Criminal_M = 79135806974507,
+	-- Pintura de cara (0 = todavía sin subir: no se pone nada).
+	face_HighPriest = 0,
 }
 
 local function civil(id: string, cloth: Color3, accH: { string }, accM: { string }): RoleOutfit
@@ -108,7 +113,6 @@ local ROLES: { [string]: RoleOutfit } = {
 		{ "Tocado_Diadema", "Capa_Noble", "Orejeras_Jade" },
 		{ "Tocado_Diadema", "Capa_Noble", "Orejeras_Jade" }),
 	HighPriest = civil("HighPriest", Color3.fromRGB(29, 27, 28),
-		-- La franja roja-ocre en los ojos irá como calcomanía de cara (pendiente de imagen).
 		{ "Bolsa_Copal", "Orejeras_Obsidiana" },
 		{ "Bolsa_Copal", "Orejeras_Obsidiana" }),
 	General = warrior("General", Color3.fromRGB(179, 38, 42),
@@ -125,6 +129,10 @@ local ROLES: { [string]: RoleOutfit } = {
 	Peasant = civil("Peasant", Color3.fromRGB(201, 180, 140), { "Orejeras_Barro" }, { "Orejeras_Barro" }),
 	Criminal = civil("Criminal", Color3.fromRGB(143, 138, 132), { "Cuerda_Izq", "Cuerda_Der" }, { "Cuerda_Izq", "Cuerda_Der" }),
 }
+
+-- Sumos Sacerdotes: franja roja-ocre en los ojos (Max, 13-dic: no cara negra).
+-- Imagen: tools/vestimenta/sacerdote/franja_sacerdote.png (subir y poner su Id en IMAGES).
+ROLES.HighPriest.FacePaint = "face_HighPriest"
 
 -- Pelo: accesorios gratis del catálogo de Roblox (creador Roblox), por decisión de Max (13-dic).
 -- Van en el HumanoidDescription (HairAccessory); no hace falta que el jugador los tenga.

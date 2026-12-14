@@ -120,6 +120,35 @@ local function imageUrl(name: string): string?
 	return nil
 end
 
+local FACE_PAINT = "PinturaCara"
+
+-- Pintura de cara: calcomanía en el frente de la cabeza, debajo de la cara
+-- (ojos y boca encima). Se quita si el rol no tiene.
+local function applyFacePaint(character: Model, imageName: string?)
+	local head = character:FindFirstChild("Head")
+	if not head then
+		return
+	end
+	local old = head:FindFirstChild(FACE_PAINT)
+	if old then
+		old:Destroy()
+	end
+	local url = imageName and imageUrl(imageName)
+	if not url then
+		return
+	end
+	local face = head:FindFirstChild("face")
+	if face and face:IsA("Decal") then
+		face.ZIndex = 2
+	end
+	local paint = Instance.new("Decal")
+	paint.Name = FACE_PAINT
+	paint.Face = Enum.NormalId.Front
+	paint.Texture = url
+	paint.ZIndex = 1
+	paint.Parent = head
+end
+
 local function clearClothes(character: Model)
 	for _, child in character:GetChildren() do
 		if child:IsA("Shirt") or child:IsA("Pants") or child:IsA("ShirtGraphic") then
@@ -187,6 +216,7 @@ local function dress(character: Model, roleId: string, gender: Gender, choice: n
 		local final = if replace and replace[name] ~= nil then replace[name] else name
 		addAccessory(humanoid, final)
 	end
+	applyFacePaint(character, outfit.FacePaint)
 	if outfit.Choice then
 		local options = outfit.Choice.Options
 		local index = math.clamp(choice or 1, 1, #options)
