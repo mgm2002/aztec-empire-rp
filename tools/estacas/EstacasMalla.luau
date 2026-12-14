@@ -10,6 +10,7 @@
 --   "ensayo"    -> solo las orillas a menos de RADIO_ENSAYO studs de la cámara
 --   "aplicar"   -> todas las orillas que falten
 --   "girar"     -> voltea las mallas ya puestas (si las varas quedaron del lado de la tierra)
+--   "palos"     -> quita los palos viejos que quedaron junto a orillas ya hechas
 --   "deshacer"  -> borra las mallas y regresa los palos y muros como estaban
 --
 -- Qué hace en cada orilla:
@@ -22,7 +23,7 @@
 
 local ACCION = "ensayo"
 local RADIO_ENSAYO = 300
-local HACIA_AGUA_Z = -1 -- medido en Studio 14-dic: con el glb importado, -Z de la malla mira al agua. Si sale al revés: "girar".
+local HACIA_AGUA_Z = 1 -- +Z de la malla mira al agua (Studio gira el glb 180°; confirmado en el 2.º ensayo 14-dic). Si sale al revés: "girar".
 local TAPA = true -- tapa de pasto (el muro viejo) sobre el talud, entre el pasto y el tejido
 
 local SS = game:GetService("ServerStorage")
@@ -204,6 +205,63 @@ for _, p in palos do
 	table.insert(rejilla[k], p)
 end
 
+-- mueve al respaldo los palos de un muro (recorre todas las celdas a lo largo del muro)
+local function palosDeMuro(c: Vector3, t: Vector3, n0: Vector3, Lw: number): number
+	local k, vistos = 0, {}
+	local paso = -Lw / 2 - 32
+	while paso <= Lw / 2 + 32 do
+		local q = c + t * paso
+		for dx = -1, 1 do
+			for dz = -1, 1 do
+				local llaveQ = llave(q.X + dx * 32, q.Z + dz * 32)
+				if not vistos[llaveQ] then
+					vistos[llaveQ] = true
+					local lista = rejilla[llaveQ]
+					if lista then
+						for _, p in lista do
+							if p.Parent == estacas then
+								local d = p.Position - c
+								if math.abs(d:Dot(t)) <= Lw / 2 + 0.6 and math.abs(d:Dot(n0)) < 1.2 then
+									p.Parent = resp
+									k += 1
+								end
+							end
+						end
+					end
+				end
+			end
+		end
+		paso += 16
+	end
+	return k
+end
+
+-- ---------- palos: quita los palos que quedaron junto a orillas ya hechas ----------
+if ACCION == "palos" then
+	local k, n = 0, 0
+	for _, w in muros do
+		local cf, sz = w:GetAttribute("_CFOrig"), w:GetAttribute("_SizeOrig")
+		if w:GetAttribute("_EstacaHecha") and cf and sz then
+			local alongX = sz.X > sz.Z
+			k += palosDeMuro(cf.Position, alongX and Vector3.xAxis or Vector3.zAxis, alongX and Vector3.zAxis or Vector3.xAxis,
+				alongX and sz.X or sz.Z)
+			n += 1
+			if n % 100 == 0 then
+				task.wait()
+			end
+		end
+	end
+	local quedan = 0
+	for _, p in estacas:GetChildren() do
+		if p:IsA("Part") and p.Shape == Enum.PartType.Cylinder then
+			quedan += 1
+		end
+	end
+	print(string.format("[Estacas] palos: %d orillas revisadas, %d palos más al respaldo, quedan %d palos en Estacas", n, k, quedan))
+	return
+end
+
+
 -- embarcaderos: en esa punta no se alarga el tejido (ahí está la escalera)
 local muelles = {}
 local emb = det:FindFirstChild("Embarcaderos")
@@ -307,22 +365,7 @@ for i, w in muros do
 	end
 	grupo.Parent = destino
 	-- palos de esta orilla al respaldo
-	for dx = -1, 1 do
-		for dz = -1, 1 do
-			local lista = rejilla[llave(c.X + dx * 32, c.Z + dz * 32)]
-			if lista then
-				for _, p in lista do
-					if p.Parent == estacas then
-						local d = p.Position - c
-						if math.abs(d:Dot(t)) <= Lw / 2 + 0.6 and math.abs(d:Dot(n0)) < 1.2 then
-							p.Parent = resp
-							movidos += 1
-						end
-					end
-				end
-			end
-		end
-	end
+	movidos += palosDeMuro(c, t, n0, Lw)
 	-- el muro se vuelve tapa de pasto sobre el talud (o caja invisible si TAPA = false)
 	w:SetAttribute("_TranspOrig", w.Transparency)
 	w:SetAttribute("_SizeOrig", w.Size)
