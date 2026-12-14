@@ -33,7 +33,7 @@ export type NpcOutfit = {
 
 -- Cuerpo cuadrado clásico de Roblox (piezas 0 = bloques R15 por defecto) para todos,
 -- elegido por Max el 13-dic 7:11 PM (probó también Chico/Chica y Man/Woman). La mujer se distingue por
--- el pelo, la ropa, las joyas y una escala un poco menor. Descartados: "Chico/Chica Roblox" (376532000.../376547767...)
+-- el torso Woman (cadera), el pelo, la ropa, las joyas y una escala un poco menor. Descartados: "Chico/Chica Roblox" (376532000.../376547767...)
 -- y "Man/Woman" (86500008.../86499666...).
 local BODIES = {
 	H = {
@@ -47,7 +47,7 @@ local BODIES = {
 		WidthScale = 1,
 	},
 	M = {
-		Torso = 0,
+		Torso = 86499666, -- "Woman Torso": un poco de cadera (Max, 13-dic 7:15 PM); brazos y piernas cuadrados
 		LeftArm = 0,
 		RightArm = 0,
 		LeftLeg = 0,
