@@ -198,20 +198,27 @@ return {
 		Color3.fromRGB(110, 68, 42),
 		Color3.fromRGB(70, 43, 28),
 	},
-	-- Rostros clásicos de Roblox que elige el jugador (Max, 14-dic). Ids de
-	-- catálogo (tipo Face, creador Roblox) leídos el 14-dic; el juego los puede
-	-- poner aunque el jugador no los tenga.
+	-- Rostros que elige el jugador (Max, 14-dic). Id = cara clásica (tipo Face,
+	-- creador Roblox); Head = cabeza dinámica de un paquete del catálogo (las
+	-- "caras serias" que escogió Max; traen la cara pintada y reemplazan la
+	-- cabeza). El juego las puede poner aunque el jugador no las tenga.
+	-- Ids leídos del catálogo el 14-dic. Los NPC solo usan las de Id.
 	Faces = {
-		144075659, -- Smile
-		7074764, -- Chill
-		7074786, -- Check It
-		7074864, -- Winky
-		7074991, -- Fearless
-		12145366, -- Freckles
-		7075434, -- Toothy Grin
-		8560971, -- Stare
-		7076076, -- Hmmm...
-		7075469, -- :-/
+		{ Id = 144075659 }, -- Smile
+		{ Id = 7074764 }, -- Chill
+		{ Id = 7074786 }, -- Check It
+		{ Id = 7074864 }, -- Winky
+		{ Id = 7074991 }, -- Fearless
+		{ Id = 12145366 }, -- Freckles
+		{ Id = 8560971 }, -- Stare
+		{ Id = 7076076 }, -- Hmmm...
+		{ Id = 7075469 }, -- :-/
+		{ Head = 84057525262855 }, -- Serious Face (KelIn 44, paquete 7063489547906)
+		{ Head = 77076161382706 }, -- Serious Scar Face (Zolovian, paquete 1038697)
+		{ Head = 71492639976896 }, -- Serious Face, ojos abiertos (Dynamic Faces, paquete 78322382239336)
+		{ Head = 102381767446808 }, -- Serious Blue eyes Face (KelIn 44, paquete 156853711491158)
+		{ Head = 120890505355201 }, -- Intimidating Serious Man Face (brodtism, paquete 259997686535488)
+		{ Head = 105339214046484 }, -- Serious Scar Face (Face Galaxy, paquete 45105450777861)
 	},
 	Face = 0, -- 0 = cara normal de Roblox (después: caras propias H y M)
 	Images = IMAGES,

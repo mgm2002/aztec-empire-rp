@@ -78,14 +78,16 @@ local function hairFor(roleId: string, gender: Gender): number
 end
 
 -- Tono y rostro elegidos (índices de Outfits.SkinTones / Outfits.Faces; 0 = por defecto).
-type Look = { Skin: Color3, Face: number }
+-- Head = cabeza dinámica del catálogo (cara seria) o nil = cabeza del cuerpo + Face.
+type Look = { Skin: Color3, Face: number, Head: number? }
 
 local function lookFrom(skinIndex: any, faceIndex: any): Look
 	local skin = if type(skinIndex) == "number" then Outfits.SkinTones[skinIndex] else nil
 	local face = if type(faceIndex) == "number" then Outfits.Faces[faceIndex] else nil
 	return {
 		Skin = skin or Outfits.SkinColor,
-		Face = face or Outfits.Face,
+		Face = if face and face.Id then face.Id else Outfits.Face,
+		Head = if face then face.Head else nil,
 	}
 end
 
@@ -101,8 +103,8 @@ local function newDescription(gender: Gender, hairId: number, look: Look): Human
 	desc.RightArm = body.RightArm
 	desc.LeftLeg = body.LeftLeg
 	desc.RightLeg = body.RightLeg
-	desc.Head = body.Head
-	desc.Face = look.Face
+	desc.Head = look.Head or body.Head
+	desc.Face = if look.Head then 0 else look.Face
 	desc.HairAccessory = if hairId > 0 then tostring(hairId) else ""
 	desc.HeightScale = body.HeightScale
 	desc.WidthScale = body.WidthScale
@@ -378,7 +380,13 @@ function OutfitService.DressNpc(model: Model, npcType: string, seed: number?)
 			end
 		end
 	end
-	local look = lookFrom(rng:NextInteger(1, #Outfits.SkinTones), rng:NextInteger(1, #Outfits.Faces))
+	local classic = {}
+	for i, face in Outfits.Faces do
+		if face.Id then
+			table.insert(classic, i)
+		end
+	end
+	local look = lookFrom(rng:NextInteger(1, #Outfits.SkinTones), classic[rng:NextInteger(1, #classic)])
 	applyBody(humanoid, gender, roleId, look)
 	dress(model, roleId, gender, look, 1, spec.Replace, extras)
 	model:SetAttribute("NpcGender", gender)

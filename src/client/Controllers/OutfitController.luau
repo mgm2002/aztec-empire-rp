@@ -132,14 +132,15 @@ local function skinStep(): Frame
 	return panel
 end
 
--- 10 rostros del catálogo de Roblox en 2 filas de 5 (miniaturas de Roblox).
+-- Rostros del catálogo de Roblox en filas de 5 (miniaturas de Roblox).
 local function faceStep(): Frame
 	local faces = Config.Outfits.Faces
 	local perRow, size, gap = 5, 72, 10
 	local rows = math.ceil(#faces / perRow)
 	local width = perRow * size + (perRow - 1) * gap + 48
 	local panel = newPanel(width, 70 + rows * (size + gap) + 14, "OUTFIT_FACE_TITLE")
-	for i, id in faces do
+	for i, entry in faces do
+		local id = entry.Id or entry.Head
 		local col = (i - 1) % perRow
 		local row = (i - 1) // perRow
 		local face = make("ImageButton", {
