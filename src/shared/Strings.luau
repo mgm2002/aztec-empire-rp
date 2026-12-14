@@ -26,6 +26,12 @@ local es: { [string]: string } = {
 	-- Letrero de los lugares cerrados hasta su actualización (Config.Features.Closed)
 	COMING_SOON = "Próximamente",
 
+	-- Locales del mercado (nave sur): nombre en el letrero de la fachada (LocalesService)
+	SHOP_GRANERO = "Granero",
+	SHOP_HERRAMIENTAS = "Herramientas",
+	SHOP_TEXTILES = "Textiles",
+	SHOP_CERAMICA = "Cerámica",
+
 	-- Vestimenta (OutfitController)
 	OUTFIT_PICK_TITLE = "Elige tu personaje",
 	OUTFIT_PICK_HINT = "Todos los mexicas tienen el mismo cuerpo. Tu ropa cambia con tu rol.",

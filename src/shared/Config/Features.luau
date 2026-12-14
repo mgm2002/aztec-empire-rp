@@ -35,6 +35,10 @@ local Features: { [string]: boolean } = {
 	MilitiaGeneral = false,
 	-- Viernes 15 ene (+ pase de Robux)
 	EliteCitizens = false,
+	-- Actualización por definir: talleres del mercado (Herramientas, Textiles,
+	-- Cerámica). Mientras esté apagado, los 3 locales están amueblados, con su
+	-- vendedor y un letrero de "Próximamente" (Max 14-dic).
+	Talleres = false,
 }
 
 export type ClosedPlace = {
