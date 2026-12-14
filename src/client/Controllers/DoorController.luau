@@ -40,7 +40,12 @@ local function refresh(door: Instance, position: Vector3?)
 		text = prompt.ActionText
 		enabled = false
 	elseif DoorRules.CanUse(door, player.UserId, position, roleId) then
-		text = Strings.Get(if open then "DOOR_CLOSE" else "DOOR_OPEN")
+		-- compuerta del canal (atributo Compuerta): sube y baja
+		if door:GetAttribute("Compuerta") == true then
+			text = Strings.Get(if open then "GATE_CLOSE" else "GATE_OPEN")
+		else
+			text = Strings.Get(if open then "DOOR_CLOSE" else "DOOR_OPEN")
+		end
 	elseif not open then
 		text = Strings.Get("DOOR_KNOCK")
 	else
