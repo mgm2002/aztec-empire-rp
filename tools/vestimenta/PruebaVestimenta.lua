@@ -15,7 +15,7 @@ local C=hit and hit.Position or (cam.CFrame.Position+look*30)
 if _G.VEST then C=_G.VEST.C look=_G.VEST.look right=_G.VEST.right end
 _G.VEST={C=C,look=look,right=right,rigs={}}
 local log={}
-local BOD={H={Torso=86500008,LeftArm=86500054,RightArm=86500036,LeftLeg=86500064,RightLeg=86500078,HeightScale=1,WidthScale=1},M={Torso=86499666,LeftArm=86499716,RightArm=86499698,LeftLeg=86499753,RightLeg=86499793,HeightScale=0.97,WidthScale=1}}
+local BOD={H={Torso=0,LeftArm=0,RightArm=0,LeftLeg=0,RightLeg=0,HeightScale=1,WidthScale=1},M={Torso=0,LeftArm=0,RightArm=0,LeftLeg=0,RightLeg=0,HeightScale=0.96,WidthScale=0.92}}
 for gi,g in ipairs({"H","M"}) do
  for i,r in ipairs(roles) do
   local o=O.Roles[r] local b=BOD[g]

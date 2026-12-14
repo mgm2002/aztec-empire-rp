@@ -31,29 +31,30 @@ export type NpcOutfit = {
 	Extras: { { Name: string, Chance: number } }?, -- piezas opcionales al azar
 }
 
--- Cuerpos "Man" y "Woman" de Roblox (gratis, creador Roblox), elegidos por Max el 13-dic 7 PM:
--- más cuadrados que "Chico/Chica Roblox". IDs comprobados en Studio con GetProductInfo.
--- Cabeza 0 = cabeza normal de Roblox.
+-- Cuerpo cuadrado clásico de Roblox (piezas 0 = bloques R15 por defecto) para todos,
+-- elegido por Max el 13-dic 7:11 PM (probó también Chico/Chica y Man/Woman). La mujer se distingue por
+-- el pelo, la ropa, las joyas y una escala un poco menor. Descartados: "Chico/Chica Roblox" (376532000.../376547767...)
+-- y "Man/Woman" (86500008.../86499666...).
 local BODIES = {
 	H = {
-		Torso = 86500008, -- Man Torso
-		LeftArm = 86500054, -- Man Left Arm
-		RightArm = 86500036, -- Man Right Arm
-		LeftLeg = 86500064, -- Man Left Leg
-		RightLeg = 86500078, -- Man Right Leg
+		Torso = 0,
+		LeftArm = 0,
+		RightArm = 0,
+		LeftLeg = 0,
+		RightLeg = 0,
 		Head = 0,
 		HeightScale = 1,
 		WidthScale = 1,
 	},
 	M = {
-		Torso = 86499666, -- Woman Torso
-		LeftArm = 86499716, -- Woman Left Arm
-		RightArm = 86499698, -- Woman Right Arm
-		LeftLeg = 86499753, -- Woman Left Leg
-		RightLeg = 86499793, -- Woman Right Leg
+		Torso = 0,
+		LeftArm = 0,
+		RightArm = 0,
+		LeftLeg = 0,
+		RightLeg = 0,
 		Head = 0,
-		HeightScale = 0.97,
-		WidthScale = 1,
+		HeightScale = 0.96,
+		WidthScale = 0.92,
 	},
 }
 
