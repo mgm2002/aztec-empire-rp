@@ -10,7 +10,7 @@ TYPES = {"HatAttachment": "Hat", "HairAttachment": "Hair", "FaceCenterAttachment
          "RightGripAttachment": "Unknown", "LeftShoulderAttachment": "Shoulder"}
 # Tocados y cascos subidos para que se vean los ojos (Max, 13-dic 7:25 PM; probado en Studio).
 LIFT = {"Tocado_Penacho": 0.25, "Tocado_Diadema": 0.25, "Casco_Aguila": 0.25, "Casco_Jaguar": 0.45,
-        "Tocado_Quetzal": 0.25, "Tocado_Guardia": 0.25}
+        "Tocado_Quetzal": 0.25, "Tocado_Guardia": 0.25, "Tocado_Guerrero": 0.25}
 # Piezas de mano adelantadas para que no queden dentro del brazo (probado en Studio, 13-dic 7:52 PM).
 AHEAD = {"Coa": 0.5, "Baston": 0.5, "Abanico": 0.558}
 rows = []

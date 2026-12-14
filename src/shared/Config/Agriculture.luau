@@ -96,7 +96,48 @@ local Items: { Item } = {
 	{ Id = "Calabaza_Picada", Name = "ITEM_FOOD_CALABAZA", Short = "ITEM_FOOD_CALABAZA_SHORT", Model = "Calabaza_Picada", Stack = 10, Kind = "Food", Crop = "Calabaza", Hunger = 15, Thirst = 10 },
 	{ Id = "Chile_Molido", Name = "ITEM_FOOD_CHILE", Short = "ITEM_FOOD_CHILE_SHORT", Model = "Chile_Molido", Stack = 10, Kind = "Food", Crop = "Chile", Hunger = 10 },
 	{ Id = "Chia_Remojada", Name = "ITEM_FOOD_CHIA", Short = "ITEM_FOOD_CHIA_SHORT", Model = "Chia_Remojada", Stack = 10, Kind = "Food", Crop = "Chia", Hunger = 8, Thirst = 20 },
+
+	-- Platillos (Max, 14-dic): se cocinan en un fogón con lo del Granero y
+	-- llenan como 1.7 veces más que los ingredientes crudos.
+	{ Id = "Tortillas", Name = "ITEM_DISH_TORTILLAS", Short = "ITEM_DISH_TORTILLAS_SHORT", Model = "Tortillas", Stack = 20, Kind = "Food", Hunger = 11 },
+	{ Id = "Tamal", Name = "ITEM_DISH_TAMAL", Short = "ITEM_DISH_TAMAL_SHORT", Model = "Tamales", Stack = 10, Kind = "Food", Hunger = 30 },
+	{ Id = "Atole", Name = "ITEM_DISH_ATOLE", Short = "ITEM_DISH_ATOLE_SHORT", Model = "Atole", Stack = 10, Kind = "Food", Hunger = 12, Thirst = 25 },
+	{ Id = "Calabaza_Guisada", Name = "ITEM_DISH_GUISADO", Short = "ITEM_DISH_GUISADO_SHORT", Model = "Calabaza_Guisada", Stack = 10, Kind = "Food", Hunger = 15, Thirst = 6 },
+	{ Id = "Taco_Frijol", Name = "ITEM_DISH_TACO", Short = "ITEM_DISH_TACO_SHORT", Model = "Tacos_Frijol", Stack = 10, Kind = "Food", Hunger = 19 },
+	{ Id = "Elote_Asado", Name = "ITEM_DISH_ELOTE", Short = "ITEM_DISH_ELOTE_SHORT", Model = "Elote_Asado", Stack = 10, Kind = "Food", Hunger = 25 },
+	{ Id = "Agua_Tuna", Name = "ITEM_DISH_AGUA_TUNA", Short = "ITEM_DISH_AGUA_TUNA_SHORT", Model = "Agua_Tuna", Stack = 10, Kind = "Food", Hunger = 4, Thirst = 35 },
+	-- Tunas: se cortan gratis en las nopaleras de la ciudad (Max, 14-dic).
+	{ Id = "Tuna", Name = "ITEM_TUNA", Short = "ITEM_TUNA_SHORT", Model = "Tuna", Stack = 20, Kind = "Food", Hunger = 5, Thirst = 6 },
+	-- Llega con la pesca (su receta necesita pescado).
+	{ Id = "Caldo_Pescado", Name = "ITEM_DISH_CALDO", Short = "ITEM_DISH_CALDO_SHORT", Model = "Caldo_Pescado", Stack = 10, Kind = "Food", Hunger = 30, Thirst = 15 },
 }
+
+export type Recipe = {
+	Id: string,
+	Name: string, -- clave de Strings
+	Needs: { [string]: number }, -- Id del objeto -> cuántos
+	Gives: string, -- Id del platillo
+	Count: number, -- cuántos salen
+	Seconds: number, -- tiempo en el fogón
+}
+
+-- Recetas (Max, 14-dic). En orden para el menú del fogón.
+local Recipes: { Recipe } = {
+	{ Id = "Tortillas", Name = "RECIPE_TORTILLAS", Needs = { Masa_Nixtamal = 1 }, Gives = "Tortillas", Count = 4, Seconds = 6 },
+	{ Id = "Tamal_Frijol", Name = "RECIPE_TAMAL_FRIJOL", Needs = { Masa_Nixtamal = 2, Frijol_Desgranado = 1 }, Gives = "Tamal", Count = 4, Seconds = 10 },
+	{ Id = "Tamal_Chile", Name = "RECIPE_TAMAL_CHILE", Needs = { Masa_Nixtamal = 2, Chile_Molido = 1 }, Gives = "Tamal", Count = 4, Seconds = 10 },
+	{ Id = "Atole", Name = "RECIPE_ATOLE", Needs = { Masa_Nixtamal = 1 }, Gives = "Atole", Count = 2, Seconds = 8 },
+	{ Id = "Calabaza_Guisada", Name = "RECIPE_GUISADO", Needs = { Calabaza_Picada = 1, Chile_Molido = 1 }, Gives = "Calabaza_Guisada", Count = 3, Seconds = 10 },
+	{ Id = "Tacos_Frijol", Name = "RECIPE_TACOS", Needs = { Masa_Nixtamal = 1, Frijol_Desgranado = 1 }, Gives = "Taco_Frijol", Count = 4, Seconds = 8 },
+	-- Los elotes usan el costal de maíz sin moler, directo del sembrío.
+	{ Id = "Elotes", Name = "RECIPE_ELOTES", Needs = { Costal_Maiz = 1, Chile_Molido = 1 }, Gives = "Elote_Asado", Count = 8, Seconds = 10 },
+	{ Id = "Agua_Tuna", Name = "RECIPE_AGUA_TUNA", Needs = { Tuna = 3 }, Gives = "Agua_Tuna", Count = 4, Seconds = 6 },
+}
+
+local RecipesById: { [string]: Recipe } = {}
+for _, recipe in Recipes do
+	RecipesById[recipe.Id] = recipe
+end
 
 local CropsById: { [string]: Crop } = {}
 for _, crop in Crops do
@@ -107,11 +148,13 @@ for _, item in Items do
 	ItemsById[item.Id] = item
 end
 
-return {
+local Agriculture = {
 	Crops = Crops,
 	CropsById = CropsById,
 	Items = Items,
 	ItemsById = ItemsById,
+	Recipes = Recipes,
+	RecipesById = RecipesById,
 
 	-- Inventario: casillas de la barra (la 8 es el "+"). En celular se ven 5.
 	InventorySlots = 7,
@@ -143,6 +186,62 @@ return {
 		CapatazTag = "Capataz", -- pieza donde está el capataz (con [E])
 		PayFraction = 0.5, -- parte del precio del costal del Granero
 		MaxDistance = 14, -- para venderle hay que estar junto a él
+	},
+
+	-- Cocina (Max, 14-dic). Fogones: el "Fogon" de cada casa (lo usa quien
+	-- puede comer ahí: dueño, llaves con permiso de comer o casa abierta) y
+	-- las piezas con la etiqueta FogonComunal (cualquiera menos Criminales).
+	Cooking = {
+		CommunalTag = "FogonComunal",
+		HouseWord = "Fogon", -- muebles de Mobiliario cuyo nombre lleva esta palabra
+		PromptDistance = 10,
+		MaxDistance = 14, -- para cocinar hay que seguir junto al fogón
+		PromptHeight = 2.5, -- studs arriba del fogón
+	},
+
+	-- Puestos de comida del mercado (Max, 14-dic). Modelos con la etiqueta
+	-- PuestoComida (atributo Puesto = 1, 2...). Un jugador atiende un puesto a
+	-- la vez, deja ahí sus platillos y otros los compran a precio fijo (con la
+	-- inflación); el tributo va al Emperador. Lo que deja se vende mientras
+	-- siga en el servidor, aunque se aleje.
+	Stalls = {
+		Tag = "PuestoComida",
+		PromptDistance = 10,
+		MaxDistance = 16, -- para comprar o surtir hay que estar junto al puesto
+		MaxStock = 40, -- platillos en total
+		ForbiddenRoles = { Criminal = true, Peasant = true },
+		-- Precio de cada platillo a índice 1.
+		Prices = { Tamal = 7, Atole = 6, Agua_Tuna = 5, Caldo_Pescado = 8, Calabaza_Guisada = 6, Taco_Frijol = 5, Elote_Asado = 6 },
+		-- Max (14-dic): 6 puestos, uno por comida. El modelo lleva el atributo
+		-- Tipo (si no, se usa el orden: Puesto 1 = el primero de esta lista).
+		-- Soon = cerrado con "Próximamente" hasta que salga lo que le falta.
+		Kinds = {
+			{ Id = "Tamales", Name = "STALL_KIND_TAMALES", Sells = { "Tamal" } },
+			{ Id = "Atole", Name = "STALL_KIND_ATOLE", Sells = { "Atole", "Agua_Tuna" } },
+			{ Id = "Caldo", Name = "STALL_KIND_CALDO", Sells = { "Caldo_Pescado" }, Soon = true },
+			{ Id = "Guisado", Name = "STALL_KIND_GUISADO", Sells = { "Calabaza_Guisada" } },
+			{ Id = "Tacos", Name = "STALL_KIND_TACOS", Sells = { "Taco_Frijol" } },
+			{ Id = "Elotes", Name = "STALL_KIND_ELOTES", Sells = { "Elote_Asado" } },
+		},
+		-- Clientes NPC (Max, 14-dic): con pocos jugadores, cada tanto compran 1
+		-- platillo de un puesto atendido (paga la ciudad; el tributo igual).
+		Npc = {
+			EverySeconds = 45,
+			FewPlayers = 6, -- con 6 o más jugadores ya no hay clientes NPC
+		},
+	},
+
+	-- Nopaleras (Max, 14-dic): nopales con tunas por la ciudad (etiqueta
+	-- Nopalera). Cualquiera corta tunas gratis con [E]; la planta se queda
+	-- sin tunas un rato (se esconde lo que se llame "Tunas") y vuelven solas.
+	Nopaleras = {
+		Tag = "Nopalera",
+		FruitWord = "Tunas", -- partes del modelo que se esconden al cortar
+		HoldSeconds = 2, -- mantener [E]
+		Gives = 3, -- tunas por corte
+		RegrowSeconds = 120,
+		PromptDistance = 9,
+		PromptHeight = 3,
 	},
 
 	Granero = {
@@ -179,3 +278,15 @@ return {
 		},
 	},
 }
+
+-- Tipo de un puesto de comida: por su atributo Tipo o, si no lo trae, por su número.
+function Agriculture.StallKind(tipo: any, number: number?): any
+	for _, kind in Agriculture.Stalls.Kinds do
+		if kind.Id == tipo then
+			return kind
+		end
+	end
+	return if number then Agriculture.Stalls.Kinds[number] else nil
+end
+
+return Agriculture
