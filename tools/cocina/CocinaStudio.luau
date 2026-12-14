@@ -1,6 +1,6 @@
 -- Cocina y puestos de comida (Max, 14-dic). Barra de comandos de Studio.
 --
--- 1) Max importa (Importar 3D) Cocina_Objetos.glb, Puesto_Comida.glb y Nopalera.glb (carpeta cocina/v5; Puesto_Comida cambió, los otros 2 son iguales a v4).
+-- 1) Max importa (Importar 3D) Cocina_Objetos.glb, Puesto_Comida.glb y Nopalera.glb (carpeta cocina/v5) y Puesto_Chico.glb (cocina/v6); Cocina_Objetos.glb de v6 trae Agua_Chia.
 -- 2) _G.COCINA("armar")
 --      ServerStorage.Agricultura.Objetos  <- los platillos en la mano (Tortillas, Tamales, Atole, Calabaza_Guisada,
 --                                            Tacos_Frijol, Elote_Asado, Agua_Tuna, Caldo_Pescado, Tuna)
@@ -9,11 +9,12 @@
 --                                            Mesas_, Tabla_, Letrero_ y Comida_<Tipo>; colisiones de la cocina,
 --                                            2 fuegos y la pieza Base. Las colisiones y asientos del comedor
 --                                            se ponen al colocar (dependen del tipo).
+--      ServerStorage.Cocina.Puesto_Chico  <- Model: puesto chico de aguas (AguaChia, AguaTuna), 9 x 7
 --      ServerStorage.Cocina.Nopalera      <- Model: Nopal + Tunas + Base + colisión del tronco
 -- 3) _G.COCINA("ensayo" | "aplicar" | "deshacer")
 --      Pone Workspace.Puestos_Comida con un puesto por cada lugar de _G.COCINA_POS
 --      ({ x, z, giro en grados, tipo }; el frente del puesto mira a -Z con giro 0; tipo = "Tamales",
---      "Atole", "Caldo", "Guisado", "Tacos" o "Elotes"; sin tipo va en ese orden).
+--      "Atole", "Caldo", "Guisado", "Tacos", "Elotes", o los chicos "AguaChia" y "AguaTuna"; sin tipo va en ese orden).
 --      Cada puesto lleva la etiqueta PuestoComida, el atributo Puesto = 1, 2... y Tipo; solo se queda
 --      con su letrero y su comida. Su fogón (Puesto_Fogon) lleva la etiqueta FogonComunal.
 --      "ensayo" solo revisa el piso y lo que estorba.
@@ -24,6 +25,7 @@
 
 _G.COCINA = function(ACCION)
 	local TIPOS = { "Tamales", "Atole", "Caldo", "Guisado", "Tacos", "Elotes" }
+	local CHICOS = { "AguaChia", "AguaTuna" } -- puestos chicos de aguas (Puesto_Chico.glb)
 	-- Comedor de cada puesto (generado por tools/cocina/modelos/comedor.py; medidas de Blender: x, y con frente -Y, z alto).
 	-- cols = { nombre, cx, cy, cz, sx, sy, sz }; asientos = { x, y, z (encima del asiento), fx, fy (hacia dónde mira), "silla"|"pose" }
 	local COMEDOR = {
@@ -239,6 +241,36 @@ _G.COCINA = function(ACCION)
 				{ -0.464, -15.551, 1.4, 0.211, 0.978, "silla" },
 			},
 		},
+		AguaChia = {
+			cols = {
+				{ "Colision_Poste", -4.1, 2.6, 3.637, 0.4, 0.4, 7.274 },
+				{ "Colision_Poste", -4.1, -3.1, 3.269, 0.4, 0.4, 6.539 },
+				{ "Colision_Poste", 4.1, 2.6, 3.637, 0.4, 0.4, 7.274 },
+				{ "Colision_Poste", 4.1, -3.1, 3.269, 0.4, 0.4, 6.539 },
+				{ "Colision_Mostrador", 0, -1.2, 1.45, 6.4, 1.9, 2.9 },
+				{ "Colision_Banquito", -3.4, -2.9, 0.725, 0.72, 0.72, 1.45 },
+				{ "Colision_Banquito", 3.4, -2.9, 0.725, 0.72, 0.72, 1.45 },
+			},
+			asientos = {
+				{ -3.4, -2.9, 1.45, 1, 0, "silla" },
+				{ 3.4, -2.9, 1.45, -1, 0, "silla" },
+			},
+		},
+		AguaTuna = {
+			cols = {
+				{ "Colision_Poste", -4.1, 2.6, 3.637, 0.4, 0.4, 7.274 },
+				{ "Colision_Poste", -4.1, -3.1, 3.269, 0.4, 0.4, 6.539 },
+				{ "Colision_Poste", 4.1, 2.6, 3.637, 0.4, 0.4, 7.274 },
+				{ "Colision_Poste", 4.1, -3.1, 3.269, 0.4, 0.4, 6.539 },
+				{ "Colision_Mostrador", 0, -1.2, 1.45, 6.4, 1.9, 2.9 },
+				{ "Colision_Banquito", -3.4, -2.9, 0.725, 0.72, 0.72, 1.45 },
+				{ "Colision_Banquito", -1.2, -3.6, 0.725, 0.72, 0.72, 1.45 },
+			},
+			asientos = {
+				{ -3.4, -2.9, 1.45, 1, 0, "silla" },
+				{ -1.2, -3.6, 1.45, 0, 1, "silla" },
+			},
+		},
 	}
 	local CS = game:GetService("CollectionService")
 	local SS = game:GetService("ServerStorage")
@@ -308,7 +340,7 @@ _G.COCINA = function(ACCION)
 		local objetos = carpeta(agri, "Objetos")
 		local cocina = carpeta(SS, "Cocina")
 		local piezas = carpeta(cocina, "Piezas")
-		for _, nombre in { "Tortillas", "Tamales", "Atole", "Calabaza_Guisada", "Tacos_Frijol", "Elote_Asado", "Agua_Tuna", "Caldo_Pescado", "Tuna", "Comal", "Olla_Atole" } do
+		for _, nombre in { "Tortillas", "Tamales", "Atole", "Calabaza_Guisada", "Tacos_Frijol", "Elote_Asado", "Agua_Tuna", "Agua_Chia", "Caldo_Pescado", "Tuna", "Comal", "Olla_Atole" } do
 			local destino = if nombre == "Comal" or nombre == "Olla_Atole" then piezas else objetos
 			local p = buscar(nombre, destino)
 			if not p then
@@ -416,6 +448,53 @@ _G.COCINA = function(ACCION)
 		end
 		M.Parent = cocina
 
+		-- Puesto chico de aguas (Max, 14-dic): mesa, toldito, letreros y 2 tipos (AguaChia, AguaTuna).
+		local viejoC = cocina:FindFirstChild("Puesto_Chico")
+		local C = Instance.new("Model")
+		C.Name = "Puesto_Chico"
+		local origenC
+		local nombresC = { "Chico_Origen" }
+		for _, t in CHICOS do
+			for _, pre in { "Estructura_", "Mostrador_", "Tabla_", "Letrero_", "Comida_" } do
+				table.insert(nombresC, pre .. t)
+			end
+		end
+		for _, nombre in nombresC do
+			local p = buscar(nombre, viejoC)
+			if not p then
+				problema("falta " .. nombre .. " (importa Puesto_Chico.glb)")
+				continue
+			end
+			p.Parent = C
+			p.Anchored = true
+			p.CastShadow = true
+			p.CanCollide = false
+			p.CanTouch = false
+			if nombre == "Chico_Origen" then
+				origenC = p
+			end
+		end
+		if viejoC then
+			viejoC:Destroy()
+		end
+		if origenC then
+			local OC = origenC.Position - R(0, 0, 0.5)
+			origenC:Destroy()
+			local bc = Instance.new("Part")
+			bc.Name = "Base"
+			bc.Anchored = true
+			bc.CanCollide = false
+			bc.CanQuery = false
+			bc.CanTouch = false
+			bc.Transparency = 1
+			bc.Size = Vector3.new(9, 0.2, 7)
+			bc.CFrame = CFrame.new(OC)
+			bc.Parent = C
+			C.PrimaryPart = bc
+			C.Parent = cocina
+			log("Puesto_Chico armado en ServerStorage.Cocina (" .. #C:GetChildren() .. " piezas).")
+		end
+
 		-- Nopalera: Nopal + Tunas; la Base va abajo al centro.
 		local viejoN = cocina:FindFirstChild("Nopalera")
 		local nopal, tunas = buscar("Nopal", viejoN), buscar("Tunas", viejoN)
@@ -481,6 +560,7 @@ _G.COCINA = function(ACCION)
 	end
 
 	local plantilla = SS:FindFirstChild("Cocina") and SS.Cocina:FindFirstChild(if NOPAL then "Nopalera" else "Puesto_Comida")
+	local plantillaChica = SS:FindFirstChild("Cocina") and SS.Cocina:FindFirstChild("Puesto_Chico")
 	if not plantilla then
 		problema("primero _G.COCINA(\"armar\")")
 		informe()
@@ -508,8 +588,13 @@ _G.COCINA = function(ACCION)
 	for i, p in POS do
 		local x, z, giro = p[1], p[2], p[3] or 0
 		local tipo = p[4] or TIPOS[(i - 1) % #TIPOS + 1]
-		if not NOPAL and not table.find(TIPOS, tipo) then
+		local chico = table.find(CHICOS, tipo) ~= nil
+		if not NOPAL and not table.find(TIPOS, tipo) and not chico then
 			problema(("puesto %d: tipo '%s' no existe"):format(i, tostring(tipo)))
+			continue
+		end
+		if chico and not plantillaChica then
+			problema(("puesto %d: falta Puesto_Chico (importa Puesto_Chico.glb y corre armar)"):format(i))
 			continue
 		end
 		local hit = workspace:Raycast(Vector3.new(x, 200, z), Vector3.new(0, -300, 0), params)
@@ -531,7 +616,10 @@ _G.COCINA = function(ACCION)
 		op.FilterType = Enum.RaycastFilterType.Exclude
 		op.FilterDescendantsInstances = { destino or plantilla, workspace.Terrain }
 		local estorbos = {}
-		local caja = if NOPAL then { CFrame.new(0, 3, 0), Vector3.new(6, 5, 6) } else { CFrame.new(0, 5.8, -5.6), Vector3.new(20.6, 10.4, 21.6) }
+		local caja = if NOPAL
+			then { CFrame.new(0, 3, 0), Vector3.new(6, 5, 6) }
+			elseif chico then { CFrame.new(0, 4.2, -0.3), Vector3.new(9.2, 8, 7.6) }
+			else { CFrame.new(0, 5.8, -5.6), Vector3.new(20.6, 10.4, 21.6) }
 		for _, parte in workspace:GetPartBoundsInBox(cf * caja[1], caja[2], op) do
 			if parte.Size.Magnitude < 600 and parte.Transparency < 1 then
 				estorbos[parte:GetFullName()] = true
@@ -552,7 +640,7 @@ _G.COCINA = function(ACCION)
 			CS:AddTag(c, "Nopalera")
 			c.Parent = destino
 		elseif accion == "aplicar" then
-			local c = plantilla:Clone()
+			local c = (if chico then plantillaChica else plantilla):Clone()
 			c.Name = "Puesto_" .. i
 			c:SetAttribute("Puesto", i)
 			c:SetAttribute("Tipo", tipo)

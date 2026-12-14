@@ -210,9 +210,9 @@ def nopalera(m_nopal, m_tunas, seed=4):
 # ------------------------------------------------------------------ PUESTO v3: letrero y comida por tipo
 LETRERO = dict(c=None, ancho=5.4, alto=2.6)
 
-def letrero_quad(m, tipo, c, ancho, alto):
-    """Cara pintada del letrero (material propio: letreros.png, 2 columnas x 3 filas de 512x256)."""
-    i = TIPOS.index(tipo); col, fila = i % 2, i // 2
+def letrero_quad(m, tipo, c, ancho, alto, orden=None):
+    """Cara pintada del letrero (material propio: letreros.png, 2 columnas x 4 filas de 512x256)."""
+    i = (orden or TIPOS).index(tipo); col, fila = i % 2, i // 2
     u0, u1 = col * 0.5 + 0.006, col * 0.5 + 0.494
     v1 = 1 - fila * 0.25 - 0.006; v0 = 1 - (fila + 1) * 0.25 + 0.006
     x0, x1 = c.x - ancho / 2, c.x + ancho / 2; z0, z1 = c.z - alto / 2, c.z + alto / 2; y = c.y - 0.08

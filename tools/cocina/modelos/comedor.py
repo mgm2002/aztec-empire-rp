@@ -232,3 +232,113 @@ def puesto4(M):
 
 def claves():
     return ['Fogon', 'Loza'] + [p + '_' + t for t in platos.TIPOS for p in ('Estructura', 'Mostrador', 'Mesas', 'Tabla', 'Letrero', 'Comida')]
+
+# ------------------------------------------------------------------ PUESTOS CHICOS DE AGUAS (Max 14-dic 06:30 UTC)
+CHICOS = ['AguaChia', 'AguaTuna']
+LETRERO_ORDEN = platos.TIPOS + CHICOS  # orden de las tablas en letreros.png
+
+def agua_chia(m, lados=12):
+    """Jarra de barro con agua de chía (la textura de atole tiene puntitos, como las semillas)."""
+    perfil = [(0.0, 0.0), (0.28, 0.0), (0.33, 0.1), (0.35, 0.5), (0.3, 0.85), (0.27, 0.98), (0.31, 1.08), (0.33, 1.1)]
+    torno(m, perfil, lados, lambda u, v: R('barro', u, 0.1 + 0.88 * v))
+    torno(m, [(0.33, 1.1), (0.28, 1.07), (0.25, 0.98)], lados, lambda u, v: R('barro', u, 0.3))
+    disco(m, Vector((0, 0, 1.0)), 0.26, lados, lambda x, y: R('atole', 0.5 + x * 0.4, 0.8 + y * 0.15))
+    m.cara([Vector((0.3, -0.08, 1.08)), Vector((0.44, 0, 1.13)), Vector((0.3, 0.08, 1.08))], [R('barro', 0, 0.5)] * 3)
+    platos.asa(m, Vector((-0.38, 0, 0.62)), math.pi, 0.5, radio=0.2, grosor=0.045)
+    return m
+
+def vitrolero(m, c, color, s=1.0, lados=14):
+    """Olla alta de boca ancha con el agua a la vista y un cucharón."""
+    p = [(0.0, 0.0), (0.5, 0.0), (0.72, 0.3), (0.8, 0.9), (0.76, 1.5), (0.72, 1.75), (0.78, 1.82)]
+    torno(m, [(r * s, z * s) for r, z in p], lados, lambda u, v: R('barro', u, 0.1 + 0.88 * v), centro=c)
+    torno(m, [(0.78 * s, 1.82 * s), (0.7 * s, 1.78 * s), (0.66 * s, 1.6 * s)], lados, lambda u, v: R('barro', u, 0.3), centro=c)
+    disco(m, c + Vector((0, 0, 1.62 * s)), 0.67 * s, lados, color)
+    # cucharón (jícara con palo)
+    a = c + Vector((0.3 * s, 0.1 * s, 1.5 * s)); b = c + Vector((0.65 * s, 0.35 * s, 2.6 * s))
+    m.tubo([a, b], [0.04 * s, 0.04 * s], 4, lambda u, v: R('madera', u, v))
+    torno(m, [(0.0, 0.0), (0.2 * s, 0.03 * s), (0.26 * s, 0.14 * s)], 8, lambda u, v: R('barro_negro', u, v), centro=a - Vector((0, 0, 0.12 * s)))
+
+def vasos(m, c, color, n=3):
+    for k in range(n):
+        p = c + Vector((k * 0.45, (k % 2) * 0.3, 0))
+        torno(m, [(0.0, 0.0), (0.14, 0.0), (0.18, 0.42), (0.19, 0.45)], 8, lambda u, v: R('barro', u, v), centro=p)
+        disco(m, p + Vector((0, 0, 0.38)), 0.16, 8, color)
+
+CHIA_SUP = lambda x, y: R('atole', 0.5 + x * 0.4, 0.8 + y * 0.15)
+TUNA_SUP = lambda x, y: S('tuna')
+
+def puesto_chico(M, t):
+    """Puesto chico de aguas, 9 x 7 studs: mesa con vitroleros, toldito, letrero de iconos arriba y tabla con
+    texto al frente de la mesa, 2 banquitos. Frente = -Y; origen al centro del piso."""
+    e, mo, co = M['Estructura_' + t], M['Mostrador_' + t], M['Comida_' + t]
+    tela = [2, 1] if t == 'AguaChia' else [0, 1]
+    sup = CHIA_SUP if t == 'AguaChia' else TUNA_SUP
+    petate_suelo(e, Vector((0, 0.3, 0)), 8.0, 5.6)
+    # toldito inclinado con 4 postes
+    X, yb, yf, zb, zf = 4.4, 2.8, -3.4, 7.4, 6.6
+    alt = lambda y: zf + (zb - zf) * (y - yf) / (yb - yf)
+    for sx in (-1, 1):
+        for y in (yb - 0.2, yf + 0.3):
+            h = alt(y) - 0.1
+            viga(e, Vector((sx * (X - 0.3), y, 0)), Vector((sx * (X - 0.3), y, h)), 0.17, lados=6)
+            col(t, 'Colision_Poste', Vector((sx * (X - 0.3), y, h / 2)), (0.4, 0.4, h))
+    for y in (yb - 0.2, yf + 0.3):
+        viga(e, Vector((-X, y, alt(y) - 0.12)), Vector((X, y, alt(y) - 0.12)), 0.12)
+    def franja(k, a, v): return R('toldo', k / 8 + 0.02 + a * (1 / 8 - 0.04), v)
+    n_x, n_y = 8, 5
+    for i in range(n_y):
+        for j in range(n_x):
+            y0 = yb + (yf - yb) * i / n_y; y1 = yb + (yf - yb) * (i + 1) / n_y
+            x0 = -X - 0.2 + (2 * X + 0.4) * j / n_x; x1 = -X - 0.2 + (2 * X + 0.4) * (j + 1) / n_x
+            q = [Vector((x0, y0, alt(y0) + 0.06)), Vector((x1, y0, alt(y0) + 0.06)), Vector((x1, y1, alt(y1) + 0.06)), Vector((x0, y1, alt(y1) + 0.06))]
+            k = tela[j % 2]; uv = [franja(k, 0, 0.2), franja(k, 1, 0.2), franja(k, 1, 0.8), franja(k, 0, 0.8)]
+            e.cara(q, uv); e.cara(q[::-1], uv[::-1])
+    for k in range(3):  # faldón de picos al frente
+        x0 = -X - 0.2 + (2 * X + 0.4) * k / 3; x1 = -X - 0.2 + (2 * X + 0.4) * (k + 1) / 3; z = alt(yf)
+        q = [Vector((x0, yf, z - 0.7)), Vector((x1, yf, z - 0.7)), Vector((x1, yf, z + 0.06)), Vector((x0, yf, z + 0.06))]
+        uv = [R('toldo', 0, 0.0), R('toldo', 1, 0.0), R('toldo', 1, 0.11), R('toldo', 0, 0.11)]
+        e.cara(q, uv); e.cara([q[1], q[0], q[3], q[2]], [uv[0], uv[1], uv[2], uv[3]])
+    # letrero de iconos parado sobre el frente del toldo
+    cocina.SIN_PINTURA = True
+    cocina.tabla_pintada(e, Vector((0, yf + 0.1, alt(yf) + 1.25)), 3.8, 1.85)
+    cocina.SIN_PINTURA = False
+    for x in (-1.6, 1.6):
+        viga(e, Vector((x, yf + 0.25, alt(yf) - 0.3)), Vector((x, yf + 0.25, alt(yf) + 1.9)), 0.08, lados=4)
+    platos.letrero_quad(M['Letrero_' + t], t, Vector((0, yf + 0.1, alt(yf) + 1.25)), 3.8, 1.85, orden=LETRERO_ORDEN)
+    # mesa (mostrador) con tela al frente y la tabla del texto colgada
+    my, mz = -1.2, 2.9
+    caja(mo, Vector((0, my, mz - 0.12)), (6.4, 1.9, 0.24), (0, 0, 0), 'madera', sin_abajo=False)
+    for sx in (-1, 1):
+        caja(mo, Vector((sx * 2.9, my, (mz - 0.24) / 2)), (0.35, 1.6, mz - 0.24), (0, 0, 0), 'madera')
+    for k in range(6):
+        kk = tela[k % 2]; xa, xb = -3.1 + 6.2 * k / 6, -3.1 + 6.2 * (k + 1) / 6
+        mo.cara([Vector((xa, my - 0.96, 0.3)), Vector((xb, my - 0.96, 0.3)), Vector((xb, my - 0.96, mz - 0.25)), Vector((xa, my - 0.96, mz - 0.25))],
+                [franja(kk, 0, 0.3), franja(kk, 1, 0.3), franja(kk, 1, 0.6), franja(kk, 0, 0.6)])
+    col(t, 'Colision_Mostrador', Vector((0, my, mz / 2)), (6.4, 1.9, mz))
+    tabla_texto(M['Tabla_' + t], t, Vector((0, my - 1.08, 1.75)), ancho=5.2, alto=1.1)
+    # en la mesa: 2 vitroleros (o 1 y la canasta), vasos y cosas de cada agua
+    vitrolero(co, Vector((-1.8, my + 0.1, mz)), sup, s=0.85)
+    vasos(co, Vector((0.6, my - 0.4, mz)), sup, 3)
+    if t == 'AguaChia':
+        vitrolero(co, Vector((-0.4, my + 0.3, mz)), sup, s=0.65)
+        platos.pegar(co, lambda mm: (cajete(mm, rad=0.45, alto=0.22, lados=10), disco(mm, Vector((0, 0, 0.16)), 0.4, 10, lambda x, y: S('negro'), z_dome=0.08)), Vector((2.2, my, mz)))
+        # costal de chía al lado
+        caja(e, Vector((3.4, -0.2, 0.55)), (0.9, 0.8, 1.1), (0, 0, 0.3), 'manta', sin_abajo=True)
+        disco(e, Vector((3.4, -0.2, 1.1)), 0.38, 8, lambda x, y: S('negro'), z_dome=0.1)
+    else:
+        vitrolero(co, Vector((-0.4, my + 0.3, mz)), sup, s=0.65)
+        platos.pegar(co, platos.canasta_tunas, Vector((2.2, my, mz)), 0.3)
+        olla_n = Vector((3.4, -0.2, 0))  # nopal en maceta
+        platos.olla(e, olla_n, s=0.5, con_atole=False, lados=9)
+        for k in range(3):
+            a = k * 2.1
+            platos.penca(e, olla_n + Vector((0, 0, 0.8)), Vector((math.cos(a) * 0.4, math.sin(a) * 0.4, 1)), 0.8, 1.1, 0.12, giro=a)
+    # banquito del que atiende y 2 para clientes
+    cocina.banquito(e, Vector((0.5, 1.2, 0)), 0.42, 1.4)
+    for x in (-3.4, 3.4) if t == 'AguaChia' else (-3.4,):
+        banquito(e, t, Vector((x, -2.9, 0)), mira=Vector((0, 1, 0)) if False else Vector((-x / abs(x), 0, 0)))
+    if t == 'AguaTuna':
+        banquito(e, t, Vector((-1.2, -3.6, 0)), mira=Vector((0, 1, 0)))
+
+def chico_claves():
+    return [p + '_' + t for t in CHICOS for p in ('Estructura', 'Mostrador', 'Tabla', 'Letrero', 'Comida')]
