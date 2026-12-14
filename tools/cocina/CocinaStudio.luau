@@ -324,6 +324,7 @@ _G.COCINA = function(ACCION)
 	local vacios = {}
 	-- Primero lo recién importado en Workspace (fuera de los puestos y nopaleras ya colocados);
 	-- si no hay, la pieza de la plantilla vieja. Así un glb nuevo siempre reemplaza al anterior.
+	-- Solo cerca de la raíz (Importar 3D deja un Model en Workspace), para no tomar un Comal de una casa.
 	local colocados = { workspace:FindFirstChild("Puestos_Comida"), workspace:FindFirstChild("Nopaleras") }
 	local function buscar(nombre, destino)
 		for _, d in workspace:GetDescendants() do
@@ -334,7 +335,12 @@ _G.COCINA = function(ACCION)
 						dentro = true
 					end
 				end
-				if not dentro then
+				local nivel, a = 0, d.Parent
+				while a and a ~= workspace do
+					nivel += 1
+					a = a.Parent
+				end
+				if not dentro and nivel <= 2 then
 					if d.Parent ~= workspace then
 						vacios[d.Parent] = true
 					end
