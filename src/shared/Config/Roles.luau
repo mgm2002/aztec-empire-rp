@@ -19,7 +19,7 @@ export type RoleInfo = {
 -- prendido (lanzamiento v1: Emperor, Noble, HighPriest, Citizen, Peasant).
 local Roles: { RoleInfo } = {
 	{ Id = "Emperor", Team = "Aztec Emperor", Name = "ROLE_EMPEROR", Quota = 1, Color = Color3.fromRGB(239, 184, 56), SpawnTag = "ThroneSpawn", Enabled = true },
-	{ Id = "Noble", Team = "Nobles", Name = "ROLE_NOBLE", Quota = 5, Color = Color3.fromRGB(65, 105, 225), SpawnTag = "CitySpawn", Enabled = true },
+	{ Id = "Noble", Team = "Nobles", Name = "ROLE_NOBLE", Quota = 4, Color = Color3.fromRGB(65, 105, 225), SpawnTag = "CitySpawn", Enabled = true },
 	{ Id = "HighPriest", Team = "High Priests", Name = "ROLE_HIGH_PRIEST", Quota = 4, Color = Color3.fromRGB(75, 0, 130), SpawnTag = "CitySpawn", Enabled = true },
 	{ Id = "General", Team = "Aztec Militia General", Name = "ROLE_GENERAL", Quota = 1, Color = Color3.fromRGB(151, 0, 0), SpawnTag = "CitySpawn", Feature = "MilitiaGeneral", Enabled = true },
 	{ Id = "Eagle", Team = "Eagle Warriors", Name = "ROLE_EAGLE", Quota = 10, Color = Color3.fromRGB(255, 140, 0), SpawnTag = "CitySpawn", Feature = "EagleWarriors", Enabled = true },

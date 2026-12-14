@@ -32,7 +32,7 @@ local Economy = {
 	-- el jugador de mayor rango (orden de Config.Roles), luego el de más
 	-- edad y luego el de más cacao. Se pierde al salir, morir, volverse
 	-- criminal o pasar AfkSeconds sin moverse (si hay alguien más que lo tome).
-	Throne = { AfkSeconds = 600, AfkMoveStuds = 2, CheckSeconds = 5 },
+	Throne = { AfkSeconds = 600, AfkMoveStuds = 2, CheckSeconds = 5, ResignSeconds = 300 },
 
 	-- Compras grandes (se multiplican por el índice de precios).
 	Citizenship = 50,
