@@ -44,6 +44,7 @@ local es: { [string]: string } = {
 	DOOR_CLOSE = "Cerrar puerta",
 	DOOR_KNOCK = "Tocar la puerta",
 	DOOR_KNOCKED = "{name} toca a tu puerta",
+	DOOR_ONLY_EMPEROR = "Solo el Emperador abre y cierra esta puerta",
 	NOT_ENOUGH_CACAO = "No tienes suficiente cacao",
 	DATA_LOAD_FAILED = "No se pudieron cargar tus datos. Vuelve a entrar en un momento.",
 	DATA_SESSION_ENDED = "Tu partida se abrió en otro servidor.",
