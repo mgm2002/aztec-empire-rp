@@ -13,7 +13,12 @@
 --   (Campesino, Cargador, Comerciante, Guardia, Sacerdote) se viste solo.
 --   Otros servicios también pueden llamar OutfitService.DressNpc(modelo, tipo, semilla).
 --
--- Atributos del Player: Gender ("H", "M" o "" si no ha elegido) y CrownStyle (1 o 2).
+-- * Después del género elige tono de piel (1..#Outfits.SkinTones) y rostro
+--   (1..#Outfits.Faces): { Skin = n } y { Face = n } (Max, 14-dic).
+--   Los NPC sacan tono y rostro al azar con su semilla.
+--
+-- Atributos del Player: Gender ("H", "M" o "" si no ha elegido), CrownStyle (1 o 2),
+-- SkinTone y Face (0 = no ha elegido).
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -72,7 +77,23 @@ local function hairFor(roleId: string, gender: Gender): number
 	return (byRole :: any)[gender] or 0
 end
 
-local function newDescription(gender: Gender, hairId: number): HumanoidDescription
+-- Tono y rostro elegidos (índices de Outfits.SkinTones / Outfits.Faces; 0 = por defecto).
+type Look = { Skin: Color3, Face: number }
+
+local function lookFrom(skinIndex: any, faceIndex: any): Look
+	local skin = if type(skinIndex) == "number" then Outfits.SkinTones[skinIndex] else nil
+	local face = if type(faceIndex) == "number" then Outfits.Faces[faceIndex] else nil
+	return {
+		Skin = skin or Outfits.SkinColor,
+		Face = face or Outfits.Face,
+	}
+end
+
+local function lookOf(player: Player): Look
+	return lookFrom(player:GetAttribute("SkinTone"), player:GetAttribute("Face"))
+end
+
+local function newDescription(gender: Gender, hairId: number, look: Look): HumanoidDescription
 	local body = (Outfits.Bodies :: any)[gender]
 	local desc = Instance.new("HumanoidDescription")
 	desc.Torso = body.Torso
@@ -81,7 +102,7 @@ local function newDescription(gender: Gender, hairId: number): HumanoidDescripti
 	desc.LeftLeg = body.LeftLeg
 	desc.RightLeg = body.RightLeg
 	desc.Head = body.Head
-	desc.Face = Outfits.Face
+	desc.Face = look.Face
 	desc.HairAccessory = if hairId > 0 then tostring(hairId) else ""
 	desc.HeightScale = body.HeightScale
 	desc.WidthScale = body.WidthScale
@@ -89,7 +110,7 @@ local function newDescription(gender: Gender, hairId: number): HumanoidDescripti
 	desc.HeadScale = 1
 	desc.BodyTypeScale = 0
 	desc.ProportionScale = 0
-	local skin = Outfits.SkinColor
+	local skin = look.Skin
 	desc.HeadColor = skin
 	desc.TorsoColor = skin
 	desc.LeftArmColor = skin
@@ -100,9 +121,9 @@ local function newDescription(gender: Gender, hairId: number): HumanoidDescripti
 end
 
 -- Cuerpo, piel y pelo (el pelo va en la descripción porque es del catálogo de Roblox).
-local function applyBody(humanoid: Humanoid, gender: Gender, roleId: string): boolean
+local function applyBody(humanoid: Humanoid, gender: Gender, roleId: string, look: Look): boolean
 	local ok, err = pcall(function()
-		humanoid:ApplyDescriptionAsync(newDescription(gender, hairFor(roleId, gender)))
+		humanoid:ApplyDescriptionAsync(newDescription(gender, hairFor(roleId, gender), look))
 	end)
 	if not ok then
 		warnOnce("body", `No se pudo poner el cuerpo: {err}`)
@@ -184,7 +205,7 @@ local function addAccessory(humanoid: Humanoid, name: string)
 end
 
 -- Pone la ropa del rol. extras = piezas adicionales (NPC); replace = cambios de accesorios.
-local function dress(character: Model, roleId: string, gender: Gender, choice: number?, replace: { [string]: string }?, extras: { string }?)
+local function dress(character: Model, roleId: string, gender: Gender, look: Look, choice: number?, replace: { [string]: string }?, extras: { string }?)
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
 	if not humanoid then
 		return
@@ -209,7 +230,7 @@ local function dress(character: Model, roleId: string, gender: Gender, choice: n
 	-- Respaldo mientras no estén subidas las imágenes: torso del color de la tela.
 	local bodyColors = character:FindFirstChildOfClass("BodyColors")
 	if bodyColors then
-		bodyColors.TorsoColor3 = if shirtUrl then Outfits.SkinColor else outfit.Cloth
+		bodyColors.TorsoColor3 = if shirtUrl then look.Skin else outfit.Cloth
 	end
 
 	for _, name in (outfit.Accessories :: any)[gender] :: { string } do
@@ -238,9 +259,10 @@ local function dressPlayer(player: Player)
 	if not character or not humanoid or not character.Parent then
 		return
 	end
-	applyBody(humanoid, genderOf(player), roleOf(player))
+	local look = lookOf(player)
+	applyBody(humanoid, genderOf(player), roleOf(player), look)
 	local crown = player:GetAttribute("CrownStyle")
-	dress(character, roleOf(player), genderOf(player), if type(crown) == "number" then crown else 1)
+	dress(character, roleOf(player), genderOf(player), look, if type(crown) == "number" then crown else 1)
 end
 
 local function onCharacterAdded(player: Player, character: Model)
@@ -257,8 +279,17 @@ local function loadChoices(player: Player)
 	local code = DataService.GetSaved(player, "Gender")
 	player:SetAttribute("Gender", if code then GENDER_CODE[code] or "" else "")
 	player:SetAttribute("CrownStyle", DataService.GetSaved(player, "CrownStyle") or 1)
+	local skin = DataService.GetSaved(player, "SkinTone")
+	local face = DataService.GetSaved(player, "Face")
+	player:SetAttribute("SkinTone", if type(skin) == "number" and Outfits.SkinTones[skin] then skin else 0)
+	player:SetAttribute("Face", if type(face) == "number" and Outfits.Faces[face] then face else 0)
 	-- Si ya apareció con el cuerpo por defecto y eligió otro, se corrige.
-	if genderOf(player) ~= Outfits.DefaultGender or player:GetAttribute("CrownStyle") ~= 1 then
+	if
+		genderOf(player) ~= Outfits.DefaultGender
+		or player:GetAttribute("CrownStyle") ~= 1
+		or player:GetAttribute("SkinTone") ~= 0
+		or player:GetAttribute("Face") ~= 0
+	then
 		dressPlayer(player)
 	end
 end
@@ -291,6 +322,18 @@ local function onOutfitAction(player: Player, data: any)
 	end
 	if data.Gender == "H" or data.Gender == "M" then
 		setGender(player, data.Gender)
+	elseif type(data.Skin) == "number" and Outfits.SkinTones[data.Skin] then
+		if player:GetAttribute("SkinTone") ~= data.Skin then
+			player:SetAttribute("SkinTone", data.Skin)
+			DataService.SetSaved(player, "SkinTone", data.Skin)
+			dressPlayer(player)
+		end
+	elseif type(data.Face) == "number" and Outfits.Faces[data.Face] then
+		if player:GetAttribute("Face") ~= data.Face then
+			player:SetAttribute("Face", data.Face)
+			DataService.SetSaved(player, "Face", data.Face)
+			dressPlayer(player)
+		end
 	elseif data.Crown == 1 or data.Crown == 2 then
 		if roleOf(player) ~= "Emperor" then
 			return
@@ -335,8 +378,9 @@ function OutfitService.DressNpc(model: Model, npcType: string, seed: number?)
 			end
 		end
 	end
-	applyBody(humanoid, gender, roleId)
-	dress(model, roleId, gender, 1, spec.Replace, extras)
+	local look = lookFrom(rng:NextInteger(1, #Outfits.SkinTones), rng:NextInteger(1, #Outfits.Faces))
+	applyBody(humanoid, gender, roleId, look)
+	dress(model, roleId, gender, look, 1, spec.Replace, extras)
 	model:SetAttribute("NpcGender", gender)
 end
 

@@ -187,8 +187,32 @@ local NPCS: { [string]: NpcOutfit } = {
 
 return {
 	Bodies = BODIES,
-	-- Mismo tono de piel para todos los jugadores y NPC.
-	SkinColor = Color3.fromRGB(150, 98, 66),
+	SkinColor = Color3.fromRGB(150, 98, 66), -- piel por defecto (antes de elegir)
+	-- Tonos de piel que elige el jugador después del género (Max, 14-dic):
+	-- de blanco pálido a piel negra.
+	SkinTones = {
+		Color3.fromRGB(241, 212, 190),
+		Color3.fromRGB(222, 178, 142),
+		Color3.fromRGB(194, 138, 98),
+		Color3.fromRGB(150, 98, 66),
+		Color3.fromRGB(110, 68, 42),
+		Color3.fromRGB(70, 43, 28),
+	},
+	-- Rostros clásicos de Roblox que elige el jugador (Max, 14-dic). Ids de
+	-- catálogo (tipo Face, creador Roblox) leídos el 14-dic; el juego los puede
+	-- poner aunque el jugador no los tenga.
+	Faces = {
+		144075659, -- Smile
+		7074764, -- Chill
+		7074786, -- Check It
+		7074864, -- Winky
+		7074991, -- Fearless
+		12145366, -- Freckles
+		7075434, -- Toothy Grin
+		8560971, -- Stare
+		7076076, -- Hmmm...
+		7075469, -- :-/
+	},
 	Face = 0, -- 0 = cara normal de Roblox (después: caras propias H y M)
 	Images = IMAGES,
 	Hair = HAIR,

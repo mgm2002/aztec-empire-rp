@@ -1,6 +1,7 @@
 --!strict
 -- OutfitController: la primera vez que el jugador entra le pide elegir
--- hombre o mujer (se guarda en su perfil). Si es Emperador, muestra un
+-- hombre o mujer, luego tono de piel y luego rostro (se guarda en su perfil;
+-- quien ya tenía género solo ve los pasos que le faltan). Si es Emperador, muestra un
 -- botón para cambiar entre diadema y penacho. La ropa la pone el servidor
 -- (OutfitService); aquí solo se pide.
 
@@ -45,19 +46,21 @@ local function button(text: string, color: Color3): TextButton
 	})
 end
 
-local function showPicker()
-	if picker then
-		return
-	end
+type Step = "Gender" | "Skin" | "Face"
+
+local pickerStep: Step? = nil
+
+-- Panel base de cada paso: título arriba y el resto lo pone cada paso.
+local function newPanel(width: number, height: number, titleKey: string): Frame
 	local panel = Kit.panel({
 		Name = "ElegirPersonaje",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(360, 200),
+		Size = UDim2.fromOffset(width, height),
 		ZIndex = 2,
 	})
 	Kit.label({
-		Text = Strings.Get("OUTFIT_PICK_TITLE"),
+		Text = Strings.Get(titleKey),
 		FontFace = Theme.FontTitle,
 		TextSize = 28,
 		TextXAlignment = Enum.TextXAlignment.Center,
@@ -66,6 +69,11 @@ local function showPicker()
 		ZIndex = 3,
 		Parent = panel,
 	})
+	return panel
+end
+
+local function genderStep(): Frame
+	local panel = newPanel(360, 200, "OUTFIT_PICK_TITLE")
 	Kit.label({
 		Text = Strings.Get("OUTFIT_PICK_HINT"),
 		FontFace = Theme.FontRegular,
@@ -93,18 +101,102 @@ local function showPicker()
 	female.Activated:Connect(function()
 		request({ Gender = "M" })
 	end)
-	panel.Parent = gui
-	picker = panel
+	return panel
+end
+
+-- 6 muestras de color en una fila.
+local function skinStep(): Frame
+	local tones = Config.Outfits.SkinTones
+	local size, gap = 56, 12
+	local rowWidth = #tones * size + (#tones - 1) * gap
+	local panel = newPanel(rowWidth + 48, 150, "OUTFIT_SKIN_TITLE")
+	for i, color in tones do
+		local swatch = make("TextButton", {
+			Name = `Tono{i}`,
+			AutoButtonColor = true,
+			BackgroundColor3 = color,
+			BorderSizePixel = 0,
+			Text = "",
+			Position = UDim2.fromOffset(24 + (i - 1) * (size + gap), 70),
+			Size = UDim2.fromOffset(size, size),
+			ZIndex = 3,
+		}, {
+			Kit.corner(size // 2),
+			make("UIStroke", { Color = Theme.Gold, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }),
+		})
+		swatch.Parent = panel
+		swatch.Activated:Connect(function()
+			request({ Skin = i })
+		end)
+	end
+	return panel
+end
+
+-- 10 rostros del catálogo de Roblox en 2 filas de 5 (miniaturas de Roblox).
+local function faceStep(): Frame
+	local faces = Config.Outfits.Faces
+	local perRow, size, gap = 5, 72, 10
+	local rows = math.ceil(#faces / perRow)
+	local width = perRow * size + (perRow - 1) * gap + 48
+	local panel = newPanel(width, 70 + rows * (size + gap) + 14, "OUTFIT_FACE_TITLE")
+	for i, id in faces do
+		local col = (i - 1) % perRow
+		local row = (i - 1) // perRow
+		local face = make("ImageButton", {
+			Name = `Rostro{i}`,
+			AutoButtonColor = true,
+			BackgroundColor3 = Theme.Stone,
+			BorderSizePixel = 0,
+			Image = `rbxthumb://type=Asset&id={id}&w=150&h=150`,
+			ScaleType = Enum.ScaleType.Fit,
+			Position = UDim2.fromOffset(24 + col * (size + gap), 66 + row * (size + gap)),
+			Size = UDim2.fromOffset(size, size),
+			ZIndex = 3,
+		}, {
+			Kit.corner(8),
+			make("UIStroke", { Color = Theme.Gold, Thickness = 1.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }),
+		})
+		face.Parent = panel
+		face.Activated:Connect(function()
+			request({ Face = i })
+		end)
+	end
+	return panel
+end
+
+-- Qué falta elegir (en orden: género, piel, rostro). nil = nada o el perfil aún no carga.
+local function currentStep(): Step?
+	local g = player:GetAttribute("Gender")
+	if g == "" then
+		return "Gender"
+	elseif g ~= "H" and g ~= "M" then
+		return nil
+	end
+	if player:GetAttribute("SkinTone") == 0 then
+		return "Skin"
+	end
+	if player:GetAttribute("Face") == 0 then
+		return "Face"
+	end
+	return nil
 end
 
 local function refreshPicker()
-	local g = player:GetAttribute("Gender")
-	if g == "" then
-		showPicker()
-	elseif (g == "H" or g == "M") and picker then
+	local step = currentStep()
+	if step == pickerStep then
+		return
+	end
+	if picker then
 		picker:Destroy()
 		picker = nil
 	end
+	pickerStep = step
+	if step == nil then
+		return
+	end
+	local panel = if step == "Gender" then genderStep() elseif step == "Skin" then skinStep() else faceStep()
+	panel.Parent = gui
+	picker = panel
 end
 
 local function refreshCrown()
@@ -138,6 +230,8 @@ function OutfitController.Start()
 	gui.Parent = player:WaitForChild("PlayerGui")
 
 	player:GetAttributeChangedSignal("Gender"):Connect(refreshPicker)
+	player:GetAttributeChangedSignal("SkinTone"):Connect(refreshPicker)
+	player:GetAttributeChangedSignal("Face"):Connect(refreshPicker)
 	player:GetAttributeChangedSignal("CrownStyle"):Connect(refreshCrown)
 	player:GetPropertyChangedSignal("Team"):Connect(refreshCrown)
 	refreshPicker()
