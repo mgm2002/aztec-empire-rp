@@ -3,8 +3,11 @@ sys.path.insert(0, '/home/claude/cocina'); sys.path.insert(0, '/home/claude/plan
 import bpy
 import cocina, platos, comedor, json
 from plantas import Malla
-OUT = '/home/claude/cocina/glb5'; os.makedirs(OUT, exist_ok=True)
+OUT = '/home/claude/cocina/glb7'; os.makedirs(OUT, exist_ok=True)
 A = '/home/claude/cocina/out/'
+K = 1.3  # Max 14-dic 07:02: los puestos más grandes (todo x1.3)
+def escalar(m):
+    for v in m.bm.verts: v.co *= K
 def limpiar(): bpy.ops.wm.read_factory_settings(use_empty=True)
 def exportar(nombre):
     for o in bpy.context.scene.collection.objects: o.select_set(True)
@@ -32,7 +35,7 @@ keys = comedor.claves()
 M = {k: Malla('Puesto_' + k if k in ('Fogon', 'Loza') else k) for k in keys}
 comedor.puesto4(M)
 json.dump({'cols': comedor.COLS, 'seats': comedor.SEATS, 'tabla': comedor.TABLA}, open(OUT + '/comedor_datos.json', 'w'))
-for k in keys: M[k].objeto(col, ml if k.startswith('Letrero') else mat)
+for k in keys: escalar(M[k]); M[k].objeto(col, ml if k.startswith('Letrero') else mat)
 o = Malla('Puesto_Origen')
 pts = [cocina.Vector(v) for v in ((0.3, 0.3, 0.8), (-0.3, -0.3, 0.8), (-0.3, 0.3, 0.2), (0.3, -0.3, 0.2))]
 for f in ((0, 1, 2), (0, 3, 1), (0, 2, 3), (1, 3, 2)):

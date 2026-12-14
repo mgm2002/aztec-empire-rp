@@ -3,8 +3,11 @@ sys.path.insert(0, '/home/claude/cocina'); sys.path.insert(0, '/home/claude/plan
 import bpy
 import cocina, platos, comedor
 from plantas import Malla
-OUT = '/home/claude/cocina/glb6'; os.makedirs(OUT, exist_ok=True)
+OUT = '/home/claude/cocina/glb7'; os.makedirs(OUT, exist_ok=True)
 A = '/home/claude/cocina/out/'
+K = 1.3  # Max 14-dic 07:02: los puestos más grandes (todo x1.3)
+def escalar(m):
+    for v in m.bm.verts: v.co *= K
 def limpiar(): bpy.ops.wm.read_factory_settings(use_empty=True)
 def exportar(nombre):
     for o in bpy.context.scene.collection.objects: o.select_set(True)
@@ -17,21 +20,12 @@ def matL():
     tex = nt.nodes.new('ShaderNodeTexImage'); tex.image = bpy.data.images.load(A + 'letreros.png')
     nt.links.new(tex.outputs['Color'], b.inputs['Base Color'])
     return m
-# objetos: los 11 de antes + Agua_Chia
-limpiar(); col = bpy.context.scene.collection; mat = cocina.material_cocina(A + 'atlas_cocina.png')
-FN = dict(cocina.CONSTRUCTORES); FN.pop('Puesto_Comida')
-FN.update({'Tacos_Frijol': platos.tacos, 'Elote_Asado': platos.elote_asado, 'Agua_Tuna': platos.agua_tuna,
-           'Caldo_Pescado': platos.caldo, 'Tuna': platos.una_tuna, 'Agua_Chia': comedor.agua_chia})
-x = 0.0
-for nombre in ['Tortillas', 'Tamales', 'Atole', 'Calabaza_Guisada', 'Tacos_Frijol', 'Elote_Asado', 'Agua_Tuna', 'Agua_Chia', 'Caldo_Pescado', 'Tuna', 'Comal', 'Olla_Atole']:
-    m = Malla(nombre); FN[nombre](m); o = m.objeto(col, mat); o.location = (x, 0, 0); x += 4.0
-exportar('Cocina_Objetos')
 # puesto chico
 limpiar(); col = bpy.context.scene.collection; mat = cocina.material_cocina(A + 'atlas_cocina.png'); ml = matL()
 keys = comedor.chico_claves()
 M = {k: Malla(k) for k in keys}
 for t in comedor.CHICOS: comedor.puesto_chico(M, t)
-for k in keys: M[k].objeto(col, ml if k.startswith('Letrero') else mat)
+for k in keys: escalar(M[k]); M[k].objeto(col, ml if k.startswith('Letrero') else mat)
 o = Malla('Chico_Origen')
 pts = [cocina.Vector(v) for v in ((0.3, 0.3, 0.8), (-0.3, -0.3, 0.8), (-0.3, 0.3, 0.2), (0.3, -0.3, 0.2))]
 for f in ((0, 1, 2), (0, 3, 1), (0, 2, 3), (1, 3, 2)):
