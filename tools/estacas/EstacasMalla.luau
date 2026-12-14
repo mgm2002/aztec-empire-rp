@@ -2,8 +2,9 @@
 -- EstacasMalla: cambia las estacas de las chinampas (17,600 Parts) por mallas de Blender
 -- (estacas con varas tejidas, opción A que eligió Max el 13-dic).
 --
--- Antes: Max importa tools/estacas/EstacasChinampa.glb con el Importador 3D (como modelo)
--- y deja el modelo en ServerStorage (o Workspace). Debe traer 7 MeshPart:
+-- Antes: Max importa tools/estacas/EstacasChinampa_v2.glb con el Importador 3D (como modelo)
+-- y deja el modelo en ServerStorage (o Workspace). (v2 = tejido con la cara hacia el agua;
+-- el v1 lo tenía hacia la tierra y solo se veía con DoubleSided.) Debe traer 7 MeshPart:
 -- Estacas10A, Estacas10B, Estacas6, Estacas4, Estacas3, Estacas2, Estacas1.
 --
 -- Uso en la barra de comandos (pegar el archivo completo), cambiando ACCION:
@@ -120,7 +121,15 @@ end
 
 -- ---------- plantillas ----------
 local tpl = {}
+local PLANTILLA = "EstacasChinampa_v2" -- modelo importado que se usa primero (si existe)
+local raices = { SS, workspace }
 for _, raiz in { SS, workspace } do
+	local m = raiz:FindFirstChild(PLANTILLA, true)
+	if m then
+		table.insert(raices, 1, m)
+	end
+end
+for _, raiz in raices do
 	for _, d in raiz:GetDescendants() do
 		if d:IsA("MeshPart") and MOD[d.Name] and not tpl[d.Name] and not d:FindFirstAncestor("EstacasMalla") then
 			tpl[d.Name] = d
@@ -351,6 +360,7 @@ for i, w in muros do
 		local Lm = m.n * PASO * esc
 		local base = orilla + t * (s + Lm / 2)
 		local mp = tpl[nom]:Clone()
+		mp.DoubleSided = false
 		mp.Size = Vector3.new(mp.Size.X * esc, mp.Size.Y, mp.Size.Z)
 		mp.CFrame = CFrame.fromMatrix(base + Vector3.yAxis * m.cz + o * m.cy, xLocal, Vector3.yAxis, zLocal)
 		mp.Anchored = true

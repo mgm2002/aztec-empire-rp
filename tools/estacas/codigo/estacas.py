@@ -113,10 +113,11 @@ def tramo(nombre, n, seed, mat, banda=True):
         for i in range(len(cols) - 1):
             xa, xb = cols[i][0], cols[i + 1][0]
             ua, ub = (xa + L / 2) / 14.0, (xb + L / 2) / 14.0
-            cara([fr[i][0], fr[i + 1][0], fr[i + 1][1], fr[i][1]],
-                 [(ua, uv_banda(Z0)), (ub, uv_banda(Z0)), (ub, uv_banda(tp[i + 1])), (ua, uv_banda(tp[i]))])
+            # orden de vértices para que la cara mire al agua (+Y)
+            cara([fr[i][0], fr[i][1], fr[i + 1][1], fr[i + 1][0]],
+                 [(ua, uv_banda(Z0)), (ua, uv_banda(tp[i])), (ub, uv_banda(tp[i + 1])), (ub, uv_banda(Z0))])
             vt = 0.5 - 0.5 * (0.3 / 15)
-            cara([fr[i][1], fr[i + 1][1], bk[i + 1], bk[i]], [(ua, vt), (ub, vt), (ub, vt - 0.012), (ua, vt - 0.012)])
+            cara([fr[i][1], bk[i], bk[i + 1], fr[i + 1][1]], [(ua, vt), (ua, vt - 0.012), (ub, vt - 0.012), (ub, vt)])  # tapa hacia arriba
     me = bpy.data.meshes.new(nombre); bm.normal_update(); bm.to_mesh(me); bm.free()
     ob = bpy.data.objects.new(nombre, me); sc.collection.objects.link(ob)
     me.materials.append(mat)
@@ -140,6 +141,10 @@ if 'glb' in VISTAS:
         ob = tramo(nom, n, seed, M)
         bb = [ob.matrix_world @ Vector(c) for c in ob.bound_box]
         mn = [min(v[i] for v in bb) for i in range(3)]; mx = [max(v[i] for v in bb) for i in range(3)]
+        import mathutils
+        ny = [p.normal.y for p in ob.data.polygons if abs(p.normal.y) > 0.7]
+        nz_up = sum(1 for p in ob.data.polygons if p.normal.z > 0.7); nz_dn = sum(1 for p in ob.data.polygons if p.normal.z < -0.7)
+        print('NORMALES', nom, 'tejido +Y', sum(1 for v in ny if v > 0), '-Y', sum(1 for v in ny if v < 0), 'arriba', nz_up, 'abajo', nz_dn)
         info[nom] = {'estacas': n, 'largo': n * PASO, 'tris': tris(ob), 'min': mn, 'max': mx}
     json.dump(info, open(os.path.join(OUT, 'modulos.json'), 'w'), indent=1)
     bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, 'EstacasChinampa.glb'), export_format='GLB',

@@ -4,7 +4,7 @@ Cambia los ~17,600 Parts de las orillas de las chinampas (palos cilíndricos + m
 `TenochtitlanDetalles.Estacas`) por mallas de Blender: estacas de 6 lados con varas tejidas entre ellas
 (opción A que eligió Max el 13-dic-2026).
 
-- `EstacasChinampa.glb`: 7 módulos (10A, 10B, 6, 4, 3, 2 y 1 estacas, una cada 7 studs), 36 triángulos por
+- `EstacasChinampa_v2.glb`: 7 módulos (10A, 10B, 6, 4, 3, 2 y 1 estacas, una cada 7 studs), 36 triángulos por
   estaca, una sola textura de 1024 (color + normal). Unidades: 1 = 1 stud.
 - `EstacasMalla.luau`: script de barra de comandos (acciones `ensayo`, `aplicar`, `girar`, `deshacer`).
   Cada muro de tablas se queda como caja de colisión invisible; los palos van a
