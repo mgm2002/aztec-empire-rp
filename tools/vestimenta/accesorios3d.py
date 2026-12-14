@@ -56,6 +56,8 @@ PAL = {
     "obsidiana_brillo": (0.16, 0.17, 0.2), "concha": (0.95, 0.91, 0.82), "concha_osc": (0.78, 0.68, 0.55),
     "barro": (0.62, 0.36, 0.2), "barro_osc": (0.42, 0.23, 0.12), "algodon": (0.94, 0.91, 0.83),
     "ocre_rojo": (0.72, 0.3, 0.14), "madera_clara": (0.6, 0.42, 0.24), "madera_osc": (0.25, 0.15, 0.08),
+    "maiz": (0.93, 0.72, 0.2), "hoja_maiz": (0.78, 0.72, 0.46), "carrizo": (0.72, 0.58, 0.32),
+    "carrizo_osc": (0.5, 0.38, 0.18), "brasa": (0.95, 0.35, 0.06), "copal": (0.92, 0.88, 0.7), "manta": (0.85, 0.74, 0.55),
     "pintado": (1.0, 1.0, 1.0), "jaguar_osc": (0.6, 0.33, 0.06), "cordel_osc": (0.55, 0.42, 0.22),
 }
 
@@ -953,6 +955,148 @@ def cuerda_der(p):
     cuerda(p, -1.5)
 
 
+
+# ------------------------------------------------------------------ tanda 3: piezas de los NPC de ambiente
+def strip(p, pts, w, material, normal=(0, 0, 1), thick=0.03):
+    """Tira (correa, mecapal) que sigue una lista de puntos; ancho w perpendicular a 'normal'."""
+    nv = Vector(normal)
+    verts, uvs, faces = [], [], []
+    L = len(pts)
+    for i, q in enumerate(pts):
+        q = Vector(q)
+        d = (Vector(pts[min(i + 1, L - 1)]) - Vector(pts[max(i - 1, 0)])).normalized()
+        s = d.cross(nv).normalized() * (w / 2)
+        verts += [tuple(q + s), tuple(q - s)]
+        uvs += [(0.0, i / (L - 1)), (1.0, i / (L - 1))]
+    for i in range(L - 1):
+        a = 2 * i
+        faces.append((a, a + 1, a + 3, a + 2))
+    return p.mesh(verts, faces, material, thick, uvs=uvs)
+
+
+@piece("Coa", "RightGripAttachment", "Coa de campesino: palo de sembrar de madera con pala plana y estribo para el pie")
+def coa(p):
+    x, y = -1.5, -0.05
+    p.cyl((x, y, 2.05), 0.06, 3.7, "madera", verts=10)  # palo, de 0.2 a 3.9
+    p.sphere((x, y, 3.92), (0.08, 0.08, 0.07), "madera_osc", seg=8, rings=5)
+    # pala plana al pie (punta redondeada)
+    p.mesh([(x - 0.14, y, 0.55), (x + 0.14, y, 0.55), (x + 0.17, y, 0.25), (x + 0.1, y, 0.08), (x, y, 0.03),
+            (x - 0.1, y, 0.08), (x - 0.17, y, 0.25)], [(0, 1, 2, 3, 4, 5, 6)], "madera_clara", 0.05)
+    p.cyl((x, y, 0.5), 0.075, 0.12, "cordel", verts=10)
+    # estribo atravesado para empujar con el pie
+    p.cyl((x, y, 0.75), 0.035, 0.42, "madera_osc", verts=8, rot=(0, math.radians(90), 0))
+    p.cyl((x, y, 0.75), 0.07, 0.06, "cordel", verts=10)
+
+
+@piece("Canasta_Maiz", "LeftGripAttachment", "Canasta de carrizo tejido llena de mazorcas, colgando de la mano")
+def canasta_maiz(p):
+    x, y, hz = 1.5, -0.05, 1.75
+    zc = hz - 0.75
+    p.cyl((x, y, zc), 0.42, 0.5, "carrizo", verts=16, r2=0.36)  # cuerpo (cono invertido: ancho arriba)
+    p.torus((x, y, zc + 0.25), 0.42, 0.035, "carrizo_osc", seg=20, mseg=4)
+    p.torus((x, y, zc - 0.05), 0.4, 0.02, "carrizo_osc", seg=20, mseg=4)
+    # asa en arco hasta la mano
+    p.torus((x, y, zc + 0.3), 0.4, 0.035, "carrizo_osc", rot=(math.radians(90), 0, 0), scale=(1, 1, 1.15), seg=16, mseg=4)
+    # mazorcas asomando
+    rnd = random.Random(7)
+    for i in range(9):
+        a = i / 9 * math.tau + rnd.uniform(-0.2, 0.2)
+        r = 0.22 if i % 3 else 0.05
+        cx, cy = x + math.cos(a) * r, y + math.sin(a) * r
+        tilt = (rnd.uniform(-0.5, 0.5), rnd.uniform(-0.5, 0.5), 0)
+        p.cyl((cx, cy, zc + 0.3), 0.08, 0.34, "maiz", verts=8, rot=tilt, r2=0.05)
+        p.cyl((cx + 0.03, cy, zc + 0.26), 0.085, 0.22, "hoja_maiz", verts=6, rot=(tilt[0], tilt[1] + 0.3, 0), r2=0.02)
+
+
+@piece("Cacaxtli_Mecapal", "BodyBackAttachment", "Cacaxtli de cargador: armazón de palos a la espalda con carga envuelta y cántaro, sostenido con mecapal en la frente")
+def cacaxtli(p):
+    yb = 0.78  # detrás del torso
+    for sx in (-1, 1):  # postes
+        p.cyl((sx * 0.6, yb, 2.9), 0.05, 3.3, "madera", verts=8)
+    for z in (1.4, 2.1, 3.3, 4.3):  # travesaños
+        p.cyl((0, yb, z), 0.04, 1.3, "madera_osc", verts=8, rot=(0, math.radians(90), 0))
+        for sx in (-1, 1):
+            p.cyl((sx * 0.6, yb, z), 0.065, 0.08, "cordel", verts=8)
+    # carga: fardo de tela amarrado y un cántaro encima
+    p.box((0, yb + 0.38, 2.75), (1.05, 0.6, 1.1), "algodon")
+    for z in (2.45, 3.05):
+        p.box((0, yb + 0.38, z), (1.08, 0.63, 0.06), "cordel")
+    p.box((0, yb + 0.38, 2.75), (0.06, 0.63, 1.12), "cordel")
+    p.sphere((0, yb + 0.38, 3.65), (0.36, 0.33, 0.34), "barro", seg=10, rings=6)
+    p.cyl((0, yb + 0.38, 4.02), 0.14, 0.22, "barro_osc", verts=10, r2=0.18)
+    # mecapal: banda en la frente que sigue la cabeza cuadrada y baja al armazón
+    zf = HEAD_C.z + 0.3
+    h = 0.66
+    pts_l = [(0.0, -h, zf), (h * 0.7, -h, zf), (h, -h * 0.7, zf), (h, 0.0, zf - 0.05), (0.62, yb - 0.1, 4.45)]
+    pts = [(-q[0], q[1], q[2]) for q in reversed(pts_l[1:])] + pts_l
+    strip(p, pts, 0.16, "cordel_osc", normal=(0, 0, 1), thick=0.03)
+
+
+@piece("Baston", "RightGripAttachment", "Bastón negro de mercader con remate de madera y borla de papel rojo")
+def baston(p):
+    x, y = -1.5, -0.05
+    p.cyl((x, y, 2.25), 0.055, 4.4, "madera_osc", verts=10)  # de 0.05 a 4.45
+    for k in range(3):
+        p.cyl((x, y, 3.6 + k * 0.18), 0.065, 0.06, "rojo", verts=10)
+    p.sphere((x, y, 4.55), (0.11, 0.11, 0.13), "madera_clara", seg=10, rings=6)
+    p.cyl((x, y, 4.7), 0.05, 0.12, "oro", verts=8, r2=0.0)
+    for k in range(6):  # borla de papel bajo el remate
+        a = k / 6 * math.tau
+        p.mesh([(x + math.cos(a) * 0.06, y + math.sin(a) * 0.06, 4.42), (x + math.cos(a) * 0.12, y + math.sin(a) * 0.12, 4.42),
+                (x + math.cos(a) * 0.16, y + math.sin(a) * 0.16, 4.0), (x + math.cos(a) * 0.08, y + math.sin(a) * 0.08, 4.0)],
+               [(0, 1, 2, 3)], "rojo", 0.01)
+
+
+@piece("Abanico", "LeftGripAttachment", "Abanico de plumas de mercader: mango de oro y plumas verdes y azules en semicírculo")
+def abanico(p):
+    x, y, hz = 1.5, -0.05, 1.75
+    p.cyl((x, y, hz + 0.25), 0.04, 0.6, "oro", verts=8)
+    p.sphere((x, y, hz - 0.08), (0.06, 0.06, 0.06), "oro_osc", seg=8, rings=5)
+    c = Vector((x, y, hz + 0.58))
+    p.cyl(tuple(c), 0.1, 0.06, "turquesa", verts=12, rot=(math.radians(90), 0, 0))
+    n = 11
+    for i in range(n):
+        a = math.radians(-75 + i * 150 / (n - 1))
+        d = Vector((math.sin(a), -0.15, math.cos(a)))  # abanico de frente (plano XZ), un poco inclinado al frente
+        col = ["quetzal", "azul", "quetzal_claro"][i % 3]
+        feather2(p, c, d, 0.9, 0.24, [(0.7, col), (0.9, "oro"), (1.0, "azul_osc")], side=Vector((math.cos(a), 0, -math.sin(a))),
+                 rib="quetzal_osc")
+
+
+@piece("Bulto", "BodyBackAttachment", "Bulto de mercancía envuelto en manta pintada, amarrado a la espalda con correas por los hombros")
+def bulto(p):
+    c = Vector((0, 0.95, 3.05))
+    p.sphere(tuple(c), (0.75, 0.42, 0.7), "manta", seg=10, rings=6)
+    p.torus(tuple(c), 0.6, 0.035, "cordel", rot=(math.radians(90), 0, 0), scale=(1.15, 1.0, 1.05), seg=20, mseg=4)
+    p.torus(tuple(c), 0.62, 0.035, "cordel", rot=(0, 0, 0), scale=(1.15, 0.7, 1), seg=20, mseg=4)
+    p.sphere(tuple(c + Vector((0, 0, 0.7))), (0.16, 0.12, 0.12), "manta", seg=8, rings=5)  # nudo
+    for sx in (-1, 1):  # correas por los hombros hasta el pecho
+        pts = [(sx * 0.5, 0.7, 3.7), (sx * 0.5, 0.45, 4.05), (sx * 0.5, 0.0, 4.08), (sx * 0.5, -0.45, 4.0), (sx * 0.42, -0.56, 3.5)]
+        strip(p, pts, 0.14, "cordel_osc", normal=(1, 0, 0), thick=0.03)
+
+
+@piece("Sahumador", "RightGripAttachment", "Sahumador de barro de mango largo con brasas de copal, tomado con la mano derecha")
+def sahumador(p):
+    x, hz = -1.5, 1.75
+    # mango hueco horizontal hacia el frente, con remate de serpiente atrás
+    p.cyl((x, -0.35, hz), 0.06, 1.0, "barro", verts=10, rot=(math.radians(90), 0, 0))
+    p.sphere((x, 0.2, hz), (0.09, 0.13, 0.09), "barro_osc", seg=8, rings=5)
+    p.cyl((x, 0.32, hz), 0.05, 0.12, "barro_osc", verts=8, rot=(math.radians(90), 0, 0), r2=0.0)
+    # cazoleta calada
+    cz = hz + 0.05
+    p.cyl((x, -0.95, cz), 0.26, 0.32, "barro", verts=14, r2=0.2)
+    p.torus((x, -0.95, cz + 0.16), 0.26, 0.03, "barro_osc", seg=16, mseg=4)
+    for k in range(8):
+        a = k / 8 * math.tau
+        p.box((x + math.cos(a) * 0.235, -0.95 + math.sin(a) * 0.235, cz), (0.04, 0.04, 0.12), "negro", rot=(0, 0, a))
+    p.cyl((x, -0.95, cz - 0.2), 0.16, 0.1, "barro_osc", verts=12)  # pie
+    # brasas y copal
+    rnd = random.Random(3)
+    for k in range(7):
+        a, r = rnd.uniform(0, math.tau), rnd.uniform(0, 0.15)
+        p.sphere((x + math.cos(a) * r, -0.95 + math.sin(a) * r, cz + 0.17), (0.06, 0.06, 0.04), "brasa" if k % 2 else "copal",
+                 seg=6, rings=4)
+
 # ------------------------------------------------------------------ unir, texturizar y exportar
 TEX = 512  # una textura por pieza (color + normal + metal/rugosidad), 512 x 512
 PAINT_H = 384  # alto de la parte pintada a mano (capas); el resto se reparte en casillas de 64 px
@@ -966,14 +1110,14 @@ for _n in ("concha", "concha_osc", "colmillo"):
     STYLE[_n] = "concha"
 for _n in ("madera", "madera_clara", "madera_osc"):
     STYLE[_n] = "madera"
-for _n in ("cordel", "cordel_osc"):
+for _n in ("cordel", "cordel_osc", "carrizo", "carrizo_osc"):
     STYLE[_n] = "cuerda"
-for _n in ("rojo", "blanco", "crema", "algodon", "negro", "purpura", "azul", "azul_osc", "ocre_rojo", "quetzal",
+for _n in ("manta", "hoja_maiz", "rojo", "blanco", "crema", "algodon", "negro", "purpura", "azul", "azul_osc", "ocre_rojo", "quetzal",
            "quetzal_osc", "quetzal_claro", "rosa", "rosa_osc"):
     STYLE[_n] = "tela"
 for _n in ("jaguar", "jaguar_osc", "jaguar_mancha", "cafe", "cafe_osc"):
     STYLE[_n] = "pelo_corto"
-for _n in ("barro", "barro_osc"):
+for _n in ("barro", "barro_osc", "maiz", "copal"):
     STYLE[_n] = "barro"
 
 
@@ -1360,7 +1504,10 @@ def build_all():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     info = {}
     built = {}
+    solo = [n for n in os.environ.get("SOLO", "").split(",") if n]
     for name, attach, desc, fn in PIECES:
+        if solo and name not in solo:
+            continue
         p = Piece(name, attach, desc)
         fn(p)
         o = join(p.objs, name)

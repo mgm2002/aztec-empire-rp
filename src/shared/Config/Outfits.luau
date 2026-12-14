@@ -156,6 +156,8 @@ local NPCS: { [string]: NpcOutfit } = {
 	Comerciante = {
 		Roles = { "Elite", "Citizen" },
 		Genders = { "H", "M" },
+		-- Sin tilma: el bulto va en la espalda y chocaría con ella.
+		Replace = { Capa_Elite = "", Capa_Corta_Blanca = "" },
 		Extras = { { Name = "Baston", Chance = 0.6 }, { Name = "Abanico", Chance = 0.5 }, { Name = "Bulto", Chance = 0.4 } },
 	},
 	-- Versión sencilla: sin el casco grande, para que los guerreros jugadores luzcan más.

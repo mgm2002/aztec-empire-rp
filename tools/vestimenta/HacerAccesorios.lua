@@ -6,8 +6,13 @@
 local SOLO_LISTAR = true
 
 local PIEZAS = { -- nombre, punto de unión, posición del punto respecto al centro de la malla (studs), tipo, tamaño (studs)
+	{ "Abanico", "LeftGripAttachment", Vector3.new(-0.0, -0.6658, 0.0917), "Unknown", Vector3.new(1.736, 1.612, 0.203) },
 	{ "Bandera_General", "BodyBackAttachment", Vector3.new(-0.0, -2.1248, -0.1085), "Back", Vector3.new(3.099, 5.05, 0.287) },
+	{ "Baston", "RightGripAttachment", Vector3.new(-0.0, -0.655, 0.05), "Unknown", Vector3.new(0.32, 4.71, 0.282) },
 	{ "Bolsa_Copal", "LeftGripAttachment", Vector3.new(-0.0, 0.4675, 0.05), "Unknown", Vector3.new(0.19, 1.185, 0.52) },
+	{ "Bulto", "BodyBackAttachment", Vector3.new(-0.0, -0.0499, 0.1105), "Back", Vector3.new(1.507, 1.8, 2.038) },
+	{ "Cacaxtli_Mecapal", "BodyBackAttachment", Vector3.new(-0.0, 0.1175, 0.125), "Back", Vector3.new(1.48, 3.665, 2.23) },
+	{ "Canasta_Maiz", "LeftGripAttachment", Vector3.new(-0.0, 0.5075, 0.05), "Unknown", Vector3.new(0.91, 0.985, 0.91) },
 	{ "Capa_Corta_Blanca", "BodyBackAttachment", Vector3.new(-0.0, -0.2289, 0.3455), "Back", Vector3.new(2.642, 1.402, 1.379) },
 	{ "Capa_Elite", "BodyBackAttachment", Vector3.new(-0.0, 0.195, 0.3455), "Back", Vector3.new(2.642, 2.25, 1.379) },
 	{ "Capa_Emperador", "BodyBackAttachment", Vector3.new(-0.0, 0.445, 0.3455), "Back", Vector3.new(2.642, 2.75, 1.379) },
@@ -15,6 +20,7 @@ local PIEZAS = { -- nombre, punto de unión, posición del punto respecto al cen
 	{ "Capa_Sabio", "BodyBackAttachment", Vector3.new(-0.0, 0.345, 0.3455), "Back", Vector3.new(2.642, 2.55, 1.379) },
 	{ "Casco_Aguila", "HatAttachment", Vector3.new(-0.0, 0.0622, 0.1143), "Hat", Vector3.new(1.6, 2.026, 2.181) },
 	{ "Casco_Jaguar", "HatAttachment", Vector3.new(-0.0, 0.1077, 0.2248), "Hat", Vector3.new(1.6, 1.565, 2.05) },
+	{ "Coa", "RightGripAttachment", Vector3.new(-0.0, -0.26, 0.05), "Unknown", Vector3.new(0.42, 3.96, 0.16) },
 	{ "Codice", "LeftGripAttachment", Vector3.new(0.12, -0.3025, 0.15), "Unknown", Vector3.new(0.48, 0.505, 0.6) },
 	{ "Collar_Jade", "NeckAttachment", Vector3.new(0.0, 0.5125, 0.1068), "Neck", Vector3.new(1.526, 1.215, 1.136) },
 	{ "Collar_Oro", "NeckAttachment", Vector3.new(-0.0065, 0.395, 0.1065), "Neck", Vector3.new(1.531, 0.99, 1.147) },
@@ -29,6 +35,7 @@ local PIEZAS = { -- nombre, punto de unión, posición del punto respecto al cen
 	{ "Orejeras_Obsidiana", "FaceCenterAttachment", Vector3.new(-0.0, 0.06, -0.04), "Face", Vector3.new(1.424, 0.304, 0.304) },
 	{ "Orejeras_Oro", "FaceCenterAttachment", Vector3.new(-0.0, 0.234, -0.04), "Face", Vector3.new(1.475, 0.712, 0.364) },
 	{ "Orejeras_Simples", "FaceCenterAttachment", Vector3.new(-0.0, 0.06, -0.04), "Face", Vector3.new(1.424, 0.304, 0.304) },
+	{ "Sahumador", "RightGripAttachment", Vector3.new(-0.0, -0.03, 0.43), "Unknown", Vector3.new(0.58, 0.46, 1.62) },
 	{ "Tocado_Diadema", "HatAttachment", Vector3.new(-0.0, 0.2662, -0.055), "Hat", Vector3.new(1.426, 1.888, 1.79) },
 	{ "Tocado_Guardia", "HatAttachment", Vector3.new(-0.0, -0.0402, -0.1682), "Hat", Vector3.new(1.33, 1.483, 1.716) },
 	{ "Tocado_Penacho", "HatAttachment", Vector3.new(-0.03, -1.1863, -0.4243), "Hat", Vector3.new(4.573, 2.933, 2.439) },

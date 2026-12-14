@@ -174,7 +174,18 @@ ROLES = [
 ]
 GEN = sys.argv[4] if len(sys.argv) > 4 else "H"
 LINEUP = []
-for role, warrior, accs in ROLES:
+if GEN == "NPC":  # NPC de ambiente (Config/Outfits.luau, NPCS): rol base + piezas extra
+    LINEUP = [
+        ("Peasant", "H", ["Orejeras_Barro", "Coa", "Canasta_Maiz"]),
+        ("Peasant", "M", ["Orejeras_Barro", "Canasta_Maiz"]),
+        ("Peasant", "H", ["Orejeras_Barro", "Cacaxtli_Mecapal"]),
+        ("Elite", "H", ["Collar_Oro", "Orejeras_Oro", "Baston", "Abanico", "Bulto"]),
+        ("Citizen", "M", ["Orejeras_Simples", "Abanico", "Bulto"]),
+        ("Eagle", "H", ["Tocado_Guardia", "Escudo_Guerrero", "Orejeras_Simples", "Lanza"]),
+        ("Jaguar", "H", ["Tocado_Guardia", "Escudo_Guerrero", "Orejeras_Simples", "Lanza"]),
+        ("HighPriest", "H", ["Bolsa_Copal", "Orejeras_Obsidiana", "Sahumador"]),
+    ]
+for role, warrior, accs in ([] if GEN == "NPC" else ROLES):
     if accs is None:  # Ciudadanos: la tilma corta es solo de hombres
         accs = ["Capa_Corta_Blanca", "Orejeras_Simples"] if GEN == "H" else ["Orejeras_Simples"]
     LINEUP.append((role, "H" if warrior else GEN, accs))
