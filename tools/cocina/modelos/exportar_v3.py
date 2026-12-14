@@ -3,7 +3,7 @@ sys.path.insert(0, '/home/claude/cocina'); sys.path.insert(0, '/home/claude/plan
 import bpy
 import cocina, platos
 from plantas import Malla
-OUT = '/home/claude/cocina/glb3'; os.makedirs(OUT, exist_ok=True)
+OUT = '/home/claude/cocina/glb4'; os.makedirs(OUT, exist_ok=True)
 A = '/home/claude/cocina/out/'
 def limpiar(): bpy.ops.wm.read_factory_settings(use_empty=True)
 def exportar(nombre):
@@ -28,8 +28,8 @@ for nombre in ['Tortillas', 'Tamales', 'Atole', 'Calabaza_Guisada', 'Tacos_Frijo
 exportar('Cocina_Objetos')
 # 2) puesto con 6 letreros y 6 comidas
 limpiar(); col = bpy.context.scene.collection; mat = cocina.material_cocina(A + 'atlas_cocina.png'); ml = matL()
-keys = ['Estructura', 'Mostrador', 'Fogon', 'Loza'] + ['Letrero_' + t for t in platos.TIPOS] + ['Comida_' + t for t in platos.TIPOS]
-M = {k: Malla('Puesto_' + k if not (k.startswith('Letrero') or k.startswith('Comida')) else k) for k in keys}
+keys = platos.claves()
+M = {k: Malla('Puesto_' + k if k in ('Fogon', 'Loza') else k) for k in keys}
 platos.puesto3(M)
 for k in keys: M[k].objeto(col, ml if k.startswith('Letrero') else mat)
 o = Malla('Puesto_Origen')

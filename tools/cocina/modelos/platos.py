@@ -310,22 +310,85 @@ def loza_comun(lo, D, z0, HF, HB, my, mz):
     olla(lo, Vector((-4.6, D / 2 - 0.95, z0 + 5.28)), s=0.5, con_atole=False, lados=8)
     olla(lo, Vector((-1.2, D / 2 - 2.0, z0 + 0.85)), s=1.0, con_atole=False, lados=11)
     olla(lo, Vector((-6.4, 1.6, z0)), s=0.8, con_atole=False, lados=10)
-    for x in (-6.0, 6.0):
-        cocina.ristra_chiles(lo, Vector((x, -D / 2 + 0.4, z0 + HF - 0.35)), largo=2.0, seed=int(x))
-    for x, y in ((-3.0, 0.5), (3.0, 1.5)):
-        zt = z0 + HF + (HB - HF) * ((y + D / 2) / D) - 0.4
-        cocina.manojo_mazorcas(lo, Vector((x, y, zt)), seed=int(x * 10))
+
+# Max (14-dic): cada puesto un poco distinto: toldo, faldones, frente del mostrador, cenefa, asientos y lo que cuelga.
+# Rayas del toldo: 0 rojo, 1 crudo, 2 ocre, 3 turquesa.
+VARIANTES = {
+    'Tamales': dict(tela='multi', faldon='picos', frente='petate', cenefa='picos', asientos='banca'),
+    'Atole': dict(tela=[3, 1], faldon=[3], frente='carrizo', cenefa=[3, 2], asientos='banquitos'),
+    'Caldo': dict(tela='manta', faldon=[0], lados=False, frente='madera', cenefa=[0, 1], asientos='larga'),
+    'Guisado': dict(tela=[0, 1], faldon='picos', frente='petate', cenefa=[0, 2], asientos='banca'),
+    'Tacos': dict(tela=[2, 0], faldon=[2, 0], frente='madera', cenefa='picos', asientos='banquitos'),
+    'Elotes': dict(tela='petate', faldon=[2], lados=False, frente='carrizo', cenefa=[2, 3], asientos='larga'),
+}
+
+def cordon(m, a, b):
+    m.tubo([a, b], [0.03, 0.03], 4, lambda u, v: S('cordon'))
+
+def guirnalda(m, a, b, color='carne_calab', n=14, caida=0.6):
+    """Cordón que cuelga en curva con flores (bolitas) de un color."""
+    pts = [a.lerp(b, t) - Vector((0, 0, caida * math.sin(math.pi * t))) for t in [i / 8 for i in range(9)]]
+    m.tubo(pts, [0.025] * 9, 4, lambda u, v: S('cordon'))
+    for k in range(n):
+        t = (k + 0.5) / n; p = a.lerp(b, t) - Vector((0, 0, caida * math.sin(math.pi * t) + 0.05))
+        caja(m, p, (0.2, 0.2, 0.18), (0.3 * k, 0.2, 0.7 * k), 'S:' + color, sin_abajo=False)
+
+def adornos(m, tipo, D, z0, HF, HB):
+    yb = -D / 2 + 0.4; zb = z0 + HF - 0.35
+    def zt(y): return z0 + HF + (HB - HF) * ((y + D / 2) / D) - 0.4
+    if tipo in ('Tamales', 'Guisado'):
+        for x in (-6.0, 6.0):
+            cocina.ristra_chiles(m, Vector((x, yb, zb)), largo=2.0, seed=int(x) + len(tipo))
+        for x, y in ((-3.0, 0.5), (3.0, 1.5)):
+            cocina.manojo_mazorcas(m, Vector((x, y, zt(y))), seed=int(x * 10))
+    if tipo == 'Guisado':
+        calabaza_entera(m, Vector((-7.2, -D / 2 - 0.9, 0)), 1.7)
+        calabaza_entera(m, Vector((-6.3, -D / 2 - 1.3, 0)), 1.3)
+        calabaza_entera(m, Vector((7.0, -D / 2 - 1.0, 0)), 1.5)
+    if tipo == 'Atole':
+        for k, x in enumerate((-5.5, -4.6, 4.6, 5.5)):
+            top = Vector((x, yb, zb)); bot = top - Vector((0, 0, 1.2 + 0.4 * (k % 2)))
+            cordon(m, top, bot + Vector((0, 0, 0.6)))
+            olla(m, bot - Vector((0, 0, 0.3)), s=0.38, con_atole=False, lados=8)
+        # nopal en maceta en la esquina
+        olla(m, Vector((-7.3, -D / 2 - 1.0, 0)), s=0.55, con_atole=False, lados=9)
+        for k in range(3):
+            a = k * 2.1
+            penca(m, Vector((-7.3, -D / 2 - 1.0, 0.85)), Vector((math.cos(a) * 0.4, math.sin(a) * 0.4, 1)), 0.9, 1.2, 0.12, giro=a)
+    if tipo == 'Caldo':
+        for k, x in enumerate((-5.8, -4.9, -4.0, 4.0, 4.9, 5.8)):
+            top = Vector((x, yb, zb)); cordon(m, top, top - Vector((0, 0, 0.7)))
+            pegar(m, lambda mm: pescado(mm, Vector((0, 0, -0.08)), 0.0, 0.8), top - Vector((0, 0, 1.05)), 0.3 * k, 1.0, Euler((0, math.radians(90), 0)).to_matrix())
+    if tipo == 'Tacos':
+        zg = z0 + HF - 1.15; yg = -D / 2 - 0.85
+        guirnalda(m, Vector((-7.6, yg, zg)), Vector((0, yg, zg)), 'carne_calab', caida=0.5)
+        guirnalda(m, Vector((0, yg, zg)), Vector((7.6, yg, zg)), 'tuna', caida=0.5)
+        for x in (-6.0, 6.0):
+            cocina.ristra_chiles(m, Vector((x, yb, zb - 0.6)), largo=1.4, seed=int(x) + 3)
+    if tipo == 'Elotes':
+        for x, y in ((-6.0, yb), (-4.5, yb), (4.5, yb), (6.0, yb), (-3.0, 0.5), (0.0, 1.0), (3.0, 1.5)):
+            cocina.manojo_mazorcas(m, Vector((x, y, zt(y) if y > yb else zb)), seed=int(x * 7 + y))
+        for k, x in enumerate((-7.0, -6.1, 6.6)):  # costales de maíz al frente
+            caja(m, Vector((x, -D / 2 - 1.0 - 0.2 * k, 0.55)), (0.9, 0.8, 1.1), (0, 0, 0.3 * k), 'manta', sin_abajo=True)
+            disco(m, Vector((x, -D / 2 - 1.0 - 0.2 * k, 1.1)), 0.38, 8, lambda xx, yy: R('tamal', 0.5 + xx * 0.4, 0.25 + yy * 0.2), z_dome=0.1)
 
 def puesto3(M):
-    """M: Estructura, Mostrador, Fogon, Loza, Letrero_<T> (material letreros), Comida_<T>."""
+    """M: Fogon, Loza (comunes) y por tipo Estructura_<T>, Mostrador_<T>, Letrero_<T> (material letreros), Comida_<T>."""
     W, D = 16.0, 10.0; z0 = 0.55; HF, HB = 8.6, 10.2
     cocina.SIN_PINTURA = True
-    basura = Malla('basura')
-    cocina.puesto2(None, {'Estructura': M['Estructura'], 'Mostrador': M['Mostrador'], 'Fogon': M['Fogon'], 'Loza': basura})
-    cocina.SIN_PINTURA = False
-    basura.bm.free()
+    for n, t in enumerate(TIPOS):
+        cocina.VAR = VARIANTES[t]
+        basura = Malla('basura'); fog = M['Fogon'] if n == 0 else Malla('basura2')
+        cocina.puesto2(None, {'Estructura': M['Estructura_' + t], 'Mostrador': M['Mostrador_' + t], 'Fogon': fog, 'Loza': basura})
+        basura.bm.free()
+        if n: fog.bm.free()
+        adornos(M['Estructura_' + t], t, D, z0, HF, HB)
+    cocina.VAR = None; cocina.SIN_PINTURA = False
     my = -D / 2 + 2.1; mz = z0 + 3.0
     loza_comun(M['Loza'], D, z0, HF, HB, my, mz)
     for t in TIPOS:
         letrero_quad(M['Letrero_' + t], t, Vector((0, -D / 2 - 0.5, z0 + HF + 1.55)), 5.4, 2.6)
         comida(M['Comida_' + t], t, my, mz)
+
+def claves():
+    return ['Fogon', 'Loza'] + [p + '_' + t for t in TIPOS for p in ('Estructura', 'Mostrador', 'Letrero', 'Comida')]

@@ -51,12 +51,12 @@ if 'nopal' in QUE:
     ob.hide_render = True; encuadre([oa, ob], 'obj_Nopalera_sin.png', dirv=(0.6, -1, 0.35))
     oa.hide_render = True
 if 'puestos' in QUE:
-    keys = ['Estructura', 'Mostrador', 'Fogon', 'Loza'] + ['Letrero_' + t for t in platos.TIPOS] + ['Comida_' + t for t in platos.TIPOS]
+    keys = platos.claves()
     M = {k: Malla('Puesto_' + k) for k in keys}
     platos.puesto3(M)
     O = {k: M[k].objeto(col, matL if k.startswith('Letrero') else mat) for k in keys}
     for k, o in O.items(): TR[k] = tris(o)
-    base = [O[k] for k in ('Estructura', 'Mostrador', 'Fogon', 'Loza')]
+    base = [O[k] for k in ('Fogon', 'Loza')]
     for t in platos.TIPOS:
         for k, o in O.items():
             o.hide_render = not (o in base or k.endswith('_' + t))

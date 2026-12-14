@@ -1,12 +1,12 @@
 -- Cocina y puestos de comida (Max, 14-dic). Barra de comandos de Studio.
 --
--- 1) Max importa (Importar 3D) Cocina_Objetos.glb, Puesto_Comida.glb y Nopalera.glb (carpeta cocina/v3).
+-- 1) Max importa (Importar 3D) Cocina_Objetos.glb, Puesto_Comida.glb y Nopalera.glb (carpeta cocina/v4).
 -- 2) _G.COCINA("armar")
 --      ServerStorage.Agricultura.Objetos  <- los platillos en la mano (Tortillas, Tamales, Atole, Calabaza_Guisada,
 --                                            Tacos_Frijol, Elote_Asado, Agua_Tuna, Caldo_Pescado, Tuna)
 --      ServerStorage.Cocina.Piezas        <- Comal, Olla_Atole (adorno para casas)
---      ServerStorage.Cocina.Puesto_Comida <- Model armado: estructura, 6 letreros y 6 comidas (Letrero_<Tipo>,
---                                            Comida_<Tipo>), colisiones invisibles, 2 fuegos y la pieza Base
+--      ServerStorage.Cocina.Puesto_Comida <- Model armado: fogón y loza comunes; por tipo Estructura_, Mostrador_,
+--                                            Letrero_ y Comida_<Tipo>; colisiones invisibles, 2 fuegos y la pieza Base
 --      ServerStorage.Cocina.Nopalera      <- Model: Nopal + Tunas + Base + colisión del tronco
 -- 3) _G.COCINA("ensayo" | "aplicar" | "deshacer")
 --      Pone Workspace.Puestos_Comida con un puesto por cada lugar de _G.COCINA_POS
@@ -109,10 +109,11 @@ _G.COCINA = function(ACCION)
 		local M = Instance.new("Model")
 		M.Name = "Puesto_Comida"
 		local partes = {}
-		local nombres = { "Puesto_Estructura", "Puesto_Mostrador", "Puesto_Fogon", "Puesto_Loza", "Puesto_Origen" }
+		local nombres = { "Puesto_Fogon", "Puesto_Loza", "Puesto_Origen" }
 		for _, t in TIPOS do
-			table.insert(nombres, "Letrero_" .. t)
-			table.insert(nombres, "Comida_" .. t)
+			for _, pre in { "Estructura_", "Mostrador_", "Letrero_", "Comida_" } do
+				table.insert(nombres, pre .. t)
+			end
 		end
 		for _, nombre in nombres do
 			local p = buscar(nombre, viejo)
@@ -338,10 +339,15 @@ _G.COCINA = function(ACCION)
 			c.Name = "Puesto_" .. i
 			c:SetAttribute("Puesto", i)
 			c:SetAttribute("Tipo", tipo)
+			-- Max (14-dic): cada puesto es un poco distinto; se queda solo con sus piezas.
 			for _, hijo in c:GetChildren() do
-				local t = string.match(hijo.Name, "^Letrero_(.+)$") or string.match(hijo.Name, "^Comida_(.+)$")
-				if t and t ~= tipo then
-					hijo:Destroy()
+				local pre, t = string.match(hijo.Name, "^(%a+)_(%a+)$")
+				if pre and table.find({ "Estructura", "Mostrador", "Letrero", "Comida" }, pre) then
+					if t ~= tipo then
+						hijo:Destroy()
+					elseif pre == "Estructura" or pre == "Mostrador" then
+						hijo.Name = "Puesto_" .. pre -- CocinaService busca Puesto_Mostrador
+					end
 				end
 			end
 			c:PivotTo(cf)

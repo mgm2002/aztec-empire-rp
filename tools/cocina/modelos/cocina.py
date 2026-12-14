@@ -6,6 +6,7 @@ import bpy, bmesh
 from mathutils import Vector, Euler
 from plantas import Malla, tris
 N = 2048; C = 512
+VAR = None  # variante del puesto (platos.VARIANTES)
 SIN_PINTURA = False  # puesto3: la pintura va en otra malla (Letrero_<Tipo>)
 NOMBRES = [['madera', 'manta', 'petate', 'toldo'],
            ['tortilla', 'totomoxtle', 'nopal', 'atole'],
@@ -388,7 +389,25 @@ def puesto2(m, M=None):
             z = z0 + HF - 0.15 + (HB - HF) * t + 0.1 - (0.12 * math.sin(sj * math.pi * 8) ** 2 if 0 < t < 1 else 0)
             fila.append(Vector((x, y, z))); fu.append(R('toldo', (sj * 2) % 1.0001 if j < 16 else 1, 0.12 + 0.75 * t))
         P.append(fila); U.append(fu)
-    e.rejilla(P, U)
+    V = VAR or {}
+    tela = V.get('tela', 'multi')
+    def franja(k, a, v):  # una raya del toldo (0 rojo, 1 crudo, 2 ocre, 3 turquesa)
+        return R('toldo', k / 8 + 0.02 + a * (1 / 8 - 0.04), v)
+    if tela == 'multi':
+        e.rejilla(P, U)
+    else:
+        for i in range(8):
+            for j in range(16):
+                q = [P[i][j], P[i][j + 1], P[i + 1][j + 1], P[i + 1][j]]
+                t0, t1 = 0.12 + 0.75 * i / 8, 0.12 + 0.75 * (i + 1) / 8
+                if tela == 'manta':
+                    uv = [R('manta', j / 16, i / 8), R('manta', (j + 1) / 16, i / 8), R('manta', (j + 1) / 16, (i + 1) / 8), R('manta', j / 16, (i + 1) / 8)]
+                elif tela == 'petate':
+                    uv = [R('petate', j / 16, i / 8), R('petate', (j + 1) / 16, i / 8), R('petate', (j + 1) / 16, (i + 1) / 8), R('petate', j / 16, (i + 1) / 8)]
+                else:
+                    k = tela[j % len(tela)]
+                    uv = [franja(k, 0, t0), franja(k, 1, t0), franja(k, 1, t1), franja(k, 0, t1)]
+                e.cara(q, uv)
     # faldones con picos: frente y lados
     def faldon(a, b, za, zb, drop):
         P = [[a + Vector((0, 0, za - drop)), b + Vector((0, 0, zb - drop))], [a + Vector((0, 0, za)), b + Vector((0, 0, zb))]]
@@ -396,11 +415,16 @@ def puesto2(m, M=None):
         for k in range(n):
             t0, t1 = k / n, (k + 1) / n
             q = [P[0][0].lerp(P[0][1], t0), P[0][0].lerp(P[0][1], t1), P[1][0].lerp(P[1][1], t1), P[1][0].lerp(P[1][1], t0)]
-            uv = [R('toldo', 0, 0.0), R('toldo', 1, 0.0), R('toldo', 1, 0.11), R('toldo', 0, 0.11)]
+            fk = V.get('faldon', 'picos')
+            if fk == 'picos':
+                uv = [R('toldo', 0, 0.0), R('toldo', 1, 0.0), R('toldo', 1, 0.11), R('toldo', 0, 0.11)]
+            else:
+                kk = fk[k % len(fk)]
+                uv = [franja(kk, 0, 0.3), franja(kk, 1, 0.3), franja(kk, 1, 0.6), franja(kk, 0, 0.6)]
             e.cara(q, uv); e.cara([q[1], q[0], q[3], q[2]], [uv[0], uv[1], uv[2], uv[3]])
     zf = z0 + HF + 0.05
     faldon(Vector((-W / 2 - 0.4, -D / 2 - 0.8, 0)), Vector((W / 2 + 0.4, -D / 2 - 0.8, 0)), zf, zf, 1.1)
-    for sx in (-1, 1):
+    for sx in ((-1, 1) if V.get('lados', True) else ()):
         faldon(Vector((sx * (W / 2 + 0.4), -D / 2 - 0.8, 0)), Vector((sx * (W / 2 + 0.4), D / 2 + 0.3, 0)), zf, z0 + HB + 0.15, 0.8)
     # pared de carrizo atrás y medias paredes a los lados
     panel_carrizo(e, Vector((-W / 2 + 0.4, D / 2 - 0.45, 0)), Vector((W / 2 - 0.4, D / 2 - 0.45, 0)), z0, 5.0)
@@ -411,12 +435,19 @@ def puesto2(m, M=None):
     tabla_pintada(e, Vector((0, -D / 2 - 0.5, z0 + HF + 1.55)), 5.4, 2.6)
     for x in (-2.4, 2.4):
         viga(e, Vector((x, -D / 2 - 0.35, z0 + HF - 0.3)), Vector((x, -D / 2 - 0.35, z0 + HF + 2.6)), 0.12, lados=4)
-    # banca y 2 banquitos para los clientes
-    caja(e, Vector((0, -D / 2 - 2.2, 1.3)), (6.0, 1.1, 0.25), (0, 0, 0), 'madera')
-    for x in (-2.6, 2.6):
-        caja(e, Vector((x, -D / 2 - 2.2, 0.6)), (0.35, 0.9, 1.2), (0, 0, 0), 'madera')
-    banquito(e, Vector((-5.0, -D / 2 - 2.0, 0)))
-    banquito(e, Vector((5.0, -D / 2 - 2.0, 0)))
+    # asientos para los clientes (banca + 2 banquitos, 4 banquitos o banca larga)
+    asientos = V.get('asientos', 'banca')
+    if asientos in ('banca', 'larga'):
+        L = 6.0 if asientos == 'banca' else 9.0
+        caja(e, Vector((0, -D / 2 - 2.2, 1.3)), (L, 1.1, 0.25), (0, 0, 0), 'madera')
+        for x in (-L / 2 + 0.4, L / 2 - 0.4):
+            caja(e, Vector((x, -D / 2 - 2.2, 0.6)), (0.35, 0.9, 1.2), (0, 0, 0), 'madera')
+    if asientos == 'banca':
+        banquito(e, Vector((-5.0, -D / 2 - 2.0, 0)))
+        banquito(e, Vector((5.0, -D / 2 - 2.0, 0)))
+    if asientos == 'banquitos':
+        for x in (-4.5, -1.5, 1.5, 4.5):
+            banquito(e, Vector((x, -D / 2 - 2.0, 0)))
 
     # mostrador al frente (madera, frente de petate con cenefa) y mostrador lateral
     mo = M['Mostrador']
@@ -424,10 +455,29 @@ def puesto2(m, M=None):
     caja(mo, Vector((0, my, mz - 0.12)), (12.4, 2.0, 0.24), (0, 0, 0), 'madera', sin_abajo=False)
     for x in (-5.9, -2.0, 2.0, 5.9):
         caja(mo, Vector((x, my, z0 + 1.38)), (0.4, 1.8, 2.76), (0, 0, 0), 'madera')
-    mo.rejilla([[Vector((-6.1, my - 0.95, z0 + 0.05)), Vector((6.1, my - 0.95, z0 + 0.05))], [Vector((-6.1, my - 0.95, mz - 0.9)), Vector((6.1, my - 0.95, mz - 0.9))]],
-               [[R('petate', 0, 0), R('petate', 1, 0)], [R('petate', 0, 0.35), R('petate', 1, 0.35)]])
-    mo.rejilla([[Vector((-6.1, my - 0.96, mz - 0.9)), Vector((6.1, my - 0.96, mz - 0.9))], [Vector((-6.1, my - 0.96, mz - 0.24)), Vector((6.1, my - 0.96, mz - 0.24))]],
-               [[R('toldo', 0, 0.0), R('toldo', 1, 0.0)], [R('toldo', 0, 0.09), R('toldo', 1, 0.09)]])
+    frente = V.get('frente', 'petate')
+    yfr = my - 0.95
+    if frente == 'petate':
+        mo.rejilla([[Vector((-6.1, yfr, z0 + 0.05)), Vector((6.1, yfr, z0 + 0.05))], [Vector((-6.1, yfr, mz - 0.9)), Vector((6.1, yfr, mz - 0.9))]],
+                   [[R('petate', 0, 0), R('petate', 1, 0)], [R('petate', 0, 0.35), R('petate', 1, 0.35)]])
+    elif frente == 'carrizo':
+        for k in range(3):
+            x0_, x1_ = -6.1 + 12.2 * k / 3, -6.1 + 12.2 * (k + 1) / 3
+            mo.cara([Vector((x0_, yfr, z0 + 0.05)), Vector((x1_, yfr, z0 + 0.05)), Vector((x1_, yfr, mz - 0.9)), Vector((x0_, yfr, mz - 0.9))],
+                    [R('letrero', 0, 0), R('letrero', 1, 0), R('letrero', 1, 0.45), R('letrero', 0, 0.45)])
+    else:  # tablas de madera horizontales
+        for k in range(4):
+            zz = z0 + 0.05 + (mz - 0.95 - z0) * (k + 0.5) / 4
+            caja(mo, Vector((0, yfr + 0.04, zz)), (12.2, 0.1, (mz - 0.95 - z0) / 4 - 0.06), (0, 0, 0), 'madera')
+    cen = V.get('cenefa', 'picos')
+    if cen == 'picos':
+        mo.rejilla([[Vector((-6.1, my - 0.96, mz - 0.9)), Vector((6.1, my - 0.96, mz - 0.9))], [Vector((-6.1, my - 0.96, mz - 0.24)), Vector((6.1, my - 0.96, mz - 0.24))]],
+                   [[R('toldo', 0, 0.0), R('toldo', 1, 0.0)], [R('toldo', 0, 0.09), R('toldo', 1, 0.09)]])
+    else:
+        for k in range(12):
+            kk = cen[k % len(cen)]; xa, xb = -6.1 + 12.2 * k / 12, -6.1 + 12.2 * (k + 1) / 12
+            mo.cara([Vector((xa, my - 0.96, mz - 0.9)), Vector((xb, my - 0.96, mz - 0.9)), Vector((xb, my - 0.96, mz - 0.24)), Vector((xa, my - 0.96, mz - 0.24))],
+                    [franja(kk, 0, 0.3), franja(kk, 1, 0.3), franja(kk, 1, 0.6), franja(kk, 0, 0.6)])
     caja(mo, Vector((6.6, 0.6, z0 + 1.35)), (1.6, 3.6, 2.7), (0, 0, 0), 'madera', sin_abajo=False)
     # repisas en la pared de carrizo (izquierda)
     for zz in (3.6, 5.2):
