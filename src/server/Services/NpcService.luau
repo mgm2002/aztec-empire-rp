@@ -14,7 +14,6 @@
 --
 -- En Studio: /rutas dibuja la red (otra vez la quita) y /npc imprime el estado.
 
-local CollectionService = game:GetService("CollectionService")
 local PathfindingService = game:GetService("PathfindingService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -22,6 +21,7 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Tagged = require(Shared.Util.Tagged)
 local Config = require(Shared.Config)
 local Clock = require(Shared.Clock)
 local NpcTrip = require(Shared.NpcTrip)
@@ -562,7 +562,7 @@ local function buildIsland()
 	-- Granero: el punto del mercado más cercano a él (ahí descargan los cargadores).
 	local graneroTag = Config.Agriculture.Granero.Tag
 	local granero: Instance? = Workspace:FindFirstChild("Granero")
-	for _, tagged in CollectionService:GetTagged(graneroTag) do
+	for _, tagged in Tagged.Get(graneroTag) do
 		if tagged:IsDescendantOf(Workspace) then
 			granero = tagged
 			break
@@ -598,7 +598,7 @@ local function buildIsland()
 		warn(`[NPC] No encontré el recinto (Model "{NET.Zones.Recinto}")`)
 	end
 	-- Ídolos (etiqueta Idolo): un lugar parado enfrente, sin pared en medio.
-	for _, idol in CollectionService:GetTagged("Idolo") do
+	for _, idol in Tagged.Get("Idolo") do
 		local base: Vector3? = nil
 		local aviso = idol:FindFirstChild("Aviso", true)
 		if aviso and aviso:IsA("Attachment") then
@@ -635,7 +635,7 @@ local function buildIsland()
 		end
 	end
 	-- Puntos puestos a mano en Studio.
-	for _, part in CollectionService:GetTagged(NET.PointTag) do
+	for _, part in Tagged.Get(NET.PointTag) do
 		if part:IsA("BasePart") and part:IsDescendantOf(Workspace) then
 			local zone = part:GetAttribute("Zona")
 			local hit = ground(part.Position.X, part.Position.Z, part.Position.Y + 5, 30)
@@ -685,7 +685,7 @@ end
 local function buildChinampas()
 	local plotTag = Config.Agriculture.Plot.Tag
 	local plotsByGroup: { [string]: { BasePart } } = {}
-	for _, part in CollectionService:GetTagged(plotTag) do
+	for _, part in Tagged.Get(plotTag) do
 		if not part:IsA("BasePart") or not part:IsDescendantOf(Workspace) then
 			continue
 		end
@@ -705,7 +705,7 @@ local function buildChinampas()
 	-- Puertas (una por casa).
 	local doors: { [string]: Vector3 } = {}
 	local loose: { Vector3 } = {}
-	for _, door in CollectionService:GetTagged(Tags.HouseDoor) do
+	for _, door in Tagged.Get(Tags.HouseDoor) do
 		local house = door.Parent
 		if not house or not door:IsDescendantOf(Workspace) then
 			continue

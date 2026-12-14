@@ -20,7 +20,6 @@
 -- Atributos del Player: Gender ("H", "M" o "" si no ha elegido), CrownStyle (1 o 2),
 -- SkinTone y Face (0 = no ha elegido).
 
-local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -28,6 +27,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local StarterPlayer = game:GetService("StarterPlayer")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Tagged = require(Shared.Util.Tagged)
 local Config = require(Shared.Config)
 local Tags = require(Shared.Tags)
 local Net = require(script.Parent.Parent.Util.Net)
@@ -417,10 +417,7 @@ function OutfitService.Start()
 	for _, player in Players:GetPlayers() do
 		task.spawn(onPlayerAdded, player)
 	end
-	CollectionService:GetInstanceAddedSignal(Tags.Npc):Connect(onNpcTagged)
-	for _, instance in CollectionService:GetTagged(Tags.Npc) do
-		onNpcTagged(instance)
-	end
+	Tagged.Each(Tags.Npc, onNpcTagged)
 
 	-- Prueba en Studio: escribe /genero H o /genero M en el chat.
 	if RunService:IsStudio() then

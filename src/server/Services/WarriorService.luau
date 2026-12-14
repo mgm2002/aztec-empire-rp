@@ -12,10 +12,10 @@
 --     (Tags.WarriorSign), que reciben un [E] (mantener 1 s). Se pueden poner
 --     varias y todas funcionan igual.
 
-local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Tagged = require(Shared.Util.Tagged)
 local Config = require(Shared.Config)
 local PlayerState = require(Shared.PlayerState)
 local Strings = require(Shared.Strings)
@@ -122,15 +122,12 @@ function WarriorService.Start()
 	Net.OnAction("Alistarse", function(player, _data)
 		WarriorService.Enlist(player)
 	end)
-	for _, instance in CollectionService:GetTagged(Tags.WarriorSign) do
-		setupSign(instance)
-	end
-	CollectionService:GetInstanceAddedSignal(Tags.WarriorSign):Connect(setupSign)
+	Tagged.Each(Tags.WarriorSign, setupSign)
 	-- El precio sigue a la inflación.
 	task.spawn(function()
 		while true do
 			task.wait(30)
-			for _, instance in CollectionService:GetTagged(Tags.WarriorSign) do
+			for _, instance in Tagged.Get(Tags.WarriorSign) do
 				local prompt = instance:FindFirstChild(PROMPT_NAME)
 				if prompt and prompt:IsA("ProximityPrompt") then
 					refreshText(prompt)

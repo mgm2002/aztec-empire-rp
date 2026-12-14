@@ -29,6 +29,7 @@ local StarterPlayer = game:GetService("StarterPlayer")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Tagged = require(Shared.Util.Tagged)
 local Config = require(Shared.Config)
 local HouseRules = require(Shared.HouseRules)
 local Strings = require(Shared.Strings)
@@ -572,18 +573,9 @@ function LifeService.Start()
 
 	TimeService.NewYear:Connect(onNewYear)
 
-	for _, point in CollectionService:GetTagged(FURNITURE_TAG) do
-		hookFurniture(point)
-	end
-	CollectionService:GetInstanceAddedSignal(FURNITURE_TAG):Connect(hookFurniture)
-	-- Muebles copiados desde ServerStorage ya traen la etiqueta: se enganchan al entrar al mundo.
-	Workspace.DescendantAdded:Connect(function(instance)
-		if CollectionService:HasTag(instance, FURNITURE_TAG) then
-			hookFurniture(instance)
-		elseif CollectionService:HasTag(instance, Tags.Bath) then
-			hookBath(instance)
-		end
-	end)
+	-- Solo muebles en Workspace; los copiados desde ServerStorage ya traen la
+	-- etiqueta y Tagged.Each los engancha al entrar al mundo.
+	Tagged.Each(FURNITURE_TAG, hookFurniture)
 	CollectionService:GetInstanceRemovedSignal(FURNITURE_TAG):Connect(function(point)
 		local connection = hooked[point]
 		if connection then
@@ -592,10 +584,7 @@ function LifeService.Start()
 		end
 	end)
 
-	for _, bath in CollectionService:GetTagged(Tags.Bath) do
-		hookBath(bath)
-	end
-	CollectionService:GetInstanceAddedSignal(Tags.Bath):Connect(hookBath)
+	Tagged.Each(Tags.Bath, hookBath)
 
 	local last = os.clock()
 	while true do

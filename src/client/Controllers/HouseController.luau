@@ -22,6 +22,7 @@ local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Tagged = require(Shared.Util.Tagged)
 local Config = require(Shared.Config)
 local DoorRules = require(Shared.DoorRules)
 local GameState = require(Shared.GameState)
@@ -1672,7 +1673,7 @@ local function applyFurniture(point: Instance)
 end
 
 local function applyHouseFurniture(house: Instance)
-	for _, point in CollectionService:GetTagged(FURNITURE_TAG) do
+	for _, point in Tagged.Get(FURNITURE_TAG) do
 		if point:IsDescendantOf(house) then
 			applyFurniture(point)
 		end
@@ -1788,10 +1789,7 @@ function HouseController.Start()
 	end)
 
 	-- Muebles de las casas (con StreamingEnabled van llegando al acercarse).
-	for _, point in CollectionService:GetTagged(FURNITURE_TAG) do
-		applyFurniture(point)
-	end
-	CollectionService:GetInstanceAddedSignal(FURNITURE_TAG):Connect(function(point)
+	Tagged.Each(FURNITURE_TAG, function(point)
 		task.defer(applyFurniture, point)
 	end)
 	local casas = Workspace:WaitForChild("Casas", 60)

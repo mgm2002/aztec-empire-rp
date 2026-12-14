@@ -33,6 +33,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Tagged = require(Shared.Util.Tagged)
 local Config = require(Shared.Config)
 local HouseRules = require(Shared.HouseRules)
 local Strings = require(Shared.Strings)
@@ -1172,7 +1173,7 @@ function HouseService.Start()
 	end
 	infoFolder = folder :: Folder
 
-	for _, part in CollectionService:GetTagged(PLOT_TAG) do
+	for _, part in Tagged.Get(PLOT_TAG) do
 		local id = part:GetAttribute("CasaId")
 		if type(id) == "number" and part:IsA("BasePart") and part:IsDescendantOf(Workspace) then
 			plotsById[id] = plotsById[id] or {}

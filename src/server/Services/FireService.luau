@@ -18,6 +18,7 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Tagged = require(Shared.Util.Tagged)
 local Config = require(Shared.Config)
 local Clock = require(Shared.Clock)
 local TimeService = require(script.Parent.TimeService)
@@ -185,19 +186,11 @@ function FireService.Start()
 	if FireConfig.AutoCycle then
 		lightsOn = Clock.AreLightsOn()
 	end
-	for _, instance in CollectionService:GetTagged(TAG) do
-		task.spawn(register, instance)
-	end
-	CollectionService:GetInstanceAddedSignal(TAG):Connect(register)
+	-- Solo cuenta lo que está en Workspace (las casas plantilla y los respaldos
+	-- de ServerStorage se ignoran); Tagged.Each también avisa cuando algo de
+	-- fuera del mundo se mueve a Workspace.
+	Tagged.Each(TAG, register)
 	CollectionService:GetInstanceRemovedSignal(TAG):Connect(unregister)
-	-- Solo cuenta lo que está en Workspace (las casas plantilla de ServerStorage
-	-- se ignoran). Si algo que ya existía fuera del mundo se mueve a Workspace,
-	-- la etiqueta no vuelve a avisar: se engancha aquí.
-	workspace.DescendantAdded:Connect(function(instance)
-		if CollectionService:HasTag(instance, TAG) then
-			register(instance)
-		end
-	end)
 
 	if FireConfig.AutoCycle then
 		applyCycle(lightsOn :: boolean)
