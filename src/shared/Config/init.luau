@@ -1,6 +1,7 @@
 --!strict
 -- Configuración general del juego (ReplicatedStorage > Shared > Config).
 -- Los valores de cada sistema viven en los módulos hijos:
+--   Config.Features interruptores de lo que aún no sale (roles y mapa)
 --   Config.Roles    Teams, orden de sucesión, cupos y colores
 --   Config.Outfits  vestimenta de roles y NPC (cuerpo, ropa 2D, accesorios)
 --   Config.Economy  salario, tributo, inflación y precios grandes
@@ -47,6 +48,9 @@ local Config = {
 	-- pasos de Step; la barra muestra el promedio de quienes votaron.
 	-- Al cambiar de Emperador los votos vuelven a empezar.
 	Approval = { Start = 50, Step = 10, Min = 0, Max = 100 },
+
+	-- Lo que sale en cada actualización (false = apagado). Ver Config.Features.
+	Features = require(script.Features),
 
 	Roles = require(script.Roles),
 	Outfits = require(script.Outfits),

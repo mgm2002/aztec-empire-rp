@@ -5,6 +5,7 @@
 --   puede usarla (dueño, llave o está adentro)           -> "Abrir puerta" / "Cerrar puerta"
 --   no puede y está cerrada                              -> "Tocar la puerta"
 --   no puede y está abierta                              -> sin aviso
+--   puerta de un solo rol (SoloRol) y no es ese rol      -> sin aviso
 -- El servidor (DoorService) vuelve a revisar todo al pulsar [E].
 
 local CollectionService = game:GetService("CollectionService")
@@ -31,10 +32,14 @@ local function refresh(door: Instance, position: Vector3?)
 	local open = DoorRules.IsOpen(door)
 	local text: string
 	local enabled = true
+	local roleId = DoorRules.RoleIdOf(player)
 	if DoorRules.IsForSale(door) then
 		-- Casa libre: [E] abre el menú de casas (HouseController).
 		text = Strings.Get("HOUSE_PROMPT_SEE")
-	elseif DoorRules.CanUse(door, player.UserId, position) then
+	elseif DoorRules.OnlyRole(door) and not DoorRules.CanUse(door, player.UserId, position, roleId) then
+		text = prompt.ActionText
+		enabled = false
+	elseif DoorRules.CanUse(door, player.UserId, position, roleId) then
 		text = Strings.Get(if open then "DOOR_CLOSE" else "DOOR_OPEN")
 	elseif not open then
 		text = Strings.Get("DOOR_KNOCK")

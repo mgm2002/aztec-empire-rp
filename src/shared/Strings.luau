@@ -22,6 +22,9 @@ local es: { [string]: string } = {
 	ROLE_PEASANT = "Campesinos",
 	ROLE_CRIMINAL = "Criminales",
 
+	-- Letrero de los lugares cerrados hasta su actualización (Config.Features.Closed)
+	COMING_SOON = "Próximamente",
+
 	-- Vestimenta (OutfitController)
 	OUTFIT_PICK_TITLE = "Elige tu personaje",
 	OUTFIT_PICK_HINT = "Todos los mexicas tienen el mismo cuerpo. Tu ropa cambia con tu rol.",
@@ -41,6 +44,7 @@ local es: { [string]: string } = {
 	DOOR_CLOSE = "Cerrar puerta",
 	DOOR_KNOCK = "Tocar la puerta",
 	DOOR_KNOCKED = "{name} toca a tu puerta",
+	DOOR_ONLY_EMPEROR = "Solo el Emperador abre y cierra esta puerta",
 	NOT_ENOUGH_CACAO = "No tienes suficiente cacao",
 	DATA_LOAD_FAILED = "No se pudieron cargar tus datos. Vuelve a entrar en un momento.",
 	DATA_SESSION_ENDED = "Tu partida se abrió en otro servidor.",
