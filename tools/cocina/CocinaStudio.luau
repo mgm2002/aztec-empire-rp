@@ -1,20 +1,27 @@
 -- Cocina y puestos de comida (Max, 14-dic). Barra de comandos de Studio.
 --
--- 1) Max importa (Importar 3D) Cocina_Objetos.glb y Puesto_Comida.glb.
+-- 1) Max importa (Importar 3D) Cocina_Objetos.glb, Puesto_Comida.glb y Nopalera.glb (carpeta cocina/v3).
 -- 2) _G.COCINA("armar")
---      ServerStorage.Agricultura.Objetos  <- Tortillas, Tamales, Atole, Calabaza_Guisada (los platillos en la mano)
+--      ServerStorage.Agricultura.Objetos  <- los platillos en la mano (Tortillas, Tamales, Atole, Calabaza_Guisada,
+--                                            Tacos_Frijol, Elote_Asado, Agua_Tuna, Caldo_Pescado, Tuna)
 --      ServerStorage.Cocina.Piezas        <- Comal, Olla_Atole (adorno para casas)
---      ServerStorage.Cocina.Puesto_Comida <- Model armado: 4 mallas, colisiones invisibles, 2 fuegos y la pieza Base
+--      ServerStorage.Cocina.Puesto_Comida <- Model armado: estructura, 6 letreros y 6 comidas (Letrero_<Tipo>,
+--                                            Comida_<Tipo>), colisiones invisibles, 2 fuegos y la pieza Base
+--      ServerStorage.Cocina.Nopalera      <- Model: Nopal + Tunas + Base + colisión del tronco
 -- 3) _G.COCINA("ensayo" | "aplicar" | "deshacer")
 --      Pone Workspace.Puestos_Comida con un puesto por cada lugar de _G.COCINA_POS
---      ({ x, z, giro en grados }; el frente del puesto mira a -Z con giro 0).
---      Cada puesto lleva la etiqueta PuestoComida y el atributo Puesto = 1, 2...;
---      su fogón (Puesto_Fogon) lleva la etiqueta FogonComunal.
+--      ({ x, z, giro en grados, tipo }; el frente del puesto mira a -Z con giro 0; tipo = "Tamales",
+--      "Atole", "Caldo", "Guisado", "Tacos" o "Elotes"; sin tipo va en ese orden).
+--      Cada puesto lleva la etiqueta PuestoComida, el atributo Puesto = 1, 2... y Tipo; solo se queda
+--      con su letrero y su comida. Su fogón (Puesto_Fogon) lleva la etiqueta FogonComunal.
 --      "ensayo" solo revisa el piso y lo que estorba.
+-- 4) _G.COCINA("nopal_ensayo" | "nopal_aplicar" | "nopal_deshacer")
+--      Igual con _G.NOPAL_POS = { { x, z, giro }, ... } -> Workspace.Nopaleras (etiqueta Nopalera).
 -- El informe sale en pantalla (StarterGui._InformeCocina) y en workspace:GetAttribute("_InformeCocina").
 -- No guarda el lugar.
 
 _G.COCINA = function(ACCION)
+	local TIPOS = { "Tamales", "Atole", "Caldo", "Guisado", "Tacos", "Elotes" }
 	local CS = game:GetService("CollectionService")
 	local SS = game:GetService("ServerStorage")
 	local SG = game:GetService("StarterGui")
@@ -83,7 +90,7 @@ _G.COCINA = function(ACCION)
 		local objetos = carpeta(agri, "Objetos")
 		local cocina = carpeta(SS, "Cocina")
 		local piezas = carpeta(cocina, "Piezas")
-		for _, nombre in { "Tortillas", "Tamales", "Atole", "Calabaza_Guisada", "Comal", "Olla_Atole" } do
+		for _, nombre in { "Tortillas", "Tamales", "Atole", "Calabaza_Guisada", "Tacos_Frijol", "Elote_Asado", "Agua_Tuna", "Caldo_Pescado", "Tuna", "Comal", "Olla_Atole" } do
 			local destino = if nombre == "Comal" or nombre == "Olla_Atole" then piezas else objetos
 			local p = buscar(nombre, destino)
 			if not p then
@@ -102,7 +109,12 @@ _G.COCINA = function(ACCION)
 		local M = Instance.new("Model")
 		M.Name = "Puesto_Comida"
 		local partes = {}
-		for _, nombre in { "Puesto_Estructura", "Puesto_Mostrador", "Puesto_Fogon", "Puesto_Loza", "Puesto_Origen" } do
+		local nombres = { "Puesto_Estructura", "Puesto_Mostrador", "Puesto_Fogon", "Puesto_Loza", "Puesto_Origen" }
+		for _, t in TIPOS do
+			table.insert(nombres, "Letrero_" .. t)
+			table.insert(nombres, "Comida_" .. t)
+		end
+		for _, nombre in nombres do
 			local p = buscar(nombre, viejo)
 			if not p then
 				problema("falta " .. nombre)
@@ -185,6 +197,48 @@ _G.COCINA = function(ACCION)
 			l.Parent = a
 		end
 		M.Parent = cocina
+
+		-- Nopalera: Nopal + Tunas; la Base va abajo al centro.
+		local viejoN = cocina:FindFirstChild("Nopalera")
+		local nopal, tunas = buscar("Nopal", viejoN), buscar("Tunas", viejoN)
+		if nopal and tunas then
+			local N = Instance.new("Model")
+			N.Name = "Nopalera"
+			for _, p in { nopal, tunas } do
+				p.Parent = N
+				p.Anchored = true
+				p.CanCollide = false
+				p.CanTouch = false
+				p.CastShadow = true
+			end
+			if viejoN then
+				viejoN:Destroy()
+			end
+			local abajo = Vector3.new(nopal.Position.X, nopal.Position.Y - nopal.Size.Y / 2, nopal.Position.Z)
+			local nb = Instance.new("Part")
+			nb.Name = "Base"
+			nb.Anchored = true
+			nb.CanCollide = false
+			nb.CanQuery = false
+			nb.CanTouch = false
+			nb.Transparency = 1
+			nb.Size = Vector3.new(2, 0.2, 2)
+			nb.CFrame = CFrame.new(abajo)
+			nb.Parent = N
+			N.PrimaryPart = nb
+			local tronco = Instance.new("Part")
+			tronco.Name = "Colision_Tronco"
+			tronco.Anchored = true
+			tronco.CanTouch = false
+			tronco.Transparency = 1
+			tronco.Size = Vector3.new(1.6, 3, 1.6)
+			tronco.CFrame = CFrame.new(abajo + Vector3.new(0, 1.5, 0))
+			tronco.Parent = N
+			N.Parent = cocina
+			log(("Nopalera armada: %.1f de alto, %.1f x %.1f"):format(nopal.Size.Y, nopal.Size.X, nopal.Size.Z))
+		else
+			problema("falta Nopal o Tunas (importa Nopalera.glb)")
+		end
 		for m in vacios do
 			if m.Parent and #m:GetDescendants() == 0 then
 				m:Destroy()
@@ -195,35 +249,38 @@ _G.COCINA = function(ACCION)
 		return
 	end
 
-	if ACCION == "deshacer" then
-		local f = workspace:FindFirstChild("Puestos_Comida")
+	local NOPAL = string.sub(ACCION, 1, 6) == "nopal_"
+	local accion = if NOPAL then string.sub(ACCION, 7) else ACCION
+	local CARPETA = if NOPAL then "Nopaleras" else "Puestos_Comida"
+	if accion == "deshacer" then
+		local f = workspace:FindFirstChild(CARPETA)
 		if f then
 			f:Destroy()
 		end
-		log("Quitado Workspace.Puestos_Comida.")
+		log("Quitado Workspace." .. CARPETA .. ".")
 		informe()
 		return
 	end
 
-	local plantilla = SS:FindFirstChild("Cocina") and SS.Cocina:FindFirstChild("Puesto_Comida")
+	local plantilla = SS:FindFirstChild("Cocina") and SS.Cocina:FindFirstChild(if NOPAL then "Nopalera" else "Puesto_Comida")
 	if not plantilla then
 		problema("primero _G.COCINA(\"armar\")")
 		informe()
 		return
 	end
-	local POS = _G.COCINA_POS or {}
+	local POS = (if NOPAL then _G.NOPAL_POS else _G.COCINA_POS) or {}
 	if #POS == 0 then
-		problema("pon los lugares en _G.COCINA_POS = { { x, z, giro }, ... }")
+		problema(if NOPAL then "pon los lugares en _G.NOPAL_POS = { { x, z, giro }, ... }" else "pon los lugares en _G.COCINA_POS = { { x, z, giro, tipo }, ... }")
 		informe()
 		return
 	end
-	local destino = workspace:FindFirstChild("Puestos_Comida")
-	if ACCION == "aplicar" then
+	local destino = workspace:FindFirstChild(CARPETA)
+	if accion == "aplicar" then
 		if destino then
 			destino:Destroy()
 		end
 		destino = Instance.new("Folder")
-		destino.Name = "Puestos_Comida"
+		destino.Name = CARPETA
 		destino.Parent = workspace
 	end
 	local params = RaycastParams.new()
@@ -232,6 +289,11 @@ _G.COCINA = function(ACCION)
 	params.FilterDescendantsInstances = { destino or plantilla }
 	for i, p in POS do
 		local x, z, giro = p[1], p[2], p[3] or 0
+		local tipo = p[4] or TIPOS[(i - 1) % #TIPOS + 1]
+		if not NOPAL and not table.find(TIPOS, tipo) then
+			problema(("puesto %d: tipo '%s' no existe"):format(i, tostring(tipo)))
+			continue
+		end
 		local hit = workspace:Raycast(Vector3.new(x, 200, z), Vector3.new(0, -300, 0), params)
 		-- ignora las cajas gigantes (p. ej. la del Coatepantli)
 		while hit and hit.Instance:IsA("BasePart") and hit.Instance.Size.Magnitude > 600 do
@@ -251,7 +313,8 @@ _G.COCINA = function(ACCION)
 		op.FilterType = Enum.RaycastFilterType.Exclude
 		op.FilterDescendantsInstances = { destino or plantilla, workspace.Terrain }
 		local estorbos = {}
-		for _, parte in workspace:GetPartBoundsInBox(cf * CFrame.new(0, 5.8, -1), Vector3.new(16.4, 10.4, 12.4), op) do
+		local caja = if NOPAL then { CFrame.new(0, 3, 0), Vector3.new(6, 5, 6) } else { CFrame.new(0, 5.8, -1), Vector3.new(16.4, 10.4, 12.4) }
+		for _, parte in workspace:GetPartBoundsInBox(cf * caja[1], caja[2], op) do
 			if parte.Size.Magnitude < 600 and parte.Transparency < 1 then
 				estorbos[parte:GetFullName()] = true
 			end
@@ -263,11 +326,24 @@ _G.COCINA = function(ACCION)
 				log(("  puesto %d estorba: %s"):format(i, nombre))
 			end
 		end
-		log(("puesto %d: x %d z %d piso y %.1f (%s), %d estorbos"):format(i, x, z, y, hit.Instance.Name, n))
-		if ACCION == "aplicar" then
+		log(("%s %d: x %d z %d piso y %.1f (%s), %d estorbos"):format(if NOPAL then "nopalera" else "puesto " .. tipo, i, x, z, y, hit.Instance.Name, n))
+		if accion == "aplicar" and NOPAL then
+			local c = plantilla:Clone()
+			c.Name = "Nopalera_" .. i
+			c:PivotTo(cf)
+			CS:AddTag(c, "Nopalera")
+			c.Parent = destino
+		elseif accion == "aplicar" then
 			local c = plantilla:Clone()
 			c.Name = "Puesto_" .. i
 			c:SetAttribute("Puesto", i)
+			c:SetAttribute("Tipo", tipo)
+			for _, hijo in c:GetChildren() do
+				local t = string.match(hijo.Name, "^Letrero_(.+)$") or string.match(hijo.Name, "^Comida_(.+)$")
+				if t and t ~= tipo then
+					hijo:Destroy()
+				end
+			end
 			c:PivotTo(cf)
 			CS:AddTag(c, "PuestoComida")
 			local fogon = c:FindFirstChild("Puesto_Fogon")
@@ -277,6 +353,6 @@ _G.COCINA = function(ACCION)
 			c.Parent = destino
 		end
 	end
-	log(if ACCION == "aplicar" then "Puestos colocados en Workspace.Puestos_Comida. NO se guardó el lugar." else "Ensayo: no se movió nada.")
+	log(if accion == "aplicar" then "Colocados en Workspace." .. CARPETA .. ". NO se guardó el lugar." else "Ensayo: no se movió nada.")
 	informe()
 end
