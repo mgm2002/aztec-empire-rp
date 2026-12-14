@@ -9,6 +9,7 @@
 --   Config.Weather  clima del Valle de México
 --   Config.Lighting luz por hora del día, agua del lago y fuegos
 --   Config.Agriculture cultivos, objetos del inventario y Granero
+--   Config.Map      mapa a pantalla completa (imágenes, acercamiento, lugares)
 -- Cambiar números aquí no requiere tocar el código de los sistemas.
 
 local Config = {
@@ -57,6 +58,7 @@ local Config = {
 	Lighting = require(script.Lighting),
 	Agriculture = require(script.Agriculture),
 	Houses = require(script.Houses),
+	Map = require(script.Map),
 }
 
 return Config

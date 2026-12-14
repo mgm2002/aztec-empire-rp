@@ -433,6 +433,24 @@ local es: { [string]: string } = {
 	PROMPT_KEY = "[{key}]",
 	PROMPT_TEXT = "{action} {object}",
 	LEADERBOARD_TOGGLE = "Jugadores",
+
+	-- Mapa (MapController)
+	MAP_TITLE = "Tenochtitlan y el Valle",
+	MAP_HINT = "Arrastra para moverte · rueda para acercar · M para cerrar",
+	MAP_HINT_TOUCH = "Arrastra para moverte · pellizca para acercar",
+	MAP_YOU = "Tú",
+	MAP_HOME = "Tu casa",
+	MAP_PLAYERS = "Jugadores ({count})",
+	MAP_CENTER = "Centrar",
+	MAP_PLACE_TEMPLO_MAYOR = "Templo Mayor",
+	MAP_PLACE_EAGLES = "Casa de las Águilas",
+	MAP_PLACE_JAGUARS = "Casa de los Jaguares",
+	MAP_PLACE_CALMECAC = "Calmécac",
+	MAP_PLACE_BALLGAME = "Juego de Pelota",
+	MAP_PLACE_MARKET = "Mercado",
+	MAP_PLACE_CAUSEWAY_N = "Calzada del Norte",
+	MAP_PLACE_CAUSEWAY_W = "Calzada del Poniente",
+	MAP_PLACE_CAUSEWAY_S = "Calzada del Sur",
 }
 
 local current = es
