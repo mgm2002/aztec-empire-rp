@@ -1,12 +1,14 @@
 -- Cocina y puestos de comida (Max, 14-dic). Barra de comandos de Studio.
 --
--- 1) Max importa (Importar 3D) Cocina_Objetos.glb, Puesto_Comida.glb y Nopalera.glb (carpeta cocina/v4).
+-- 1) Max importa (Importar 3D) Cocina_Objetos.glb, Puesto_Comida.glb y Nopalera.glb (carpeta cocina/v5; Puesto_Comida cambió, los otros 2 son iguales a v4).
 -- 2) _G.COCINA("armar")
 --      ServerStorage.Agricultura.Objetos  <- los platillos en la mano (Tortillas, Tamales, Atole, Calabaza_Guisada,
 --                                            Tacos_Frijol, Elote_Asado, Agua_Tuna, Caldo_Pescado, Tuna)
 --      ServerStorage.Cocina.Piezas        <- Comal, Olla_Atole (adorno para casas)
 --      ServerStorage.Cocina.Puesto_Comida <- Model armado: fogón y loza comunes; por tipo Estructura_, Mostrador_,
---                                            Letrero_ y Comida_<Tipo>; colisiones invisibles, 2 fuegos y la pieza Base
+--                                            Mesas_, Tabla_, Letrero_ y Comida_<Tipo>; colisiones de la cocina,
+--                                            2 fuegos y la pieza Base. Las colisiones y asientos del comedor
+--                                            se ponen al colocar (dependen del tipo).
 --      ServerStorage.Cocina.Nopalera      <- Model: Nopal + Tunas + Base + colisión del tronco
 -- 3) _G.COCINA("ensayo" | "aplicar" | "deshacer")
 --      Pone Workspace.Puestos_Comida con un puesto por cada lugar de _G.COCINA_POS
@@ -22,6 +24,222 @@
 
 _G.COCINA = function(ACCION)
 	local TIPOS = { "Tamales", "Atole", "Caldo", "Guisado", "Tacos", "Elotes" }
+	-- Comedor de cada puesto (generado por tools/cocina/modelos/comedor.py; medidas de Blender: x, y con frente -Y, z alto).
+	-- cols = { nombre, cx, cy, cz, sx, sy, sz }; asientos = { x, y, z (encima del asiento), fx, fy (hacia dónde mira), "silla"|"pose" }
+	local COMEDOR = {
+		Tamales = {
+			cols = {
+				{ "Colision_Poste", -9.8, -5.2, 3.891, 0.5, 0.5, 7.782 },
+				{ "Colision_Poste", -9.8, -15.7, 3.414, 0.5, 0.5, 6.827 },
+				{ "Colision_Poste", 9.8, -5.2, 3.891, 0.5, 0.5, 7.782 },
+				{ "Colision_Poste", 9.8, -15.7, 3.414, 0.5, 0.5, 6.827 },
+				{ "Colision_Mesa", -4.7, -10.8, 1.25, 7.6, 1.9, 2.5 },
+				{ "Colision_Banca", -4.7, -9, 0.725, 7.2, 0.9, 1.45 },
+				{ "Colision_Banca", -4.7, -12.6, 0.725, 7.2, 0.9, 1.45 },
+				{ "Colision_Mesa", 4.7, -10.8, 1.25, 7.6, 1.9, 2.5 },
+				{ "Colision_Banca", 4.7, -9, 0.725, 7.2, 0.9, 1.45 },
+				{ "Colision_Banca", 4.7, -12.6, 0.725, 7.2, 0.9, 1.45 },
+			},
+			asientos = {
+				{ -7.1, -9, 1.45, 0, -1, "silla" },
+				{ -4.7, -9, 1.45, 0, -1, "silla" },
+				{ -2.3, -9, 1.45, 0, -1, "silla" },
+				{ -7.1, -12.6, 1.45, 0, 1, "silla" },
+				{ -4.7, -12.6, 1.45, 0, 1, "silla" },
+				{ -2.3, -12.6, 1.45, 0, 1, "silla" },
+				{ 2.3, -9, 1.45, 0, -1, "silla" },
+				{ 4.7, -9, 1.45, 0, -1, "silla" },
+				{ 7.1, -9, 1.45, 0, -1, "silla" },
+				{ 2.3, -12.6, 1.45, 0, 1, "silla" },
+				{ 4.7, -12.6, 1.45, 0, 1, "silla" },
+				{ 7.1, -12.6, 1.45, 0, 1, "silla" },
+			},
+		},
+		Atole = {
+			cols = {
+				{ "Colision_Poste", -9.8, -5.2, 3.39, 0.5, 0.5, 6.78 },
+				{ "Colision_Poste", -9.8, -15.7, 3.41, 0.5, 0.5, 6.82 },
+				{ "Colision_Poste", 9.8, -5.2, 3.39, 0.5, 0.5, 6.78 },
+				{ "Colision_Poste", 9.8, -15.7, 3.41, 0.5, 0.5, 6.82 },
+				{ "Colision_Poste", -9.8, -10.5, 4.45, 0.5, 0.5, 8.9 },
+				{ "Colision_Poste", 9.8, -10.5, 4.45, 0.5, 0.5, 8.9 },
+				{ "Colision_Barra", 0, -8.6, 1.6, 10, 1.6, 3.2 },
+				{ "Colision_Banquito", -3.45, -10, 1.05, 0.64, 0.64, 2.1 },
+				{ "Colision_Banquito", -1.15, -10, 1.05, 0.64, 0.64, 2.1 },
+				{ "Colision_Banquito", 1.15, -10, 1.05, 0.64, 0.64, 2.1 },
+				{ "Colision_Banquito", 3.45, -10, 1.05, 0.64, 0.64, 2.1 },
+				{ "Colision_Mesa", -5.2, -13.6, 1.25, 1.92, 1.92, 2.5 },
+				{ "Colision_Banquito", -5.2, -11.6, 0.725, 0.72, 0.72, 1.45 },
+				{ "Colision_Banquito", -6.926, -14.61, 0.725, 0.72, 0.72, 1.45 },
+				{ "Colision_Banquito", -3.474, -14.61, 0.725, 0.72, 0.72, 1.45 },
+				{ "Colision_Mesa", 5.2, -13.6, 1.25, 1.92, 1.92, 2.5 },
+				{ "Colision_Banquito", 5.2, -11.6, 0.725, 0.72, 0.72, 1.45 },
+				{ "Colision_Banquito", 3.474, -14.61, 0.725, 0.72, 0.72, 1.45 },
+				{ "Colision_Banquito", 6.926, -14.61, 0.725, 0.72, 0.72, 1.45 },
+			},
+			asientos = {
+				{ -3.45, -10, 2.1, 0, 1, "silla" },
+				{ -1.15, -10, 2.1, 0, 1, "silla" },
+				{ 1.15, -10, 2.1, 0, 1, "silla" },
+				{ 3.45, -10, 2.1, 0, 1, "silla" },
+				{ -5.2, -11.6, 1.45, 0, -1, "silla" },
+				{ -6.926, -14.61, 1.45, 0.863, 0.505, "silla" },
+				{ -3.474, -14.61, 1.45, -0.863, 0.505, "silla" },
+				{ 5.2, -11.6, 1.45, 0, -1, "silla" },
+				{ 3.474, -14.61, 1.45, 0.863, 0.505, "silla" },
+				{ 6.926, -14.61, 1.45, -0.863, 0.505, "silla" },
+			},
+		},
+		Caldo = {
+			cols = {
+				{ "Colision_Poste", -9.8, -5.2, 3.745, 0.5, 0.5, 7.489 },
+				{ "Colision_Poste", -9.8, -15.7, 3.458, 0.5, 0.5, 6.916 },
+				{ "Colision_Poste", 9.8, -5.2, 3.745, 0.5, 0.5, 7.489 },
+				{ "Colision_Poste", 9.8, -15.7, 3.458, 0.5, 0.5, 6.916 },
+				{ "Colision_Mesa", 0, -11, 1.25, 2, 8.6, 2.5 },
+				{ "Colision_Banca", -1.8, -11, 0.725, 0.9, 8.2, 1.45 },
+				{ "Colision_Banca", 1.8, -11, 0.725, 0.9, 8.2, 1.45 },
+				{ "Colision_Mesa", -7, -11, 1.25, 2.2, 2.2, 2.5 },
+				{ "Colision_Banquito", -7, -9.2, 0.725, 0.72, 0.72, 1.45 },
+				{ "Colision_Banquito", -7, -12.8, 0.725, 0.72, 0.72, 1.45 },
+				{ "Colision_Mesa", 7, -11, 1.25, 2.2, 2.2, 2.5 },
+				{ "Colision_Banquito", 7, -9.2, 0.725, 0.72, 0.72, 1.45 },
+				{ "Colision_Banquito", 7, -12.8, 0.725, 0.72, 0.72, 1.45 },
+			},
+			asientos = {
+				{ -1.8, -14.075, 1.45, 1, 0, "silla" },
+				{ -1.8, -12.025, 1.45, 1, 0, "silla" },
+				{ -1.8, -9.975, 1.45, 1, 0, "silla" },
+				{ -1.8, -7.925, 1.45, 1, 0, "silla" },
+				{ 1.8, -14.075, 1.45, -1, 0, "silla" },
+				{ 1.8, -12.025, 1.45, -1, 0, "silla" },
+				{ 1.8, -9.975, 1.45, -1, 0, "silla" },
+				{ 1.8, -7.925, 1.45, -1, 0, "silla" },
+				{ -7, -9.2, 1.45, 0, -1, "silla" },
+				{ -7, -12.8, 1.45, 0, 1, "silla" },
+				{ 7, -9.2, 1.45, 0, -1, "silla" },
+				{ 7, -12.8, 1.45, 0, 1, "silla" },
+			},
+		},
+		Guisado = {
+			cols = {
+				{ "Colision_Poste", -9.8, -5.2, 3.445, 0.5, 0.5, 6.891 },
+				{ "Colision_Poste", -9.8, -15.7, 3.468, 0.5, 0.5, 6.936 },
+				{ "Colision_Poste", 9.8, -5.2, 3.445, 0.5, 0.5, 6.891 },
+				{ "Colision_Poste", 9.8, -15.7, 3.468, 0.5, 0.5, 6.936 },
+				{ "Colision_Poste", -9.8, -10.5, 4.65, 0.5, 0.5, 9.3 },
+				{ "Colision_Poste", 9.8, -10.5, 4.65, 0.5, 0.5, 9.3 },
+				{ "Colision_Mesa", -5, -8.8, 0.45, 2.6, 1.4, 0.9 },
+				{ "Colision_Mesa", 5, -8.8, 0.45, 2.6, 1.4, 0.9 },
+				{ "Colision_Mesa", -5, -13.4, 0.45, 2.6, 1.4, 0.9 },
+				{ "Colision_Mesa", 5, -13.4, 0.45, 2.6, 1.4, 0.9 },
+			},
+			asientos = {
+				{ -5.8, -10.2, 0.1, 0, 1, "pose" },
+				{ -5.8, -7.4, 0.1, 0, -1, "pose" },
+				{ -4.2, -10.2, 0.1, 0, 1, "pose" },
+				{ -4.2, -7.4, 0.1, 0, -1, "pose" },
+				{ 4.2, -10.2, 0.1, 0, 1, "pose" },
+				{ 4.2, -7.4, 0.1, 0, -1, "pose" },
+				{ 5.8, -10.2, 0.1, 0, 1, "pose" },
+				{ 5.8, -7.4, 0.1, 0, -1, "pose" },
+				{ -5.8, -14.8, 0.1, 0, 1, "pose" },
+				{ -5.8, -12, 0.1, 0, -1, "pose" },
+				{ -4.2, -14.8, 0.1, 0, 1, "pose" },
+				{ -4.2, -12, 0.1, 0, -1, "pose" },
+				{ 4.2, -14.8, 0.1, 0, 1, "pose" },
+				{ 4.2, -12, 0.1, 0, -1, "pose" },
+				{ 5.8, -14.8, 0.1, 0, 1, "pose" },
+				{ 5.8, -12, 0.1, 0, -1, "pose" },
+			},
+		},
+		Tacos = {
+			cols = {
+				{ "Colision_Poste", -9.8, -5.2, 3.943, 0.5, 0.5, 7.885 },
+				{ "Colision_Poste", -9.8, -15.7, 3.561, 0.5, 0.5, 7.122 },
+				{ "Colision_Poste", 9.8, -5.2, 3.943, 0.5, 0.5, 7.885 },
+				{ "Colision_Poste", 9.8, -15.7, 3.561, 0.5, 0.5, 7.122 },
+				{ "Colision_Mesa", -5.4, -9.3, 1.25, 2.4, 2.4, 2.5 },
+				{ "Colision_Banquito", -3.5, -9.3, 0.725, 0.72, 0.72, 1.45 },
+				{ "Colision_Banquito", -7.3, -9.3, 0.725, 0.72, 0.72, 1.45 },
+				{ "Colision_Banquito", -5.4, -7.4, 0.725, 0.72, 0.72, 1.45 },
+				{ "Colision_Banquito", -5.4, -11.2, 0.725, 0.72, 0.72, 1.45 },
+				{ "Colision_Mesa", -5.4, -13.6, 1.25, 2.4, 2.4, 2.5 },
+				{ "Colision_Banquito", -3.5, -13.6, 0.725, 0.72, 0.72, 1.45 },
+				{ "Colision_Banquito", -7.3, -13.6, 0.725, 0.72, 0.72, 1.45 },
+				{ "Colision_Banquito", -5.4, -11.7, 0.725, 0.72, 0.72, 1.45 },
+				{ "Colision_Banquito", -5.4, -15.5, 0.725, 0.72, 0.72, 1.45 },
+				{ "Colision_Mesa", 0, -11.4, 1.25, 2.4, 2.4, 2.5 },
+				{ "Colision_Banquito", 1.9, -11.4, 0.725, 0.72, 0.72, 1.45 },
+				{ "Colision_Banquito", -1.9, -11.4, 0.725, 0.72, 0.72, 1.45 },
+				{ "Colision_Banquito", 0, -9.5, 0.725, 0.72, 0.72, 1.45 },
+				{ "Colision_Banquito", 0, -13.3, 0.725, 0.72, 0.72, 1.45 },
+				{ "Colision_Mesa", 5.4, -9.3, 1.25, 2.4, 2.4, 2.5 },
+				{ "Colision_Banquito", 7.3, -9.3, 0.725, 0.72, 0.72, 1.45 },
+				{ "Colision_Banquito", 3.5, -9.3, 0.725, 0.72, 0.72, 1.45 },
+				{ "Colision_Banquito", 5.4, -7.4, 0.725, 0.72, 0.72, 1.45 },
+				{ "Colision_Banquito", 5.4, -11.2, 0.725, 0.72, 0.72, 1.45 },
+				{ "Colision_Mesa", 5.4, -13.6, 1.25, 2.4, 2.4, 2.5 },
+				{ "Colision_Banquito", 7.3, -13.6, 0.725, 0.72, 0.72, 1.45 },
+				{ "Colision_Banquito", 3.5, -13.6, 0.725, 0.72, 0.72, 1.45 },
+				{ "Colision_Banquito", 5.4, -11.7, 0.725, 0.72, 0.72, 1.45 },
+				{ "Colision_Banquito", 5.4, -15.5, 0.725, 0.72, 0.72, 1.45 },
+			},
+			asientos = {
+				{ -3.5, -9.3, 1.45, -1, -0, "silla" },
+				{ -7.3, -9.3, 1.45, 1, -0, "silla" },
+				{ -5.4, -7.4, 1.45, -0, -1, "silla" },
+				{ -5.4, -11.2, 1.45, -0, 1, "silla" },
+				{ -3.5, -13.6, 1.45, -1, -0, "silla" },
+				{ -7.3, -13.6, 1.45, 1, -0, "silla" },
+				{ -5.4, -11.7, 1.45, -0, -1, "silla" },
+				{ -5.4, -15.5, 1.45, -0, 1, "silla" },
+				{ 1.9, -11.4, 1.45, -1, -0, "silla" },
+				{ -1.9, -11.4, 1.45, 1, -0, "silla" },
+				{ 0, -9.5, 1.45, -0, -1, "silla" },
+				{ 0, -13.3, 1.45, -0, 1, "silla" },
+				{ 7.3, -9.3, 1.45, -1, -0, "silla" },
+				{ 3.5, -9.3, 1.45, 1, -0, "silla" },
+				{ 5.4, -7.4, 1.45, -0, -1, "silla" },
+				{ 5.4, -11.2, 1.45, -0, 1, "silla" },
+				{ 7.3, -13.6, 1.45, -1, -0, "silla" },
+				{ 3.5, -13.6, 1.45, 1, -0, "silla" },
+				{ 5.4, -11.7, 1.45, -0, -1, "silla" },
+				{ 5.4, -15.5, 1.45, -0, 1, "silla" },
+			},
+		},
+		Elotes = {
+			cols = {
+				{ "Colision_Poste", -9.8, -5.2, 3.842, 0.5, 0.5, 7.684 },
+				{ "Colision_Poste", -9.8, -15.7, 3.412, 0.5, 0.5, 6.825 },
+				{ "Colision_Poste", 9.8, -5.2, 3.842, 0.5, 0.5, 7.684 },
+				{ "Colision_Poste", 9.8, -15.7, 3.412, 0.5, 0.5, 6.825 },
+				{ "Colision_Mesa", -5.6, -9.4, 1.2, 2.24, 2.24, 2.4 },
+				{ "Colision_Banquito", -3.498, -8.75, 0.7, 0.8, 0.8, 1.4 },
+				{ "Colision_Banquito", -7.222, -7.914, 0.7, 0.8, 0.8, 1.4 },
+				{ "Colision_Banquito", -6.064, -11.551, 0.7, 0.8, 0.8, 1.4 },
+				{ "Colision_Mesa", 5.6, -9.4, 1.2, 2.24, 2.24, 2.4 },
+				{ "Colision_Banquito", 7.702, -8.75, 0.7, 0.8, 0.8, 1.4 },
+				{ "Colision_Banquito", 3.978, -7.914, 0.7, 0.8, 0.8, 1.4 },
+				{ "Colision_Banquito", 5.136, -11.551, 0.7, 0.8, 0.8, 1.4 },
+				{ "Colision_Mesa", 0, -13.4, 1.2, 2.24, 2.24, 2.4 },
+				{ "Colision_Banquito", 2.102, -12.75, 0.7, 0.8, 0.8, 1.4 },
+				{ "Colision_Banquito", -1.622, -11.914, 0.7, 0.8, 0.8, 1.4 },
+				{ "Colision_Banquito", -0.464, -15.551, 0.7, 0.8, 0.8, 1.4 },
+			},
+			asientos = {
+				{ -3.498, -8.75, 1.4, -0.955, -0.296, "silla" },
+				{ -7.222, -7.914, 1.4, 0.737, -0.675, "silla" },
+				{ -6.064, -11.551, 1.4, 0.211, 0.978, "silla" },
+				{ 7.702, -8.75, 1.4, -0.955, -0.296, "silla" },
+				{ 3.978, -7.914, 1.4, 0.737, -0.675, "silla" },
+				{ 5.136, -11.551, 1.4, 0.211, 0.978, "silla" },
+				{ 2.102, -12.75, 1.4, -0.955, -0.296, "silla" },
+				{ -1.622, -11.914, 1.4, 0.737, -0.675, "silla" },
+				{ -0.464, -15.551, 1.4, 0.211, 0.978, "silla" },
+			},
+		},
+	}
 	local CS = game:GetService("CollectionService")
 	local SS = game:GetService("ServerStorage")
 	local SG = game:GetService("StarterGui")
@@ -111,7 +329,7 @@ _G.COCINA = function(ACCION)
 		local partes = {}
 		local nombres = { "Puesto_Fogon", "Puesto_Loza", "Puesto_Origen" }
 		for _, t in TIPOS do
-			for _, pre in { "Estructura_", "Mostrador_", "Letrero_", "Comida_" } do
+			for _, pre in { "Estructura_", "Mostrador_", "Mesas_", "Tabla_", "Letrero_", "Comida_" } do
 				table.insert(nombres, pre .. t)
 			end
 		end
@@ -174,7 +392,6 @@ _G.COCINA = function(ACCION)
 			caja("Colision_Media_Pared", sx * 7.55, 2.55, 0.55 + 1.6, 0.3, 4.1, 3.2)
 		end
 		caja("Colision_Fogon", 3.4, 2.8, 0.55 + 0.7, 3.6, 2.2, 1.4)
-		caja("Colision_Banca", 0, -7.2, 0.7, 6, 1.1, 1.4)
 		-- Fuegos: en la boca del fogón grande y bajo la olla de las 3 piedras.
 		for i, p in { { 3.4, 1.65, 1.0, 1.5 }, { -1.2, 3.0, 0.9, 2 } } do
 			local a = Instance.new("Part")
@@ -314,7 +531,7 @@ _G.COCINA = function(ACCION)
 		op.FilterType = Enum.RaycastFilterType.Exclude
 		op.FilterDescendantsInstances = { destino or plantilla, workspace.Terrain }
 		local estorbos = {}
-		local caja = if NOPAL then { CFrame.new(0, 3, 0), Vector3.new(6, 5, 6) } else { CFrame.new(0, 5.8, -1), Vector3.new(16.4, 10.4, 12.4) }
+		local caja = if NOPAL then { CFrame.new(0, 3, 0), Vector3.new(6, 5, 6) } else { CFrame.new(0, 5.8, -5.6), Vector3.new(20.6, 10.4, 21.6) }
 		for _, parte in workspace:GetPartBoundsInBox(cf * caja[1], caja[2], op) do
 			if parte.Size.Magnitude < 600 and parte.Transparency < 1 then
 				estorbos[parte:GetFullName()] = true
@@ -342,13 +559,75 @@ _G.COCINA = function(ACCION)
 			-- Max (14-dic): cada puesto es un poco distinto; se queda solo con sus piezas.
 			for _, hijo in c:GetChildren() do
 				local pre, t = string.match(hijo.Name, "^(%a+)_(%a+)$")
-				if pre and table.find({ "Estructura", "Mostrador", "Letrero", "Comida" }, pre) then
+				if pre and table.find({ "Estructura", "Mostrador", "Mesas", "Tabla", "Letrero", "Comida" }, pre) then
 					if t ~= tipo then
 						hijo:Destroy()
-					elseif pre == "Estructura" or pre == "Mostrador" then
-						hijo.Name = "Puesto_" .. pre -- CocinaService busca Puesto_Mostrador
+					elseif pre == "Estructura" or pre == "Mostrador" or pre == "Tabla" then
+						hijo.Name = "Puesto_" .. pre -- CocinaService busca Puesto_Mostrador y Puesto_Tabla
 					end
 				end
+			end
+			-- Comedor: colisiones invisibles y asientos con [E] (convención de SistemaMuebles: carpeta
+			-- Interaccion, etiqueta MuebleInteractivo, Attachment "Aviso" con ProximityPrompt; nada de
+			-- sentarse al tocar).
+			local base = c:FindFirstChild("Base")
+			local datos = COMEDOR[tipo]
+			if base and datos then
+				local B = base.CFrame
+				for _, k in datos.cols do
+					local p = Instance.new("Part")
+					p.Name = k[1]
+					p.Anchored = true
+					p.CanTouch = false
+					p.Transparency = 1
+					p.Size = Vector3.new(k[5], k[7], k[6])
+					p.CFrame = B * CFrame.new(R(k[2], k[3], k[4]))
+					p.Parent = c
+				end
+				local fol = Instance.new("Folder")
+				fol.Name = "Interaccion"
+				fol.Parent = c
+				for n, a in datos.asientos do
+					local f = B:VectorToWorldSpace(R(a[4], a[5], 0)).Unit
+					local top = B:PointToWorldSpace(R(a[1], a[2], a[3]))
+					local p
+					if a[6] == "silla" then
+						p = Instance.new("Seat")
+						p.Name = "Asiento_" .. n
+						p.Size = Vector3.new(1.8, 0.25, 1.8)
+						p.CFrame = CFrame.fromMatrix(top + f * 0.3 - Vector3.yAxis * 0.12, f:Cross(Vector3.yAxis), Vector3.yAxis, -f)
+					else
+						p = Instance.new("Part")
+						p.Name = "Punto_" .. n
+						p.Size = Vector3.new(1.6, 0.2, 1.6)
+						p.CFrame = CFrame.fromMatrix(top - Vector3.yAxis * 0.1, f:Cross(Vector3.yAxis), Vector3.yAxis, -f)
+						p:SetAttribute("Pose", "cruzado")
+					end
+					p.Anchored = true
+					p.CanCollide = false
+					p.CanTouch = false
+					p.CanQuery = false
+					p.Transparency = 1
+					p.CastShadow = false
+					p.Massless = true
+					p:SetAttribute("Tipo", a[6])
+					CS:AddTag(p, "MuebleInteractivo")
+					local at = Instance.new("Attachment")
+					at.Name = "Aviso"
+					at.Position = Vector3.new(0, 1.7, 0)
+					at.Parent = p
+					local pr = Instance.new("ProximityPrompt")
+					pr.ActionText = "Sentarse"
+					pr.ObjectText = if a[6] == "silla" then "Banca" else "Petate"
+					pr.HoldDuration = 0
+					pr.MaxActivationDistance = 9
+					pr.RequiresLineOfSight = false
+					pr.KeyboardKeyCode = Enum.KeyCode.E
+					pr.Parent = at
+					p.Parent = fol
+				end
+				c:SetAttribute("Mueble", true)
+				c:SetAttribute("Interactivo", true)
 			end
 			c:PivotTo(cf)
 			CS:AddTag(c, "PuestoComida")

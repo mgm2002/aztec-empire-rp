@@ -206,12 +206,12 @@ local Agriculture = {
 		-- Tipo (si no, se usa el orden: Puesto 1 = el primero de esta lista).
 		-- Soon = cerrado con "Próximamente" hasta que salga lo que le falta.
 		Kinds = {
-			{ Id = "Tamales", Name = "STALL_KIND_TAMALES", Sells = { "Tamal" } },
-			{ Id = "Atole", Name = "STALL_KIND_ATOLE", Sells = { "Atole", "Agua_Tuna" } },
-			{ Id = "Caldo", Name = "STALL_KIND_CALDO", Sells = { "Caldo_Pescado" }, Soon = true },
-			{ Id = "Guisado", Name = "STALL_KIND_GUISADO", Sells = { "Calabaza_Guisada" } },
-			{ Id = "Tacos", Name = "STALL_KIND_TACOS", Sells = { "Taco_Frijol" } },
-			{ Id = "Elotes", Name = "STALL_KIND_ELOTES", Sells = { "Elote_Asado" } },
+			{ Id = "Tamales", Name = "STALL_KIND_TAMALES", Sign = "STALL_SIGN_TAMALES", Sells = { "Tamal" } },
+			{ Id = "Atole", Name = "STALL_KIND_ATOLE", Sign = "STALL_SIGN_ATOLE", Sells = { "Atole", "Agua_Tuna" } },
+			{ Id = "Caldo", Name = "STALL_KIND_CALDO", Sign = "STALL_SIGN_CALDO", Sells = { "Caldo_Pescado" }, Soon = true },
+			{ Id = "Guisado", Name = "STALL_KIND_GUISADO", Sign = "STALL_SIGN_GUISADO", Sells = { "Calabaza_Guisada" } },
+			{ Id = "Tacos", Name = "STALL_KIND_TACOS", Sign = "STALL_SIGN_TACOS", Sells = { "Taco_Frijol" } },
+			{ Id = "Elotes", Name = "STALL_KIND_ELOTES", Sign = "STALL_SIGN_ELOTES", Sells = { "Elote_Asado" } },
 		},
 		-- Clientes NPC (Max, 14-dic): con pocos jugadores, cada tanto compran 1
 		-- platillo de un puesto atendido (paga la ciudad; el tributo igual).
