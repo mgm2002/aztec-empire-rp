@@ -58,9 +58,9 @@ return {
 	EmptyWhenFree = true,
 	FurnitureFolders = { "Mobiliario" },
 	-- Lo que SÍ se queda en la casa libre (Max 13-dic): todas las antorchas y
-	-- luces (nombre con estas palabras o con fuego/luz adentro) y 1 de cada básico.
+	-- luces (nombre con estas palabras o con fuego/luz adentro) y 1 de cada básico (sin petate).
 	KeepLights = { "Antorcha", "Pebetero", "Brasero", "Tea", "Lampara" },
-	KeepBasics = { "Petate", "Fogon", "Metate" },
+	KeepBasics = { "Fogon", "Metate" },
 	-- Segundos tras arrancar antes de vaciar las libres (que SistemaMuebles y los
 	-- demás scripts del lugar terminen de preparar los muebles).
 	EmptyDelay = 5,
