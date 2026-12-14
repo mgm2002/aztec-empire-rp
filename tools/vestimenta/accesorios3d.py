@@ -11,6 +11,7 @@ import math
 import os
 import random
 import sys
+import zlib
 
 import bpy
 import bmesh  # después de bpy
@@ -59,20 +60,29 @@ PAL = {
 }
 
 
+def spec_color(name):
+    """Color principal de un material (de la paleta o de una especificación de textura)."""
+    if name in PAL:
+        return PAL[name]
+    kind, rest = name.split(":", 1)
+    first = rest.split("|")[0].split(",")[0].split("~")[-1]
+    return PAL.get(first, (0.5, 0.5, 0.5))
+
+
 def mat(name):
     m = bpy.data.materials.get(name)
     if m:
         return m
     m = bpy.data.materials.new(name)
     m.use_nodes = True
-    c = PAL[name]
+    c = spec_color(name)
     m.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (*c, 1)
     m.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 0.75
     m.diffuse_color = (*c, 1)
     return m
 
 
-# ------------------------------------------------------------------ primitivas
+# ------------------------------------------------------------------ primitivas (resolución baja: el detalle va en la textura)
 class Piece:
     def __init__(self, name, attach, desc):
         self.name, self.attach, self.desc = name, attach, desc
@@ -85,13 +95,16 @@ class Piece:
         self.objs.append(obj)
         return obj
 
-    def sphere(self, loc, scale, material, seg=12, rings=8, rot=(0, 0, 0)):
+    def sphere(self, loc, scale, material, seg=8, rings=5, rot=(0, 0, 0)):
+        big = max(scale) > 0.2
+        seg, rings = (min(seg, 10), min(rings, 6)) if big else (min(seg, 6), min(rings, 4))
         bpy.ops.mesh.primitive_uv_sphere_add(segments=seg, ring_count=rings, location=loc, rotation=rot)
         o = bpy.context.active_object
         o.scale = scale
         return self.add(o, material)
 
-    def cyl(self, loc, r, depth, material, verts=12, rot=(0, 0, 0), scale=None, r2=None):
+    def cyl(self, loc, r, depth, material, verts=8, rot=(0, 0, 0), scale=None, r2=None):
+        verts = min(verts, 16 if r > 0.3 else 10)
         if r2 is None:
             bpy.ops.mesh.primitive_cylinder_add(vertices=verts, radius=r, depth=depth, location=loc, rotation=rot)
         else:
@@ -107,7 +120,8 @@ class Piece:
         o.scale = size
         return self.add(o, material)
 
-    def torus(self, loc, R, r, material, rot=(0, 0, 0), scale=None, seg=24, mseg=6):
+    def torus(self, loc, R, r, material, rot=(0, 0, 0), scale=None, seg=16, mseg=4):
+        seg, mseg = min(seg, 20 if R > 0.3 else 12), min(mseg, 4)
         bpy.ops.mesh.primitive_torus_add(major_radius=R, minor_radius=r, major_segments=seg, minor_segments=mseg,
                                          location=loc, rotation=rot)
         o = bpy.context.active_object
@@ -115,43 +129,31 @@ class Piece:
             o.scale = scale
         return self.add(o, material)
 
-    def mesh(self, verts, faces, material, thickness=0.0):
+    def mesh(self, verts, faces, material, thickness=0.0, uvs=None):
+        """uvs: un (u, v) por vértice; si no se da, proyección plana sobre los dos ejes más largos."""
         me = bpy.data.meshes.new("m")
         me.from_pydata(verts, [], faces)
         o = bpy.data.objects.new("o", me)
         bpy.context.collection.objects.link(o)
+        uvl = me.uv_layers.new(name="UVMap")
+        if uvs is None:
+            vs = [Vector(v) for v in verts]
+            lo = Vector((min(v.x for v in vs), min(v.y for v in vs), min(v.z for v in vs)))
+            hi = Vector((max(v.x for v in vs), max(v.y for v in vs), max(v.z for v in vs)))
+            ext = hi - lo
+            axes = sorted(range(3), key=lambda i: -ext[i])[:2]
+            uvs = [tuple((v[a] - lo[a]) / (ext[a] or 1) for a in axes) for v in vs]
+        for poly in me.polygons:
+            for li in poly.loop_indices:
+                uvl.data[li].uv = uvs[me.loops[li].vertex_index]
         if thickness:
             mod = o.modifiers.new("s", "SOLIDIFY")
             mod.thickness = thickness
             mod.offset = 0
         return self.add(o, material)
 
-    def feather(self, base, direction, length, width, material, tip=None, tip_frac=0.3, thick=0.025, side=None):
-        """Pluma: hoja alargada (plana con grosor) de base hacia direction. side = vector del ancho."""
-        d = Vector(direction).normalized()
-        s = Vector(side).normalized() if side else d.cross(Vector((0, 1, 0))).normalized()
-        if s.length < 0.1:
-            s = Vector((1, 0, 0))
-        b = Vector(base)
-        pts = [(0.0, 0.0), (0.18, 0.55), (0.5, 0.95), (0.85, 0.75), (1.0, 0.0)]
-        left = [b + d * length * t + s * width * 0.5 * w for t, w in pts]
-        right = [b + d * length * t - s * width * 0.5 * w for t, w in pts]
-        verts = left + right[1:-1][::-1]
-        # abanico: centro en la base
-        n = len(verts)
-        verts = [b + d * length * 0.5] + verts
-        faces = [(0, 1 + i, 1 + (i + 1) % n) for i in range(n)]
-        self.mesh([tuple(v) for v in verts], faces, material, thick)
-        if tip:
-            tb = b + d * length * (1 - tip_frac)
-            self.feather(tb, d, length * tip_frac, width * 0.9, tip, None, thick=thick + 0.01, side=s)
 
-    def strand_beads(self, pts, r, materials):
-        for i, p in enumerate(pts):
-            self.sphere(p, (r, r, r), materials[i % len(materials)], seg=8, rings=5)
-
-
-def shell(piece, material, front_cut, side_cut, back_cut, r=HEAD_R + 0.05, sz=1.0, thick=0.06, seg=24, rings=14, center=None):
+def shell(piece, material, front_cut, side_cut, back_cut, r=HEAD_R + 0.05, sz=1.0, thick=0.06, seg=20, rings=12, center=None):
     """Casco/cabello: esfera recortada. Los cortes son alturas (z relativas al centro de la cabeza)
     por debajo de las cuales se quita la malla, según si el punto está al frente, al lado o atrás."""
     c = center or HEAD_C
@@ -198,9 +200,9 @@ def piece(name, attach, desc):
 # El pelo es del catálogo de Roblox (decisión de Max, 13-dic): ver Config/Outfits.luau.
 
 
-def feather2(p, base, d, length, width, bands, side=None, bend=None, rib="negro", segs=2, thick=0.022):
-    """Pluma con detalle: varias bandas de color a lo largo, curva (bend) y raquis (vena) al centro.
-    bands = [(t_fin, material), ...] con t_fin creciente hasta 1.0. bend = vector hacia donde se dobla la punta."""
+def feather2(p, base, d, length, width, bands, side=None, bend=None, rib="negro", segs=3, thick=0.02):
+    """Pluma ligera: una sola tira de 3 tramos; los colores, las barbas y la vena van pintados en la textura.
+    bands = [(t_fin, color), ...] a lo largo de la pluma. bend = vector hacia donde se dobla la punta."""
     d = Vector(d).normalized()
     s = Vector(side).normalized() if side is not None else d.cross(Vector((0, 1, 0)))
     if s.length < 0.1:
@@ -208,45 +210,39 @@ def feather2(p, base, d, length, width, bands, side=None, bend=None, rib="negro"
     s.normalize()
     bend = Vector(bend) if bend is not None else Vector((0, 0, 0))
     b = Vector(base)
+    n = 3
+    verts, uvs, faces = [], [], []
+    for k in range(n + 1):
+        t = k / n
+        c = b + d * length * t + bend * (t * t)
+        w = width * 0.5 * (0.35 + 0.65 * math.sin(math.pi * min(1.0, t * 0.6 + 0.12)) ** 0.6) * (1 - 0.75 * t ** 4)
+        verts += [tuple(c + s * w), tuple(c - s * w)]
+        uvs += [(0.0, t), (1.0, t)]
+    for k in range(n):
+        a = 2 * k
+        faces.append((a, a + 1, a + 3, a + 2))
+    spec = "pl:" + "|".join(f"{t:.2f}~{m}" for t, m in bands) + ("|rib~" + rib if rib else "")
+    p.mesh(verts, faces, spec, thick, uvs=uvs)
 
-    def spine(t):
-        return b + d * length * t + bend * (t * t)
 
-    def half_w(t):
-        # angosta en la base, ancha a 2/3, punta redondeada
-        return width * 0.5 * (0.25 + 0.75 * math.sin(math.pi * min(1.0, t * 0.62 + 0.08)) ** 0.7) * (1 - t ** 6)
-
-    t0 = 0.0
-    for t1, material in bands:
-        verts, faces = [], []
-        n = max(1, segs)
-        for k in range(n + 1):
-            t = t0 + (t1 - t0) * k / n
-            c = spine(t)
-            w = half_w(t)
-            verts += [tuple(c + s * w), tuple(c - s * w)]
-        for k in range(n):
-            a = 2 * k
-            faces.append((a, a + 1, a + 3, a + 2))
-        p.mesh(verts, faces, material, thick)
-        t0 = t1
-    if rib:
-        nrm = d.cross(s).normalized()
-        verts = []
-        for k in range(4):
-            t = 0.02 + 0.8 * k / 3
-            c = spine(t) + nrm * (thick * 0.9)
-            w = width * 0.035
-            verts += [tuple(c + s * w), tuple(c - s * w)]
-        p.mesh(verts, [(0, 1, 3, 2), (2, 3, 5, 4), (4, 5, 7, 6)], rib, 0.01)
+def band(p, z, R, h, material, n=24, a0=-math.pi, a1=math.pi, center=(0, 0)):
+    """Banda cilíndrica (para mosaicos pintados): u alrededor, v de abajo arriba."""
+    verts, uvs, faces = [], [], []
+    for i in range(n + 1):
+        a = a0 + (a1 - a0) * i / n
+        x, y = center[0] + math.sin(a) * R, center[1] - math.cos(a) * R
+        verts += [(x, y, z - h / 2), (x, y, z + h / 2)]
+        uvs += [(i / n, 0.0), (i / n, 1.0)]
+    for i in range(n):
+        a = 2 * i
+        faces.append((a, a + 2, a + 3, a + 1))
+    return p.mesh(verts, faces, material, 0.02, uvs=uvs)
 
 
 def ring_tiles(p, center, radius, z, n, size, mats, a0=-math.pi, a1=math.pi, depth=0.03, tilt=0.0):
-    """Mosaico: piezas pequeñas alrededor de un anillo (frente = -Y)."""
-    for i in range(n):
-        a = a0 + (a1 - a0) * (i + 0.5) / n
-        pos = Vector((center.x + math.sin(a) * radius, center.y - math.cos(a) * radius, z))
-        p.box(tuple(pos), (size[0], depth, size[1]), mats[i % len(mats)], rot=(tilt, 0, -a))
+    """Mosaico: antes eran piezas sueltas; ahora es una banda con el mosaico pintado (mucho más ligera)."""
+    band(p, z, radius + depth * 0.5, size[1] * 1.15, f"mo:{n}|" + ",".join(mats), a0=a0, a1=a1,
+         center=(center.x, center.y))
 
 
 @piece("Tocado_Penacho", "HatAttachment", "Penacho imperial: abanico de quetzal, cotinga azul y rosa, banda de oro y turquesa")
@@ -275,10 +271,10 @@ def penacho(p):
     # abanico detrás de la cabeza, inclinado hacia atrás
     center = Vector((0, 0.28, z + 0.1))
     rows = [  # (largo, ancho, cantidad, bandas, vena)
-        (2.35, 0.24, 25, [(0.55, "quetzal_osc"), (0.85, "quetzal"), (0.97, "quetzal_claro"), (1.0, "azul")], "quetzal_osc"),
-        (1.55, 0.22, 21, [(0.6, "oro_osc"), (0.92, "oro"), (1.0, "blanco")], "cafe_osc"),
-        (1.05, 0.2, 19, [(0.5, "azul_osc"), (0.9, "azul"), (1.0, "turquesa")], "azul_osc"),
-        (0.65, 0.18, 17, [(0.6, "rosa_osc"), (1.0, "rosa")], None),
+        (2.35, 0.26, 21, [(0.55, "quetzal_osc"), (0.85, "quetzal"), (0.97, "quetzal_claro"), (1.0, "azul")], "quetzal_osc"),
+        (1.55, 0.24, 17, [(0.6, "oro_osc"), (0.92, "oro"), (1.0, "blanco")], "cafe_osc"),
+        (1.05, 0.22, 15, [(0.5, "azul_osc"), (0.9, "azul"), (1.0, "turquesa")], "azul_osc"),
+        (0.65, 0.2, 13, [(0.6, "rosa_osc"), (1.0, "rosa")], None),
     ]
     rnd = random.Random(11)
     for k, (length, width, n, bands, rib) in enumerate(rows):
@@ -291,8 +287,8 @@ def penacho(p):
             bend = Vector((math.sin(a) * 0.12, 0.25, -0.1)) * L * 0.3
             feather2(p, base, d, L, width, bands, side=side, bend=bend, rib=rib)
     # botones de oro sobre las bases de la segunda fila
-    for i in range(15):
-        a = math.radians(-75 + i * 150 / 14)
+    for i in range(9):
+        a = math.radians(-75 + i * 150 / 8)
         pos = center + Vector((math.sin(a) * 0.62, -0.12, math.cos(a) * 0.38 + 0.05))
         p.sphere(tuple(pos), (0.05, 0.03, 0.05), "oro", seg=8, rings=5)
 
@@ -312,13 +308,8 @@ def diadema(p):
     y = -(R + 0.03)
     top = z + 0.72
     p.mesh([(-0.32, y, z - 0.15), (0.32, y, z - 0.15), (0, y - 0.06, top)], [(0, 1, 2)], "turquesa_osc", 0.06)
-    for row in range(6):  # mosaico dentro del pico
-        zz = z - 0.08 + row * 0.12
-        half = 0.3 * (1 - (zz - (z - 0.15)) / (top - (z - 0.15))) - 0.05
-        k = max(1, int(half * 2 / 0.09))
-        for j in range(k):
-            x = -half + (j + 0.5) * (2 * half / k)
-            p.box((x, y - 0.06 - row * 0.008, zz), (0.07, 0.02, 0.08), ["turquesa", "jade_claro", "turquesa_claro"][(j + row) % 3])
+    p.mesh([(-0.27, y - 0.065, z - 0.1), (0.27, y - 0.065, z - 0.1), (0, y - 0.1, top - 0.1)], [(0, 1, 2)],
+           "mo:7|turquesa,jade_claro,turquesa_claro", 0.01, uvs=[(0, 0), (1, 0), (0.5, 1)])
     for sx in (-1, 1):  # orillas de oro del pico
         a = Vector((sx * 0.32, y - 0.05, z - 0.15))
         b = Vector((0, y - 0.1, top))
@@ -411,12 +402,12 @@ def neck_path(theta, drop, front_y=-0.53):
 
 @piece("Collar_Jade", "NeckAttachment", "Collar imperial: dos hilos de cuentas de jade y oro con pectoral de oro y cascabeles")
 def collar_jade(p):
-    n = 34
+    n = 22
     for i in range(n):  # hilo corto de oro
         th = -math.pi + 2 * math.pi * (i + 0.5) / n
         q = neck_path(th, 0.18, -0.535)
         p.sphere(tuple(q), (0.045, 0.045, 0.045), "oro", seg=8, rings=5)
-    n = 40
+    n = 28
     for i in range(n):  # hilo largo de jade con separadores de oro
         th = -math.pi + 2 * math.pi * (i + 0.5) / n
         q = neck_path(th, 0.55, -0.545)
@@ -694,25 +685,7 @@ def helmet_base(p, main, cut_front):
 def casco_aguila(p):
     zc = HEAD_C.z
     R = HEAD_R + 0.12
-    helmet_base(p, "cafe_osc", 0.3)
-    # escamas de plumas cubriendo el casco (de arriba hacia abajo, la de abajo encima)
-    rnd = random.Random(21)
-    for ring, el in enumerate([1.25, 1.0, 0.75, 0.5, 0.25, 0.0]):
-        n = max(6, int(20 * math.cos(el) + 4))
-        for i in range(n):
-            az = (i + 0.5 * (ring % 2)) / n * math.tau - math.pi
-            if abs(az) < 0.75 and el < 0.55:
-                continue  # hueco de la cara
-            if el < -0.1 and abs(az) < 1.3:
-                continue
-            q = on_sphere(HEAD_C, R + 0.085 + 0.01 * ring, az, el)
-            nrm = (q - HEAD_C).normalized()
-            down = Vector((0, 0, -1))
-            d = (down - nrm * down.dot(nrm)).normalized() if el < 1.4 else Vector((0, 1, 0))
-            side = nrm.cross(d).normalized()
-            last = "blanco" if ring >= 4 else ("cafe" if ring % 2 else "cafe_osc")
-            feather2(p, q, d, 0.36 * rnd.uniform(0.9, 1.1), 0.2, [(0.7, "cafe_osc" if ring % 2 else "cafe"), (1.0, last)],
-                     side=side, bend=nrm * 0.05, rib=None, segs=1, thick=0.015)
+    helmet_base(p, "sc:cafe_osc,cafe,blanco", 0.3)
     # borde liso alrededor de la cara
     for i in range(17):
         a = math.radians(-80 + i * 10)
@@ -752,29 +725,7 @@ def casco_aguila(p):
 def casco_jaguar(p):
     zc = HEAD_C.z
     R = HEAD_R + 0.12
-    helmet_base(p, "jaguar", 0.28)
-    # rosetas (anillo de manchas con centro más oscuro)
-    rnd = random.Random(7)
-    placed = []
-    for _ in range(400):
-        if len(placed) >= 34:
-            break
-        az = rnd.uniform(-math.pi, math.pi)
-        el = rnd.uniform(-0.4, 1.35)
-        if (abs(az) < 0.85 and el < 0.6) or (el < 0 and abs(az) < 1.4):
-            continue
-        q = on_sphere(HEAD_C, R + 0.095, az, el)
-        if any((q - o).length < 0.26 for o in placed):
-            continue
-        placed.append(q)
-        nrm = (q - HEAD_C).normalized()
-        rot = Vector((0, 0, 1)).rotation_difference(nrm).to_euler()
-        p.cyl(tuple(q - nrm * 0.01), 0.075, 0.02, "jaguar_osc", verts=8, rot=rot)
-        for k in range(5):  # manchas del anillo
-            ang = k / 5 * math.tau + rnd.uniform(0, 0.5)
-            off = Vector((math.cos(ang) * 0.1, math.sin(ang) * 0.1, 0))
-            off.rotate(Vector((0, 0, 1)).rotation_difference(nrm))
-            p.cyl(tuple(q + off), 0.035, 0.022, "jaguar_mancha", verts=6, rot=rot)
+    helmet_base(p, "pj:jaguar", 0.28)
     # orejas con interior rosado
     for sx in (-1, 1):
         e = on_sphere(HEAD_C, R, sx * 0.55, 1.05)
@@ -966,7 +917,7 @@ def codice(p):
 
 @piece("Collar_Oro", "NeckAttachment", "Collar de Élite: cuentas de oro y púrpura con medallón de oro y amatista")
 def collar_oro(p):
-    n = 36
+    n = 26
     for i in range(n):
         th = -math.pi + 2 * math.pi * (i + 0.5) / n
         q = neck_path(th, 0.42, -0.54)
@@ -1003,55 +954,375 @@ def cuerda_der(p):
 
 
 # ------------------------------------------------------------------ unir, texturizar y exportar
-TEX = 256  # textura por pieza: arriba la parte pintada (224 px), abajo la paleta (32 px)
-PAINT_H = 224
+TEX = 512  # una textura por pieza (color + normal + metal/rugosidad), 512 x 512
+PAINT_H = 384  # alto de la parte pintada a mano (capas); el resto se reparte en casillas de 64 px
+
+STYLE = {}
+for _n in ("oro", "oro_osc"):
+    STYLE[_n] = "metal"
+for _n in ("jade", "jade_claro", "turquesa", "turquesa_osc", "turquesa_claro", "obsidiana", "obsidiana_brillo"):
+    STYLE[_n] = "piedra"
+for _n in ("concha", "concha_osc", "colmillo"):
+    STYLE[_n] = "concha"
+for _n in ("madera", "madera_clara", "madera_osc"):
+    STYLE[_n] = "madera"
+for _n in ("cordel", "cordel_osc"):
+    STYLE[_n] = "cuerda"
+for _n in ("rojo", "blanco", "crema", "algodon", "negro", "purpura", "azul", "azul_osc", "ocre_rojo", "quetzal",
+           "quetzal_osc", "quetzal_claro", "rosa", "rosa_osc"):
+    STYLE[_n] = "tela"
+for _n in ("jaguar", "jaguar_osc", "jaguar_mancha", "cafe", "cafe_osc"):
+    STYLE[_n] = "pelo_corto"
+for _n in ("barro", "barro_osc"):
+    STYLE[_n] = "barro"
+
+
+def _np():
+    import numpy as np
+    return np
+
+
+def noise(h, w, cell, seed, octaves=3):
+    """Ruido suave 0..1 (valor interpolado), repetible por semilla."""
+    np = _np()
+    from PIL import Image
+    rng = np.random.default_rng(seed)
+    out = np.zeros((h, w), dtype=np.float32)
+    amp, tot = 1.0, 0.0
+    for o in range(octaves):
+        c = max(2, cell // (2 ** o))
+        g = rng.random((h // c + 2, w // c + 2)).astype(np.float32)
+        im = Image.fromarray((g * 255).astype(np.uint8)).resize((w + 2 * c, h + 2 * c), Image.BILINEAR)
+        out += amp * (np.asarray(im, dtype=np.float32)[c:c + h, c:c + w] / 255.0)
+        tot += amp
+        amp *= 0.5
+    return out / tot
+
+
+def shade(base, f):
+    """Aclara (f > 0) u oscurece (f < 0) un color."""
+    np = _np()
+    b = np.array(base, dtype=np.float32)
+    f = f[..., None]
+    return np.where(f > 0, b + (1 - b) * f, b * (1 + f))
+
+
+def paint_style(style, color, h, w, seed):
+    """Devuelve (color HxWx3, altura HxW, metal HxW, rugosidad HxW)."""
+    np = _np()
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    n1 = noise(h, w, 16, seed)
+    n2 = noise(h, w, 4, seed + 1, 2)
+    metal = np.zeros((h, w), np.float32)
+    rough = np.full((h, w), 0.7, np.float32)
+    if style == "metal":  # oro martillado con brillos
+        dents = noise(h, w, 8, seed + 2, 1)
+        col = shade(color, (n1 - 0.5) * 0.35 + (dents - 0.5) * 0.25)
+        height = dents * 0.6 + n2 * 0.2
+        metal[:] = 1.0
+        rough = 0.28 + n2 * 0.15
+    elif style == "piedra":  # piedra pulida con vetas
+        veins = np.abs(np.sin((xx * 0.12 + yy * 0.05 + n1 * 9.0)))
+        col = shade(color, (n1 - 0.5) * 0.3 + (veins < 0.12) * 0.22 - (n2 - 0.5) * 0.1)
+        height = n2 * 0.15
+        rough = 0.22 + n2 * 0.1
+    elif style == "concha":  # nácar con líneas de crecimiento
+        rings = np.sin(yy * 0.6 + n1 * 6.0)
+        col = shade(color, rings * 0.06 + (n2 - 0.5) * 0.08)
+        height = rings * 0.1
+        rough = np.full((h, w), 0.35, np.float32)
+    elif style == "madera":  # vetas a lo largo
+        grain = np.sin(xx * 0.9 + n1 * 14.0) * 0.5 + 0.5
+        col = shade(color, (grain - 0.5) * 0.3 + (n2 - 0.5) * 0.1)
+        height = grain * 0.35
+        rough = np.full((h, w), 0.75, np.float32)
+    elif style == "cuerda":  # cordel torcido
+        twist = np.sin((xx + yy) * 0.8) * 0.5 + 0.5
+        col = shade(color, (twist - 0.5) * 0.4 + (n2 - 0.5) * 0.1)
+        height = twist
+        rough = np.full((h, w), 0.9, np.float32)
+    elif style == "tela":  # tejido de algodón
+        weave = ((np.floor(xx / 2) + np.floor(yy / 2)) % 2) * 0.5 + np.sin(xx * 1.6) * 0.25
+        col = shade(color, (weave - 0.4) * 0.12 + (n1 - 0.5) * 0.12)
+        height = weave * 0.3
+        rough = np.full((h, w), 0.88, np.float32)
+    elif style == "pelo_corto":  # piel con pelo
+        strands = noise(h, w, 2, seed + 3, 1)
+        col = shade(color, (strands - 0.5) * 0.3 + (n1 - 0.5) * 0.15)
+        height = strands * 0.4
+        rough = np.full((h, w), 0.85, np.float32)
+    elif style == "barro":
+        col = shade(color, (n1 - 0.5) * 0.25 + (n2 > 0.8) * 0.12)
+        height = n2 * 0.3
+        rough = np.full((h, w), 0.9, np.float32)
+    else:
+        col = shade(color, (n1 - 0.5) * 0.12)
+        height = n2 * 0.08
+        rough = np.full((h, w), 0.55, np.float32)
+    return col, height, metal, rough
+
+
+def paint_feather(spec, h, w, seed):
+    """Pluma: u = a lo ancho, v = a lo largo (fila de abajo = base). Bandas de color con mezcla suave,
+    barbas en diagonal, vena al centro y orillas oscuras."""
+    np = _np()
+    parts = spec[3:].split("|")
+    bands, rib = [], None
+    for prt in parts:
+        t, m = prt.split("~")
+        if t == "rib":
+            rib = m
+        else:
+            bands.append((float(t), m))
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    v = 1 - (yy + 0.5) / h  # 0 = base
+    u = (xx + 0.5) / w
+    col = np.zeros((h, w, 3), np.float32)
+    t0 = 0.0
+    prev = None
+    for t1, m in bands:
+        c = np.array(PAL[m], np.float32)
+        sel = (v >= t0) & (v <= t1 + 1e-6)
+        col[sel] = c
+        if prev is not None:  # mezcla suave en la unión
+            mix = np.clip((v - t0) / 0.06, 0, 1)[..., None]
+            blend = prev * (1 - mix) + c * mix
+            near = sel & (v < t0 + 0.06)
+            col[near] = blend[near]
+        prev = c
+        t0 = t1
+    side = np.abs(u - 0.5) * 2
+    barbs = np.sin((v * 40 - side * 7) * math.pi) * 0.5 + 0.5
+    n = noise(h, w, 4, seed, 2)
+    col = col * (1 - 0.18 * barbs[..., None]) * (1 - 0.25 * side[..., None] ** 3) * (0.92 + 0.16 * n[..., None])
+    if rib:
+        rc = np.array(PAL[rib], np.float32)
+        r = (side < 0.08) & (v < 0.9)
+        col[r] = rc
+    height = barbs * 0.5 + (side < 0.08) * 0.6
+    rough = np.full((h, w), 0.6, np.float32)
+    return col, height, np.zeros((h, w), np.float32), rough
+
+
+def paint_mosaic(spec, h, w, seed):
+    """Mosaico de turquesa: n piezas a lo largo, 2 filas, con junta oscura y piedras de tono variado."""
+    np = _np()
+    head, cols = spec[3:].split("|")
+    n = max(4, int(head))
+    names = cols.split(",")
+    rng = np.random.default_rng(seed)
+    col = np.zeros((h, w, 3), np.float32)
+    height = np.zeros((h, w), np.float32)
+    rows = 2
+    tw, th = w / n, h / rows
+    k = 0
+    for r in range(rows):
+        off = (tw / 2) * (r % 2)
+        for i in range(-1, n + 1):
+            x0, x1 = int(i * tw + off), int((i + 1) * tw + off)
+            y0, y1 = int(r * th), int((r + 1) * th)
+            c = np.array(PAL[names[(i + r) % len(names)]], np.float32) * rng.uniform(0.85, 1.12)
+            xa, xb = max(0, x0 + 1), min(w, x1 - 1)
+            ya, yb = max(0, y0 + 1), min(h, y1 - 1)
+            if xa < xb and ya < yb:
+                col[ya:yb, xa:xb] = np.clip(c, 0, 1)
+                height[ya:yb, xa:xb] = 1.0
+            k += 1
+    n2 = noise(h, w, 4, seed + 5, 2)
+    col = col * (0.9 + 0.2 * n2[..., None])
+    col[height == 0] = (0.08, 0.06, 0.04)
+    rough = np.where(height > 0, 0.25, 0.9).astype(np.float32)
+    return col, height, np.zeros((h, w), np.float32), rough
+
+
+def paint_scales(spec, h, w, seed):
+    """Plumaje en escamas (casco de águila): filas de plumas redondeadas que se enciman, más claras abajo.
+    u alrededor de la cabeza, v de abajo (0) a arriba (1)."""
+    np = _np()
+    names = spec[3:].split(",")
+    cs = [np.array(PAL[m], np.float32) for m in names]
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    rows = 9
+    rh = h / rows
+    col = np.zeros((h, w, 3), np.float32)
+    height = np.zeros((h, w), np.float32)
+    for r in range(rows + 1):
+        per = 26
+        cw = w / per
+        off = (cw / 2) * (r % 2)
+        cy = r * rh  # borde de abajo de la fila (la pluma cuelga hacia abajo)
+        lx = ((xx - off) % cw) / cw - 0.5
+        ly = (yy - (cy - rh * 1.25)) / (rh * 1.25)
+        inside = (ly >= 0) & (ly <= 1) & ((lx * 2) ** 2 + (ly - 0.55) ** 2 * 1.6 < 0.95)
+        v = 1 - r / rows  # 0 abajo
+        c = cs[0] if v > 0.6 else (cs[1] if v > 0.25 else cs[2])
+        tip = np.clip((ly - 0.6) / 0.4, 0, 1)
+        shade_ = (1 - 0.3 * np.abs(lx) * 2)[..., None] * (1 - 0.25 * tip[..., None])
+        tipc = cs[min(2, len(cs) - 1)] if v > 0.25 else cs[0]
+        cc = c * (1 - tip[..., None] * 0.6) + tipc * tip[..., None] * 0.6
+        col = np.where(inside[..., None], cc * shade_, col)
+        height = np.where(inside, 0.4 + 0.6 * (1 - np.abs(lx) * 2) * (1 - ly * 0.5), height)
+    barbs = np.sin((xx * 0.7 + yy * 0.25)) * 0.5 + 0.5
+    col = col * (0.9 + 0.12 * barbs[..., None])
+    rough = np.full((h, w), 0.65, np.float32)
+    return col, height, np.zeros((h, w), np.float32), rough
+
+
+def paint_jaguar(spec, h, w, seed):
+    """Piel de jaguar: fondo dorado con pelo, rosetas (anillo de manchas con centro más oscuro), vientre claro abajo."""
+    np = _np()
+    rng = np.random.default_rng(seed)
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    base = np.array(PAL["jaguar"], np.float32)
+    col = shade(base, (noise(h, w, 2, seed, 1) - 0.5) * 0.25 + (noise(h, w, 24, seed + 1) - 0.5) * 0.2)
+    v = 1 - yy / h
+    belly = np.clip((0.18 - v) / 0.18, 0, 1)
+    col = col * (1 - belly[..., None]) + np.array(PAL["crema"], np.float32) * belly[..., None]
+    height = noise(h, w, 2, seed + 2, 1) * 0.3
+    spot = np.array(PAL["jaguar_mancha"], np.float32)
+    inner = np.array(PAL["jaguar_osc"], np.float32)
+    pts = []
+    for _ in range(600):
+        if len(pts) >= 70:
+            break
+        x, y = rng.uniform(0, w), rng.uniform(0, h * 0.82)
+        if all((x - a) ** 2 + (y - b) ** 2 > 34 ** 2 for a, b in pts):
+            pts.append((x, y))
+    for x, y in pts:
+        R = rng.uniform(11, 16)
+        for dx in (-w, 0, w):  # repetir en la costura
+            d2 = (xx - x - dx) ** 2 + (yy - y) ** 2
+            col = np.where((d2 < (R * 0.7) ** 2)[..., None], col * 0.6 + inner * 0.4, col)
+            for k in range(5):
+                a = k / 5 * math.tau + rng.uniform(0, 0.6)
+                sx, sy = x + dx + math.cos(a) * R, y + math.sin(a) * R
+                ds = (xx - sx) ** 2 + (yy - sy) ** 2
+                col = np.where((ds < rng.uniform(16, 30))[..., None], spot, col)
+    rough = np.full((h, w), 0.85, np.float32)
+    return col, height, np.zeros((h, w), np.float32), rough
+
+
+def region_painter(name, h, w, seed):
+    if name.startswith("pl:"):
+        return paint_feather(name, h, w, seed)
+    if name.startswith("mo:"):
+        return paint_mosaic(name, h, w, seed)
+    if name.startswith("sc:"):
+        return paint_scales(name, h, w, seed)
+    if name.startswith("pj:"):
+        return paint_jaguar(name, h, w, seed)
+    return paint_style(STYLE.get(name, "liso"), PAL[name], h, w, seed)
+
+
+def region_size(name):
+    if name.startswith("mo:"):
+        return TEX, 64
+    if name.startswith("sc:") or name.startswith("pj:"):
+        return TEX, 256
+    return 64, 64
 
 
 def make_texture(obj, name, painter):
-    """Una sola textura por pieza: colores lisos en casillas de 8 px y, si hay, la parte pintada (capas)."""
+    """Textura de la pieza: parte pintada (capas) + una casilla por material (franjas anchas para mosaico y
+    cascos). Devuelve las imágenes de color, normal y metal/rugosidad."""
     import numpy as np
     mats = [s.material for s in obj.material_slots]
-    im = np.zeros((TEX, TEX, 3), dtype=np.float32)  # fila 0 = arriba
+    col = np.zeros((TEX, TEX, 3), np.float32)
+    hgt = np.zeros((TEX, TEX), np.float32)
+    met = np.zeros((TEX, TEX), np.float32)
+    rgh = np.full((TEX, TEX), 0.8, np.float32)
+    y_free = 0
     if painter:
-        im[:PAINT_H] = painter(PAINT_H, TEX)
-    else:
-        im[:PAINT_H] = PAL["crema"]
-    cells = {}
-    k = 0
+        col[:PAINT_H] = painter(PAINT_H, TEX)
+        hgt[:PAINT_H] = noise(PAINT_H, TEX, 2, 9, 1) * 0.25  # tejido
+        rgh[:PAINT_H] = 0.9
+        y_free = PAINT_H
+    names = []
     for m in mats:
-        if m.name in cells or m.name == "pintado":
-            continue
-        cx, cy = k % 32, k // 32
-        im[PAINT_H + cy * 8:PAINT_H + cy * 8 + 8, cx * 8:cx * 8 + 8] = PAL[m.name]
-        cells[m.name] = ((cx * 8 + 4) / TEX, 1 - (PAINT_H + cy * 8 + 4) / TEX)
-        k += 1
+        if m.name not in names and m.name != "pintado":
+            names.append(m.name)
+    names.sort(key=lambda n: -region_size(n)[1])
+    regions = {}
+    x, y, row_h = 0, y_free, 0
+    for i, nm in enumerate(names):
+        w, h = region_size(nm)
+        if x + w > TEX:
+            x, y, row_h = 0, y + row_h, 0
+        if y + h > TEX:
+            raise RuntimeError(f"{name}: no caben las texturas ({len(names)} materiales)")
+        c, hh, mm, rr = region_painter(nm, h, w, seed=zlib.crc32(nm.encode()) % 10000 + i)
+        col[y:y + h, x:x + w] = np.clip(c, 0, 1)
+        hgt[y:y + h, x:x + w] = hh
+        met[y:y + h, x:x + w] = mm
+        rgh[y:y + h, x:x + w] = rr
+        regions[nm] = (x, y, w, h)
+        x += w
+        row_h = max(row_h, h)
     uvl = obj.data.uv_layers.get("UVMap") or obj.data.uv_layers.new(name="UVMap")
     for poly in obj.data.polygons:
         mname = mats[poly.material_index].name
         for li in poly.loop_indices:
+            u, v = uvl.data[li].uv
             if mname == "pintado":
-                u, v = uvl.data[li].uv
                 uvl.data[li].uv = (u, (TEX - PAINT_H) / TEX + v * PAINT_H / TEX)
-            else:
-                uvl.data[li].uv = cells[mname]
-    img = bpy.data.images.new(f"{name}_tex", TEX, TEX, alpha=False)
-    rgba = np.concatenate([im[::-1], np.ones((TEX, TEX, 1), dtype=np.float32)], 2)
-    img.pixels = rgba.ravel()
-    return img
+                continue
+            rx, ry, rw, rh = regions[mname]
+            u = min(1.0, max(0.0, u))
+            v = min(1.0, max(0.0, v))
+            px = rx + 1 + u * (rw - 2)
+            py = ry + 1 + (1 - v) * (rh - 2)
+            uvl.data[li].uv = (px / TEX, 1 - py / TEX)
+    # normal desde la altura (fuerza moderada)
+    gx = (np.roll(hgt, -1, 1) - np.roll(hgt, 1, 1)) * 1.5
+    gy = (np.roll(hgt, -1, 0) - np.roll(hgt, 1, 0)) * 1.5
+    nrm = np.dstack([-gx, gy, np.ones_like(hgt)])
+    nrm /= np.linalg.norm(nrm, axis=2, keepdims=True)
+    nrm = nrm * 0.5 + 0.5
+
+    def to_img(arr, suffix, noncolor):
+        img = bpy.data.images.new(f"{name}_{suffix}", TEX, TEX, alpha=False)
+        if noncolor:
+            img.colorspace_settings.name = "Non-Color"
+        if arr.ndim == 2:
+            arr = np.dstack([arr, arr, arr])
+        rgba = np.concatenate([arr[::-1], np.ones((TEX, TEX, 1), np.float32)], 2)
+        img.pixels = rgba.astype(np.float32).ravel()
+        img.pack()
+        return img
+
+    return {"color": to_img(col, "color", False), "normal": to_img(nrm, "normal", True),
+            "metal": to_img(met, "metal", True), "rough": to_img(rgh, "rough", True)}
 
 
-def final_material(obj, img, name):
+def final_material(obj, imgs, name):
     m = bpy.data.materials.new(f"{name}_Mat")
     m.use_nodes = True
     nt = m.node_tree
     b = nt.nodes["Principled BSDF"]
-    t = nt.nodes.new("ShaderNodeTexImage")
-    t.image = img
-    t.interpolation = "Closest"
-    nt.links.new(t.outputs["Color"], b.inputs["Base Color"])
-    b.inputs["Roughness"].default_value = 0.8
+
+    def tex(img):
+        t = nt.nodes.new("ShaderNodeTexImage")
+        t.image = img
+        t.interpolation = "Linear"
+        return t
+
+    nt.links.new(tex(imgs["color"]).outputs["Color"], b.inputs["Base Color"])
+    nt.links.new(tex(imgs["metal"]).outputs["Color"], b.inputs["Metallic"])
+    nt.links.new(tex(imgs["rough"]).outputs["Color"], b.inputs["Roughness"])
+    nm = nt.nodes.new("ShaderNodeNormalMap")
+    nt.links.new(tex(imgs["normal"]).outputs["Color"], nm.inputs["Color"])
+    nt.links.new(nm.outputs["Normal"], b.inputs["Normal"])
     obj.data.materials.clear()
     obj.data.materials.append(m)
+
+
+def save_maps(imgs, name, folder):
+    """Copias en PNG por si Studio no toma los mapas del .glb (para armar el SurfaceAppearance a mano)."""
+    os.makedirs(folder, exist_ok=True)
+    for k, img in imgs.items():
+        img.filepath_raw = os.path.join(folder, f"{name}_{k}.png")
+        img.file_format = "PNG"
+        img.save()
 
 
 def tris(obj):
@@ -1093,8 +1364,9 @@ def build_all():
         p = Piece(name, attach, desc)
         fn(p)
         o = join(p.objs, name)
-        img = make_texture(o, name, p.painter)
-        final_material(o, img, name)
+        imgs = make_texture(o, name, p.painter)
+        final_material(o, imgs, name)
+        save_maps(imgs, name, os.path.join(OUT, "mapas"))
         center = o.matrix_world.translation.copy()
         ap = ATTACH[attach]
         info[name] = {

@@ -14,7 +14,7 @@ bpy.ops.wm.open_mainfile(filepath=os.path.join(ACC, "accesorios.blend"))
 sc = bpy.context.scene
 sc.render.engine = "CYCLES"
 sc.cycles.device = "CPU"
-sc.cycles.samples = 24
+sc.cycles.samples = 32
 sc.render.resolution_x, sc.render.resolution_y = 3200, 1150
 sc.view_settings.view_transform = "Standard"
 
