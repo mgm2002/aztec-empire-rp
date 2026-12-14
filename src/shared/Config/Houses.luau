@@ -51,6 +51,15 @@ return {
 	-- Max 13-dic: al dejar una casa comprada se devuelve esta parte de lo que se
 	-- pagó por ella (la renta no se devuelve; morir o salir del juego no devuelve nada).
 	LeaveRefund = 0.5,
+
+	-- Max 13-dic: las casas sin dueño quedan sin muebles; aparecen al comprarla o
+	-- rentarla y se guardan otra vez al dejarla. Carpetas de cada casa que se
+	-- guardan en ServerStorage.MueblesCasasLibres mientras está libre.
+	EmptyWhenFree = true,
+	FurnitureFolders = { "Mobiliario" },
+	-- Segundos tras arrancar antes de vaciar las libres (que SistemaMuebles y los
+	-- demás scripts del lugar terminen de preparar los muebles).
+	EmptyDelay = 5,
 	RentPeriod = 600,
 	RentGrace = 60, -- segundos para juntar la renta antes de perder la casa
 

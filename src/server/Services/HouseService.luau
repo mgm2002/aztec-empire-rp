@@ -28,6 +28,7 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local ServerStorage = game:GetService("ServerStorage")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -297,7 +298,59 @@ local function clearDynamic(house: Model)
 	end
 end
 
+---------------------------------------------------------------- muebles de casas libres
+
+-- Se mueven (no se copian) para que conserven sus avisos [E] y conexiones.
+local furnitureStore: Folder? = nil
+local emptyingReady = false
+
+local function store(): Folder
+	local folder = furnitureStore
+	if not folder then
+		local made = ServerStorage:FindFirstChild("MueblesCasasLibres")
+		if not (made and made:IsA("Folder")) then
+			made = Instance.new("Folder")
+			made.Name = "MueblesCasasLibres"
+			made.Parent = ServerStorage
+		end
+		folder = made :: Folder
+		furnitureStore = folder
+	end
+	return folder :: Folder
+end
+
+local function stashFurniture(house: Model)
+	if not (Houses.EmptyWhenFree and emptyingReady) then
+		return
+	end
+	local id = tostring(house:GetAttribute("CasaId"))
+	local holder: Instance? = store():FindFirstChild(id)
+	for _, name in Houses.FurnitureFolders do
+		local folder = house:FindFirstChild(name)
+		if folder then
+			if not holder then
+				local made = Instance.new("Folder")
+				made.Name = id
+				made.Parent = store()
+				holder = made
+			end
+			folder.Parent = holder
+		end
+	end
+end
+
+local function restoreFurniture(house: Model)
+	local holder = furnitureStore and furnitureStore:FindFirstChild(tostring(house:GetAttribute("CasaId")))
+	if holder then
+		for _, folder in holder:GetChildren() do
+			folder.Parent = house
+		end
+		holder:Destroy()
+	end
+end
+
 local function occupy(house: Model, player: Player, mode: string, titular: Player?)
+	restoreFurniture(house)
 	clearDynamic(house)
 	set(house, "OwnerUserId", player.UserId)
 	set(house, "OwnerName", player.DisplayName)
@@ -315,6 +368,7 @@ end
 local function free(house: Model)
 	clearDynamic(house)
 	updateSign(house)
+	stashFurniture(house)
 end
 
 -- El que vive ahí la deja (se fue, murió, la dejó o no pagó).
@@ -1015,6 +1069,21 @@ function HouseService.Start()
 		count += 1
 	end
 	print(`[Casas] {count} casas listas`)
+
+	-- Vaciar las casas libres un momento después de arrancar.
+	if Houses.EmptyWhenFree then
+		task.delay(Houses.EmptyDelay, function()
+			emptyingReady = true
+			local emptied = 0
+			for _, house in housesById do
+				if not HouseRules.Owner(house) then
+					stashFurniture(house)
+					emptied += 1
+				end
+			end
+			print(`[Casas] {emptied} casas libres sin muebles (aparecen al ocuparlas)`)
+		end)
+	end
 
 	Players.PlayerAdded:Connect(onPlayerAdded)
 	for _, player in Players:GetPlayers() do
