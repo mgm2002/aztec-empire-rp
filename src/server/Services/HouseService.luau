@@ -344,44 +344,95 @@ local function isLight(item: Instance): boolean
 	return false
 end
 
+-- Alguien está usando el mueble: sentado en su Seat (lo paramos) o en una
+-- pose de SistemaMuebles cerca de él (ese no se mueve; se reintenta luego).
+local function inUse(item: Instance): boolean
+	local seats: { Instance } = item:GetDescendants()
+	table.insert(seats, item)
+	for _, d in seats do
+		if d:IsA("Seat") and d.Occupant then
+			d.Occupant.Sit = false
+		end
+	end
+	local center: Vector3, size: Vector3
+	if item:IsA("Model") then
+		local cf, s = item:GetBoundingBox()
+		center, size = cf.Position, s
+	elseif item:IsA("BasePart") then
+		center, size = item.Position, item.Size
+	else
+		return false
+	end
+	local reach = size.Magnitude / 2 + 4
+	for _, player in Players:GetPlayers() do
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if character and root and root:IsA("BasePart") and character:GetAttribute("PoseMueble") ~= nil then
+			if (root.Position - center).Magnitude <= reach then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+local retryPending: { [Model]: boolean } = {}
+
 -- Guarda los muebles de la casa libre, menos luces y 1 de cada básico.
 local function stashFurniture(house: Model): number
 	if not (Houses.EmptyWhenFree and emptyingReady) then
 		return 0
 	end
-	local moved = 0
+	local moved, busy = 0, false
 	local id = tostring(house:GetAttribute("CasaId"))
-	local holder = store():FindFirstChild(id)
-	if not holder then
-		local made = Instance.new("Folder")
-		made.Name = id
-		made.Parent = store()
-		holder = made
-	end
+	local holder: Instance? = store():FindFirstChild(id)
 	local kept: { [string]: boolean } = {}
 	for _, name in Houses.FurnitureFolders do
 		local folder = house:FindFirstChild(name)
 		if not folder then
 			continue
 		end
-		local box = (holder :: Instance):FindFirstChild(name)
-		if not box then
-			local made = Instance.new("Folder")
-			made.Name = name
-			made.Parent = holder
-			box = made
-		end
 		for _, item in folder:GetChildren() do
+			-- Primero los básicos (solo 1 de cada uno, aunque tenga fuego).
 			local basic = hasWord(item.Name, Houses.KeepBasics)
-			if isLight(item) then
+			if basic then
+				if not kept[basic] then
+					kept[basic] = true
+					continue
+				end
+			elseif isLight(item) then
 				continue
-			elseif basic and not kept[basic] then
-				kept[basic] = true
+			end
+			if inUse(item) then
+				busy = true
 				continue
+			end
+			if not holder then
+				local made = Instance.new("Folder")
+				made.Name = id
+				made.Parent = store()
+				holder = made
+			end
+			local box = (holder :: Instance):FindFirstChild(name)
+			if not box then
+				local made = Instance.new("Folder")
+				made.Name = name
+				made.Parent = holder
+				box = made
 			end
 			item.Parent = box
 			moved += 1
 		end
+	end
+	-- Alguien seguía acostado o sentado en algo: se vuelve a intentar.
+	if busy and not retryPending[house] then
+		retryPending[house] = true
+		task.delay(15, function()
+			retryPending[house] = nil
+			if house.Parent and not HouseRules.Owner(house) then
+				stashFurniture(house)
+			end
+		end)
 	end
 	return moved
 end
@@ -994,6 +1045,10 @@ local function register(house: Instance)
 		end
 	end)
 	updateSign(house)
+	-- Casa agregada después del arranque: también queda vacía.
+	if emptyingReady then
+		stashFurniture(house)
+	end
 end
 
 local function watchHealth(player: Player, character: Model)
