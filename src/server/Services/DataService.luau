@@ -50,6 +50,8 @@ local DataService = {
 local TEMPLATE = {
 	Cacao = Config.Economy.StartingCacao,
 	Wisdom = Config.Needs.Bars.Wisdom.Start, -- se conserva al salir (no al morir)
+	Gender = 0, -- 0 = no ha elegido, 1 = hombre, 2 = mujer (Config.Outfits)
+	CrownStyle = 1, -- tocado del Emperador: 1 = diadema, 2 = penacho
 	Passes = {} :: { [string]: boolean },
 	Stats = {
 		Playtime = 0, -- segundos jugados en total
@@ -387,7 +389,7 @@ function DataService.IncrementStat(player: Player, statName: string, amount: num
 end
 
 -- Valores simples del perfil que otros servicios guardan (no el cacao).
-local SAVED_KEYS = { Wisdom = true }
+local SAVED_KEYS = { Wisdom = true, Gender = true, CrownStyle = true }
 
 function DataService.GetSaved(player: Player, key: string): number?
 	assert(SAVED_KEYS[key], `DataService: {key} no se puede leer con GetSaved`)

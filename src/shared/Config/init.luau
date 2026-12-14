@@ -2,6 +2,7 @@
 -- Configuración general del juego (ReplicatedStorage > Shared > Config).
 -- Los valores de cada sistema viven en los módulos hijos:
 --   Config.Roles    Teams, orden de sucesión, cupos y colores
+--   Config.Outfits  vestimenta de roles y NPC (cuerpo, ropa 2D, accesorios)
 --   Config.Economy  salario, tributo, inflación y precios grandes
 --   Config.Needs    necesidades, edad y enfermedad
 --   Config.Time     reloj del día y la noche, calendario azteca
@@ -48,6 +49,7 @@ local Config = {
 	Approval = { Start = 50, Step = 10, Min = 0, Max = 100 },
 
 	Roles = require(script.Roles),
+	Outfits = require(script.Outfits),
 	Economy = require(script.Economy),
 	Needs = require(script.Needs),
 	Time = require(script.Time),
