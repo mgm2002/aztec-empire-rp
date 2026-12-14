@@ -611,8 +611,8 @@ local function buildClosed(place: any, root: Folder)
 	local padding = Instance.new("UIPadding")
 	padding.PaddingTop = UDim.new(0.15, 0)
 	padding.PaddingBottom = UDim.new(0.15, 0)
-	padding.PaddingLeft = UDim.new(0.06, 0)
-	padding.PaddingRight = UDim.new(0.06, 0)
+	padding.PaddingLeft = UDim.new(0.1, 0)
+	padding.PaddingRight = UDim.new(0.1, 0)
 	padding.Parent = paper
 end
 
