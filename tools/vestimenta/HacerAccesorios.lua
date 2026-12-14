@@ -13,8 +13,8 @@ local PIEZAS = { -- nombre, punto de unión, posición del punto respecto al cen
 	{ "Capa_Emperador", "BodyBackAttachment", Vector3.new(-0.0, 0.445, 0.3455), "Back", Vector3.new(2.642, 2.75, 1.379) },
 	{ "Capa_Noble", "BodyBackAttachment", Vector3.new(-0.0, 0.345, 0.3455), "Back", Vector3.new(2.642, 2.55, 1.379) },
 	{ "Capa_Sabio", "BodyBackAttachment", Vector3.new(-0.0, 0.345, 0.3455), "Back", Vector3.new(2.642, 2.55, 1.379) },
-	{ "Casco_Aguila", "HatAttachment", Vector3.new(-0.0, 0.3122, 0.1143), "Hat", Vector3.new(1.6, 2.026, 2.181) },
-	{ "Casco_Jaguar", "HatAttachment", Vector3.new(-0.0, 0.5577, 0.2248), "Hat", Vector3.new(1.6, 1.565, 2.05) },
+	{ "Casco_Aguila", "HatAttachment", Vector3.new(-0.0, 0.0622, 0.1143), "Hat", Vector3.new(1.6, 2.026, 2.181) },
+	{ "Casco_Jaguar", "HatAttachment", Vector3.new(-0.0, 0.1077, 0.2248), "Hat", Vector3.new(1.6, 1.565, 2.05) },
 	{ "Codice", "LeftGripAttachment", Vector3.new(0.12, -0.3025, 0.15), "Unknown", Vector3.new(0.48, 0.505, 0.6) },
 	{ "Collar_Jade", "NeckAttachment", Vector3.new(0.0, 0.5125, 0.1068), "Neck", Vector3.new(1.526, 1.215, 1.136) },
 	{ "Collar_Oro", "NeckAttachment", Vector3.new(-0.0065, 0.395, 0.1065), "Neck", Vector3.new(1.531, 0.99, 1.147) },
@@ -29,10 +29,10 @@ local PIEZAS = { -- nombre, punto de unión, posición del punto respecto al cen
 	{ "Orejeras_Obsidiana", "FaceCenterAttachment", Vector3.new(-0.0, 0.06, -0.04), "Face", Vector3.new(1.424, 0.304, 0.304) },
 	{ "Orejeras_Oro", "FaceCenterAttachment", Vector3.new(-0.0, 0.234, -0.04), "Face", Vector3.new(1.475, 0.712, 0.364) },
 	{ "Orejeras_Simples", "FaceCenterAttachment", Vector3.new(-0.0, 0.06, -0.04), "Face", Vector3.new(1.424, 0.304, 0.304) },
-	{ "Tocado_Diadema", "HatAttachment", Vector3.new(-0.0, 0.5162, -0.055), "Hat", Vector3.new(1.426, 1.888, 1.79) },
-	{ "Tocado_Guardia", "HatAttachment", Vector3.new(-0.0, 0.2098, -0.1682), "Hat", Vector3.new(1.33, 1.483, 1.716) },
-	{ "Tocado_Penacho", "HatAttachment", Vector3.new(-0.03, -0.9363, -0.4243), "Hat", Vector3.new(4.573, 2.933, 2.439) },
-	{ "Tocado_Quetzal", "HatAttachment", Vector3.new(0.023, -0.5586, -0.7644), "Hat", Vector3.new(1.221, 1.937, 1.523) },
+	{ "Tocado_Diadema", "HatAttachment", Vector3.new(-0.0, 0.2662, -0.055), "Hat", Vector3.new(1.426, 1.888, 1.79) },
+	{ "Tocado_Guardia", "HatAttachment", Vector3.new(-0.0, -0.0402, -0.1682), "Hat", Vector3.new(1.33, 1.483, 1.716) },
+	{ "Tocado_Penacho", "HatAttachment", Vector3.new(-0.03, -1.1863, -0.4243), "Hat", Vector3.new(4.573, 2.933, 2.439) },
+	{ "Tocado_Quetzal", "HatAttachment", Vector3.new(0.023, -0.8086, -0.7644), "Hat", Vector3.new(1.221, 1.937, 1.523) },
 }
 
 local ServerStorage = game:GetService("ServerStorage")
