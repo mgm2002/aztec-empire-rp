@@ -9,7 +9,7 @@
 --   abajo a la derecha          Imperio (tributo, salario, inflación),
 --                               aprobación del Emperador (- y +) y botones
 --                               provisionales (casa, tienda, leyes, mapa...)
---   entre panel y barra         la hora del juego (Lighting.ClockTime)
+--   entre panel y barra         la hora del juego (Shared.Clock)
 --   junto al objeto             aviso de interacción "[E] Hablar con ..."
 --                               (todos los ProximityPrompt usan este estilo)
 --   debajo de las barras        los avisos del servidor
@@ -28,10 +28,10 @@
 
 local AvatarEditorService = game:GetService("AvatarEditorService")
 local GuiService = game:GetService("GuiService")
-local Lighting = game:GetService("Lighting")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
@@ -40,6 +40,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local GameState = require(Shared.GameState)
+local Clock = require(Shared.Clock)
 local Inventory = require(Shared.Inventory)
 local PlayerState = require(Shared.PlayerState)
 local Strings = require(Shared.Strings)
@@ -354,6 +355,9 @@ function HudController.Start()
 	dock.OnVote(function(direction)
 		Remotes.Get("ApprovalVote"):FireServer(direction)
 	end)
+	dock.OnGovern(function()
+		require(script.Parent.EmperorController).Toggle()
+	end)
 
 	local function updateEconomy()
 		dock.SetEconomy(GameState.Get("Tax") or 0, GameState.Get("Wage") or 0, GameState.Get("PriceIndex") or 1)
@@ -362,6 +366,7 @@ function HudController.Start()
 		local emperorId = GameState.Get("EmperorUserId")
 		local isEmperor = (emperorId ~= 0 and player.UserId == emperorId)
 			or (player.Team ~= nil and player.Team.Name == Config.Roles.ById.Emperor.Team)
+		dock.SetGovernVisible(isEmperor)
 		dock.SetApproval(
 			GameState.Get("Approval") or 50,
 			GameState.Get("ApprovalVoters") or 0,
@@ -397,10 +402,12 @@ function HudController.Start()
 		TextXAlignment = Enum.TextXAlignment.Center,
 	})
 	clockScale.Parent = clock
-	-- ClockTime cambia 20 veces por segundo; el texto solo cuando cambia el minuto.
+	-- La hora sale de Shared.Clock (continua); Lighting.ClockTime ya no sirve
+	-- porque el sol avanza por pasos (Config.Time.SunStepSeconds).
+	-- El texto solo cambia cuando cambia el minuto.
 	local lastMinute = -1
 	local function updateClock()
-		local time = Lighting.ClockTime
+		local time = Clock.GetHours()
 		local hour = math.floor(time)
 		local minute = math.floor((time - hour) * 60)
 		if hour * 60 + minute == lastMinute then
@@ -409,7 +416,7 @@ function HudController.Start()
 		lastMinute = hour * 60 + minute
 		clock.Text = Strings.Get("HUD_CLOCK", { hour = hour, minute = string.format("%02d", minute) })
 	end
-	Lighting:GetPropertyChangedSignal("ClockTime"):Connect(updateClock)
+	RunService.Heartbeat:Connect(updateClock)
 	updateClock()
 
 	local numberKeys: { [Enum.KeyCode]: number } = {
