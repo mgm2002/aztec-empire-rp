@@ -106,19 +106,20 @@ local ROLES: { [string]: RoleOutfit } = {
 		{ "Tocado_Diadema", "Capa_Noble", "Orejeras_Jade" },
 		{ "Tocado_Diadema", "Capa_Noble", "Orejeras_Jade" }),
 	HighPriest = civil("HighPriest", Color3.fromRGB(29, 27, 28),
-		{ "Bolsa_Copal", "Pintura_Sacerdote", "Orejeras_Obsidiana" },
-		{ "Bolsa_Copal", "Pintura_Sacerdote", "Orejeras_Obsidiana" }),
+		-- La franja roja-ocre en los ojos irá como calcomanía de cara (pendiente de imagen).
+		{ "Bolsa_Copal", "Orejeras_Obsidiana" },
+		{ "Bolsa_Copal", "Orejeras_Obsidiana" }),
 	General = warrior("General", Color3.fromRGB(179, 38, 42),
-		{ "Bandera_General", "Tocado_Quetzal", "Escudo_General", "Orejeras_Oro" }),
-	Eagle = warrior("Eagle", Color3.fromRGB(107, 74, 46), { "Casco_Aguila", "Escudo_Guerrero", "Orejeras_Simples" }),
-	Jaguar = warrior("Jaguar", Color3.fromRGB(217, 154, 43), { "Casco_Jaguar", "Escudo_Guerrero", "Orejeras_Simples" }),
+		{ "Bandera_General", "Tocado_Quetzal", "Escudo_General", "Macuahuitl", "Orejeras_Oro" }),
+	Eagle = warrior("Eagle", Color3.fromRGB(107, 74, 46), { "Casco_Aguila", "Escudo_Guerrero", "Macuahuitl", "Orejeras_Simples" }),
+	Jaguar = warrior("Jaguar", Color3.fromRGB(217, 154, 43), { "Casco_Jaguar", "Escudo_Guerrero", "Macuahuitl", "Orejeras_Simples" }),
 	Sage = civil("Sage", Color3.fromRGB(242, 239, 230),
 		{ "Capa_Sabio", "Codice", "Orejeras_Simples" }, { "Capa_Sabio", "Codice", "Orejeras_Simples" }),
 	Elite = civil("Elite", Color3.fromRGB(230, 173, 76),
-		{ "Capa_Elite", "Orejeras_Oro" }, { "Capa_Elite", "Orejeras_Oro" }),
+		{ "Capa_Elite", "Collar_Oro", "Orejeras_Oro" }, { "Capa_Elite", "Collar_Oro", "Orejeras_Oro" }),
 	Citizen = civil("Citizen", WHITE, { "Capa_Corta_Blanca", "Orejeras_Simples" }, { "Orejeras_Simples" }),
 	Peasant = civil("Peasant", Color3.fromRGB(201, 180, 140), { "Orejeras_Barro" }, { "Orejeras_Barro" }),
-	Criminal = civil("Criminal", Color3.fromRGB(143, 138, 132), {}, {}),
+	Criminal = civil("Criminal", Color3.fromRGB(143, 138, 132), { "Cuerda_Izq", "Cuerda_Der" }, { "Cuerda_Izq", "Cuerda_Der" }),
 }
 
 -- Pelo: accesorios gratis del catálogo de Roblox (creador Roblox), por decisión de Max (13-dic).
@@ -159,13 +160,13 @@ local NPCS: { [string]: NpcOutfit } = {
 	Guardia = {
 		Roles = { "Eagle", "Jaguar" },
 		Genders = { "H", "M" },
-		Replace = { Casco_Aguila = "Tocado_Guardia", Casco_Jaguar = "Tocado_Guardia" },
+		Replace = { Casco_Aguila = "Tocado_Guardia", Casco_Jaguar = "Tocado_Guardia", Macuahuitl = "" },
 		Extras = { { Name = "Lanza", Chance = 1 } },
 	},
 	Sacerdote = {
 		Roles = { "HighPriest" },
 		Genders = { "H" },
-		Replace = { Pintura_Sacerdote = "" },
+		Replace = {},
 		Extras = { { Name = "Sahumador", Chance = 0.7 } },
 	},
 }

@@ -15,7 +15,7 @@ sc = bpy.context.scene
 sc.render.engine = "CYCLES"
 sc.cycles.device = "CPU"
 sc.cycles.samples = 24
-sc.render.resolution_x, sc.render.resolution_y = 3000, 1150
+sc.render.resolution_x, sc.render.resolution_y = 3200, 1150
 sc.view_settings.view_transform = "Standard"
 
 W, H = 585, 559
@@ -158,18 +158,26 @@ def mannequin(role, g, x, accs, rotz=0.0):
 for o in bpy.data.objects:
     o.hide_render = True
 
-LINEUP = [  # roles de la versión 1 (lanzamiento) + guardia NPC
-    ("Emperor", "H", ["Tocado_Penacho", "Capa_Emperador", "Orejeras_Jade", "Collar_Jade"]),
-    ("Emperor", "M", ["Tocado_Penacho", "Capa_Emperador", "Orejeras_Jade", "Collar_Jade"]),
-    ("Noble", "H", ["Tocado_Diadema", "Capa_Noble", "Orejeras_Jade"]),
-    ("Noble", "M", ["Tocado_Diadema", "Capa_Noble", "Orejeras_Jade"]),
-    ("HighPriest", "H", ["Bolsa_Copal", "Orejeras_Obsidiana"]),
-    ("Citizen", "H", ["Capa_Corta_Blanca", "Orejeras_Simples"]),
-    ("Citizen", "M", ["Orejeras_Simples"]),
-    ("Peasant", "H", ["Orejeras_Barro"]),
-    ("Peasant", "M", ["Orejeras_Barro"]),
-    ("Eagle", "H", ["Tocado_Guardia", "Lanza", "Escudo_Guerrero", "Orejeras_Simples"]),
+# Igual que Config/Outfits.luau (los guerreros usan el mismo traje para H y M).
+ROLES = [
+    ("Emperor", False, ["Tocado_Penacho", "Capa_Emperador", "Orejeras_Jade", "Collar_Jade"]),
+    ("Noble", False, ["Tocado_Diadema", "Capa_Noble", "Orejeras_Jade"]),
+    ("HighPriest", False, ["Bolsa_Copal", "Orejeras_Obsidiana"]),
+    ("General", True, ["Bandera_General", "Tocado_Quetzal", "Escudo_General", "Macuahuitl", "Orejeras_Oro"]),
+    ("Eagle", True, ["Casco_Aguila", "Escudo_Guerrero", "Macuahuitl", "Orejeras_Simples"]),
+    ("Jaguar", True, ["Casco_Jaguar", "Escudo_Guerrero", "Macuahuitl", "Orejeras_Simples"]),
+    ("Sage", False, ["Capa_Sabio", "Codice", "Orejeras_Simples"]),
+    ("Elite", False, ["Capa_Elite", "Collar_Oro", "Orejeras_Oro"]),
+    ("Citizen", False, None),
+    ("Peasant", False, ["Orejeras_Barro"]),
+    ("Criminal", False, ["Cuerda_Izq", "Cuerda_Der"]),
 ]
+GEN = sys.argv[4] if len(sys.argv) > 4 else "H"
+LINEUP = []
+for role, warrior, accs in ROLES:
+    if accs is None:  # Ciudadanos: la tilma corta es solo de hombres
+        accs = ["Capa_Corta_Blanca", "Orejeras_Simples"] if GEN == "H" else ["Orejeras_Simples"]
+    LINEUP.append((role, "H" if warrior else GEN, accs))
 
 world = bpy.data.worlds.new("w")
 sc.world = world
@@ -194,7 +202,7 @@ for i, (role, g, accs) in enumerate(LINEUP):
 bpy.ops.object.camera_add(location=(0, -48, 5.5), rotation=(math.radians(88), 0, 0))
 cam = bpy.context.active_object
 cam.data.type = "ORTHO"
-cam.data.ortho_scale = 44
+cam.data.ortho_scale = 48
 sc.camera = cam
 
 

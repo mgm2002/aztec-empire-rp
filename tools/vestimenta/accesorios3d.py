@@ -55,7 +55,7 @@ PAL = {
     "obsidiana_brillo": (0.16, 0.17, 0.2), "concha": (0.95, 0.91, 0.82), "concha_osc": (0.78, 0.68, 0.55),
     "barro": (0.62, 0.36, 0.2), "barro_osc": (0.42, 0.23, 0.12), "algodon": (0.94, 0.91, 0.83),
     "ocre_rojo": (0.72, 0.3, 0.14), "madera_clara": (0.6, 0.42, 0.24), "madera_osc": (0.25, 0.15, 0.08),
-    "pintado": (1.0, 1.0, 1.0),
+    "pintado": (1.0, 1.0, 1.0), "jaguar_osc": (0.6, 0.33, 0.06), "cordel_osc": (0.55, 0.42, 0.22),
 }
 
 
@@ -196,97 +196,6 @@ def piece(name, attach, desc):
 
 
 # El pelo es del catálogo de Roblox (decisión de Max, 13-dic): ver Config/Outfits.luau.
-
-
-def helmet_base(p, main, cut_front):
-    shell(p, main, cut_front, -0.35, -0.55, r=HEAD_R + 0.12, thick=0.08)
-
-
-@piece("Casco_Aguila", "HatAttachment", "Casco de cabeza de águila: la cara sale por el pico abierto")
-def casco_aguila(p):
-    helmet_base(p, "cafe", 0.32)
-    zc = HEAD_C.z
-    # pico de arriba (curvo, amarillo) sobre la frente
-    pts = []
-    for i in range(7):
-        t = i / 6
-        pts.append(Vector((0, -0.62 - 0.42 * t, zc + 0.66 - 0.3 * t * t)))
-    for i, q in enumerate(pts):
-        r = 0.26 * (1 - i / 7) + 0.05
-        p.sphere(q, (r, r * 1.1, r * 0.55), "pico", seg=10, rings=6)
-    # pico de abajo, bajo la barbilla
-    for i in range(5):
-        t = i / 4
-        r = 0.26 * (1 - t) + 0.05
-        p.sphere((0, -0.55 - 0.3 * t, zc - 0.62 + 0.08 * t), (r, r, r * 0.45), "pico", seg=10, rings=6)
-    # ojos a los lados
-    for sx in (-1, 1):
-        p.sphere((sx * 0.45, -0.5, zc + 0.4), (0.12, 0.06, 0.1), "blanco", seg=10, rings=6)
-        p.sphere((sx * 0.48, -0.53, zc + 0.41), (0.06, 0.04, 0.06), "negro", seg=8, rings=5)
-    # plumas de la cabeza y la nuca
-    for i in range(13):
-        a = math.radians(-90 + i * 15)
-        base = Vector((math.sin(a) * 0.55, math.cos(a) * 0.3 + 0.35, zc + 0.6))
-        d = Vector((math.sin(a) * 0.5, 0.9, 0.35)).normalized()
-        p.feather(base, d, 0.75, 0.26, "cafe_osc", tip="blanco", tip_frac=0.3)
-    for i in range(9):  # cresta
-        p.feather(Vector((0, -0.3 + i * 0.1, zc + 0.75)), Vector((0, 0.6, 1)), 0.5, 0.2, "cafe", tip="blanco",
-                  side=Vector((1, 0, 0)))
-
-
-@piece("Casco_Jaguar", "HatAttachment", "Casco de cabeza de jaguar: la cara sale por las fauces")
-def casco_jaguar(p):
-    helmet_base(p, "jaguar", 0.3)
-    zc = HEAD_C.z
-    # hocico de arriba con colmillos
-    p.sphere((0, -0.82, zc + 0.42), (0.42, 0.32, 0.2), "jaguar", seg=14, rings=8)
-    p.sphere((0, -1.08, zc + 0.48), (0.16, 0.1, 0.1), "negro", seg=8, rings=5)  # nariz
-    for sx in (-1, 1):
-        p.cyl((sx * 0.22, -0.95, zc + 0.24), 0.05, 0.22, "colmillo", verts=6, r2=0.0, rot=(math.radians(180), 0, 0))
-        p.cyl((sx * 0.22, -0.88, zc - 0.48), 0.045, 0.18, "colmillo", verts=6, r2=0.0)
-        # ojos y orejas
-        p.sphere((sx * 0.3, -0.72, zc + 0.62), (0.1, 0.05, 0.07), "oro", seg=8, rings=5)
-        p.sphere((sx * 0.31, -0.75, zc + 0.62), (0.035, 0.03, 0.06), "negro", seg=6, rings=4)
-        p.sphere((sx * 0.42, -0.05, zc + 0.8), (0.17, 0.08, 0.2), "jaguar", seg=10, rings=6)
-        p.sphere((sx * 0.42, -0.1, zc + 0.8), (0.1, 0.04, 0.12), "negro", seg=8, rings=5)
-    # quijada de abajo
-    p.sphere((0, -0.72, zc - 0.62), (0.4, 0.25, 0.12), "jaguar", seg=12, rings=6)
-    p.sphere((0, -0.75, zc - 0.56), (0.3, 0.17, 0.06), "lengua", seg=10, rings=5)
-    # manchas (rosetas) sobre el casco
-    rnd = random.Random(7)
-    for _ in range(28):
-        a = rnd.uniform(-math.pi, math.pi)
-        e = rnd.uniform(0.1, 1.2)
-        r = HEAD_R + 0.2
-        q = HEAD_C + Vector((math.sin(a) * math.cos(e) * r, -math.cos(a) * math.cos(e) * r, math.sin(e) * r))
-        if q.z < zc - 0.3 or (abs(a) < 0.5 and q.z < zc + 0.5):
-            continue
-        n = (q - HEAD_C).normalized()
-        p.cyl(q, 0.07, 0.02, "jaguar_mancha", verts=7, rot=Vector((0, 0, 1)).rotation_difference(n).to_euler())
-
-
-@piece("Bandera_General", "BodyBackAttachment", "Bandera de plumas en la espalda del General")
-def bandera(p):
-    y = 0.62
-    p.cyl((0, y, TORSO_C.z + 1.4), 0.06, 3.6, "madera", verts=8)
-    for k in range(3):  # amarres a la espalda
-        p.torus((0, y, TORSO_C.z - 0.2 + k * 0.4), 0.09, 0.025, "cordel", seg=10, mseg=4)
-    top = Vector((0, y + 0.02, TORSO_C.z + 3.1))
-    # disco de oro con turquesa
-    p.cyl(top, 0.55, 0.08, "oro", verts=24, rot=(math.radians(90), 0, 0))
-    p.cyl(top + Vector((0, -0.05, 0)), 0.32, 0.06, "rojo", verts=20, rot=(math.radians(90), 0, 0))
-    p.cyl(top + Vector((0, -0.09, 0)), 0.16, 0.05, "turquesa", verts=16, rot=(math.radians(90), 0, 0))
-    # corona de plumas alrededor
-    for i in range(22):
-        a = i / 22 * math.tau
-        d = Vector((math.sin(a), 0.05, math.cos(a)))
-        p.feather(top + d * 0.45, d, 0.9, 0.26, "quetzal" if i % 2 else "rojo", tip="oro", tip_frac=0.22,
-                  side=Vector((math.cos(a), 0, -math.sin(a))))
-    # banderín con greca bajo el disco
-    p.mesh([(-0.35, y + 0.05, top.z - 0.65), (0.35, y + 0.05, top.z - 0.65), (0.35, y + 0.05, top.z - 1.35),
-            (-0.35, y + 0.05, top.z - 1.35)], [(0, 1, 2, 3)], "rojo", 0.03)
-    for i in range(4):
-        p.box((-0.24 + i * 0.16, y + 0.02, top.z - 1.0), (0.09, 0.03, 0.09), "oro")
 
 
 def feather2(p, base, d, length, width, bands, side=None, bend=None, rib="negro", segs=2, thick=0.022):
@@ -765,6 +674,332 @@ def _capa_piece(name, length, style, knot, tassel, fringe, desc):
 
 for _n, (_l, _s, _k, _t, _fr, _d) in CAPAS.items():
     _capa_piece(_n, _l, _s, _k, _t, _fr, _d)
+
+
+def chain(p, pts, radii, material, squash=(1.0, 1.0, 1.0), seg=12, rings=8):
+    for q, r in zip(pts, radii):
+        p.sphere(tuple(q), (r * squash[0], r * squash[1], r * squash[2]), material, seg=seg, rings=rings)
+
+
+def on_sphere(center, r, az, el):
+    """Punto sobre la esfera: az 0 = frente (-Y), crece hacia +X; el = elevación en radianes."""
+    return center + Vector((math.sin(az) * math.cos(el) * r, -math.cos(az) * math.cos(el) * r, math.sin(el) * r))
+
+
+def helmet_base(p, main, cut_front):
+    shell(p, main, cut_front, -0.35, -0.55, r=HEAD_R + 0.12, thick=0.08)
+
+
+@piece("Casco_Aguila", "HatAttachment", "Casco de guerrero águila: plumas en escamas, pico ganchudo, ojos y cresta; la cara sale por el pico")
+def casco_aguila(p):
+    zc = HEAD_C.z
+    R = HEAD_R + 0.12
+    helmet_base(p, "cafe_osc", 0.3)
+    # escamas de plumas cubriendo el casco (de arriba hacia abajo, la de abajo encima)
+    rnd = random.Random(21)
+    for ring, el in enumerate([1.25, 1.0, 0.75, 0.5, 0.25, 0.0]):
+        n = max(6, int(20 * math.cos(el) + 4))
+        for i in range(n):
+            az = (i + 0.5 * (ring % 2)) / n * math.tau - math.pi
+            if abs(az) < 0.75 and el < 0.55:
+                continue  # hueco de la cara
+            if el < -0.1 and abs(az) < 1.3:
+                continue
+            q = on_sphere(HEAD_C, R + 0.085 + 0.01 * ring, az, el)
+            nrm = (q - HEAD_C).normalized()
+            down = Vector((0, 0, -1))
+            d = (down - nrm * down.dot(nrm)).normalized() if el < 1.4 else Vector((0, 1, 0))
+            side = nrm.cross(d).normalized()
+            last = "blanco" if ring >= 4 else ("cafe" if ring % 2 else "cafe_osc")
+            feather2(p, q, d, 0.36 * rnd.uniform(0.9, 1.1), 0.2, [(0.7, "cafe_osc" if ring % 2 else "cafe"), (1.0, last)],
+                     side=side, bend=nrm * 0.05, rib=None, segs=1, thick=0.015)
+    # borde liso alrededor de la cara
+    for i in range(17):
+        a = math.radians(-80 + i * 10)
+        q = on_sphere(HEAD_C, R + 0.01, a, 0.3)
+        p.box(tuple(q), (0.13, 0.06, 0.1), "cafe_osc", rot=(0, 0, -a))
+    # pico de arriba: curvo y ganchudo, sobre la frente
+    pts, radii = [], []
+    for i in range(9):
+        t = i / 8
+        pts.append(Vector((0, -0.66 - 0.5 * t, zc + 0.64 + 0.06 * t - 0.42 * t ** 2.6)))
+        radii.append(0.3 * (1 - t) ** 0.8 + 0.045)
+    chain(p, pts[:-2], radii[:-2], "pico", squash=(0.95, 1.05, 0.6))
+    chain(p, pts[-2:], radii[-2:], "oro_osc", squash=(0.9, 1.0, 0.8))
+    p.sphere(tuple(Vector((0, -0.78, zc + 0.8))), (0.24, 0.16, 0.1), "oro", seg=12, rings=6)  # cera
+    for sx in (-1, 1):
+        p.sphere(tuple(Vector((sx * 0.08, -0.92, zc + 0.8))), (0.035, 0.03, 0.025), "negro", seg=6, rings=4)  # narinas
+    # pico de abajo, bajo la barbilla
+    pts = [Vector((0, -0.58 - 0.38 * t, zc - 0.62 + 0.1 * t)) for t in (0, 0.25, 0.5, 0.75, 1.0)]
+    chain(p, pts, [0.25, 0.21, 0.17, 0.12, 0.07], "pico", squash=(1.0, 1.0, 0.42))
+    # ojos con ceja
+    for sx in (-1, 1):
+        e = Vector((sx * 0.42, -0.58, zc + 0.6))
+        p.sphere(tuple(e), (0.13, 0.07, 0.11), "blanco", seg=12, rings=6)
+        p.sphere(tuple(e + Vector((sx * 0.01, -0.05, 0))), (0.08, 0.04, 0.08), "oro", seg=10, rings=6)
+        p.sphere(tuple(e + Vector((sx * 0.01, -0.08, 0))), (0.04, 0.03, 0.045), "negro", seg=8, rings=5)
+        p.box(tuple(e + Vector((0, -0.04, 0.13))), (0.28, 0.1, 0.06), "cafe_osc", rot=(0, sx * math.radians(-14), 0))
+    # cresta de plumas largas hacia atrás
+    for i in range(7):
+        a = math.radians(-36 + i * 12)
+        base = Vector((math.sin(a) * 0.25, 0.15, zc + R + 0.02))
+        d = Vector((math.sin(a) * 0.5, 0.75, 0.75))
+        feather2(p, base, d, 0.95 - abs(i - 3) * 0.08, 0.2, [(0.55, "blanco"), (0.85, "cafe"), (1.0, "negro")],
+                 side=Vector((math.cos(a), 0, -math.sin(a))), bend=Vector((0, 0.15, -0.12)), rib="cafe_osc")
+
+
+@piece("Casco_Jaguar", "HatAttachment", "Casco de guerrero jaguar: rosetas, orejas, bigotes, colmillos; la cara sale por las fauces")
+def casco_jaguar(p):
+    zc = HEAD_C.z
+    R = HEAD_R + 0.12
+    helmet_base(p, "jaguar", 0.28)
+    # rosetas (anillo de manchas con centro más oscuro)
+    rnd = random.Random(7)
+    placed = []
+    for _ in range(400):
+        if len(placed) >= 34:
+            break
+        az = rnd.uniform(-math.pi, math.pi)
+        el = rnd.uniform(-0.4, 1.35)
+        if (abs(az) < 0.85 and el < 0.6) or (el < 0 and abs(az) < 1.4):
+            continue
+        q = on_sphere(HEAD_C, R + 0.095, az, el)
+        if any((q - o).length < 0.26 for o in placed):
+            continue
+        placed.append(q)
+        nrm = (q - HEAD_C).normalized()
+        rot = Vector((0, 0, 1)).rotation_difference(nrm).to_euler()
+        p.cyl(tuple(q - nrm * 0.01), 0.075, 0.02, "jaguar_osc", verts=8, rot=rot)
+        for k in range(5):  # manchas del anillo
+            ang = k / 5 * math.tau + rnd.uniform(0, 0.5)
+            off = Vector((math.cos(ang) * 0.1, math.sin(ang) * 0.1, 0))
+            off.rotate(Vector((0, 0, 1)).rotation_difference(nrm))
+            p.cyl(tuple(q + off), 0.035, 0.022, "jaguar_mancha", verts=6, rot=rot)
+    # orejas con interior rosado
+    for sx in (-1, 1):
+        e = on_sphere(HEAD_C, R, sx * 0.55, 1.05)
+        p.sphere(tuple(e), (0.19, 0.09, 0.2), "jaguar", seg=12, rings=6, rot=(0, 0, sx * 0.4))
+        p.sphere(tuple(e + Vector((0, -0.05, -0.01))), (0.12, 0.04, 0.13), "lengua", seg=10, rings=5, rot=(0, 0, sx * 0.4))
+        p.sphere(tuple(e + Vector((0, 0.06, 0.02))), (0.12, 0.03, 0.12), "negro", seg=8, rings=5, rot=(0, 0, sx * 0.4))
+    # hocico de arriba sobre la frente
+    m = Vector((0, -0.86, zc + 0.48))
+    p.sphere(tuple(m), (0.46, 0.34, 0.22), "jaguar", seg=16, rings=8)
+    for sx in (-1, 1):
+        p.sphere(tuple(m + Vector((sx * 0.15, -0.22, -0.06))), (0.15, 0.1, 0.1), "crema", seg=10, rings=6)  # cojinetes
+        for k in range(3):  # bigotes
+            p.cyl(tuple(m + Vector((sx * 0.42, -0.2, -0.02 - k * 0.05))), 0.008, 0.45, "negro", verts=4,
+                  rot=(0, math.radians(90), sx * math.radians(12 - k * 8)))
+        for k in range(3):  # puntos de los bigotes
+            p.sphere(tuple(m + Vector((sx * (0.1 + k * 0.06), -0.3, -0.02))), (0.015, 0.01, 0.015), "negro", seg=4, rings=3)
+    p.mesh([(-0.11, -1.22, zc + 0.55), (0.11, -1.22, zc + 0.55), (0, -1.2, zc + 0.43)], [(0, 1, 2)], "negro", 0.06)  # nariz
+    for sx in (-1, 1):  # ojos con pupila rasgada y ceja oscura
+        e = Vector((sx * 0.3, -0.72, zc + 0.68))
+        p.sphere(tuple(e), (0.11, 0.05, 0.075), "oro", seg=10, rings=6)
+        p.box(tuple(e + Vector((0, -0.045, 0))), (0.025, 0.02, 0.1), "negro")
+        p.box(tuple(e + Vector((0, -0.01, 0.09))), (0.24, 0.06, 0.04), "jaguar_mancha", rot=(0, sx * math.radians(-16), 0))
+    # dientes de arriba: fila pequeña y dos colmillos
+    for i in range(6):
+        x = -0.25 + i * 0.1
+        p.cyl((x, -0.98, zc + 0.24), 0.03, 0.08, "colmillo", verts=5, r2=0.0, rot=(math.radians(180), 0, 0))
+    for sx in (-1, 1):
+        p.cyl((sx * 0.3, -0.95, zc + 0.16), 0.05, 0.25, "colmillo", verts=6, r2=0.0, rot=(math.radians(180), 0, 0))
+    # quijada de abajo con lengua, dientes y colmillos
+    j = Vector((0, -0.74, zc - 0.62))
+    p.sphere(tuple(j), (0.42, 0.27, 0.12), "jaguar", seg=14, rings=6)
+    p.sphere(tuple(j + Vector((0, -0.04, 0.06))), (0.3, 0.17, 0.05), "lengua", seg=12, rings=5)
+    for i in range(5):
+        p.cyl((-0.2 + i * 0.1, -0.92, zc - 0.5), 0.026, 0.07, "colmillo", verts=5, r2=0.0)
+    for sx in (-1, 1):
+        p.cyl((sx * 0.3, -0.9, zc - 0.44), 0.045, 0.2, "colmillo", verts=6, r2=0.0)
+    # pelo claro que enmarca la cara
+    for i in range(15):
+        a = math.radians(-75 + i * (150 / 14))
+        q = on_sphere(HEAD_C, R + 0.02, a, 0.3)
+        p.box(tuple(q), (0.09, 0.05, 0.16), "crema", rot=(0, 0, -a))
+
+
+@piece("Bandera_General", "BodyBackAttachment", "Estandarte del General: disco de oro con rayos, corona de plumas y banderín con greca")
+def bandera(p):
+    y = 0.62
+    p.cyl((0, y, TORSO_C.z + 1.4), 0.065, 3.6, "madera", verts=10)
+    for k in range(3):
+        p.torus((0, y, TORSO_C.z - 0.2 + k * 0.4), 0.1, 0.03, "cordel", seg=12, mseg=4)
+    top = Vector((0, y + 0.02, TORSO_C.z + 3.1))
+    ax = (math.radians(90), 0, 0)
+    # corona de plumas en dos capas (largas de quetzal atrás, cortas rojas adelante)
+    for layer, (n, L, w, bands) in enumerate([(24, 1.05, 0.26, [(0.6, "quetzal_osc"), (0.92, "quetzal"), (1.0, "quetzal_claro")]),
+                                              (20, 0.7, 0.22, [(0.65, "rojo"), (1.0, "oro")])]):
+        for i in range(n):
+            a = (i + 0.5 * layer) / n * math.tau
+            d = Vector((math.sin(a), 0.04, math.cos(a)))
+            feather2(p, top + d * 0.5 + Vector((0, 0.04 - layer * 0.04, 0)), d, L, w, bands,
+                     side=Vector((math.cos(a), 0, -math.sin(a))), rib="quetzal_osc" if layer == 0 else None)
+    # disco de oro: rayos, anillos, centro de turquesa
+    p.cyl(tuple(top + Vector((0, -0.06, 0))), 0.58, 0.08, "oro", verts=28, rot=ax)
+    p.torus(tuple(top + Vector((0, -0.1, 0))), 0.55, 0.025, "oro_osc", rot=ax, seg=28, mseg=4)
+    for i in range(16):
+        a = i / 16 * math.tau
+        p.mesh([tuple(top + Vector((math.sin(a) * 0.28 - math.cos(a) * 0.06, -0.11, math.cos(a) * 0.28 + math.sin(a) * 0.06))),
+                tuple(top + Vector((math.sin(a) * 0.28 + math.cos(a) * 0.06, -0.11, math.cos(a) * 0.28 - math.sin(a) * 0.06))),
+                tuple(top + Vector((math.sin(a) * 0.5, -0.11, math.cos(a) * 0.5)))], [(0, 1, 2)], "rojo", 0.015)
+    p.cyl(tuple(top + Vector((0, -0.12, 0))), 0.27, 0.04, "rojo", verts=20, rot=ax)
+    p.cyl(tuple(top + Vector((0, -0.14, 0))), 0.18, 0.04, "turquesa", verts=18, rot=ax)
+    p.cyl(tuple(top + Vector((0, -0.16, 0))), 0.07, 0.03, "oro", verts=10, rot=ax)
+    p.sphere(tuple(top + Vector((0, 0, 1.05))), (0.08, 0.08, 0.12), "oro", seg=10, rings=6)
+    # banderín con greca de mosaico y flecos
+    bz = top.z - 0.65
+    p.mesh([(-0.4, y + 0.06, bz), (0.4, y + 0.06, bz), (0.4, y + 0.06, bz - 0.8), (-0.4, y + 0.06, bz - 0.8)],
+           [(0, 1, 2, 3)], "rojo", 0.03)
+    for i in range(6):
+        for j in range(2):
+            p.box((-0.3 + i * 0.12, y + 0.03, bz - 0.22 - j * 0.3 - (0.1 if (i + j) % 2 else 0)), (0.08, 0.02, 0.08),
+                  "oro" if (i + j) % 2 else "blanco")
+    for i in range(9):
+        p.cyl((-0.36 + i * 0.09, y + 0.06, bz - 0.92), 0.02, 0.22, "oro", verts=5, r2=0.006)
+
+
+@piece("Tocado_Quetzal", "HatAttachment", "Tocado del General: manojo de plumas de quetzal en porta-plumas de oro con amarres rojos")
+def tocado_quetzal(p):
+    z = HEAD_C.z + 0.55
+    base = Vector((0, 0.18, z))
+    p.cyl(tuple(base), 0.13, 0.32, "oro", verts=14, rot=(math.radians(-20), 0, 0))
+    for k in range(3):
+        p.torus(tuple(base + Vector((0, 0.03 * k, -0.1 + k * 0.1))), 0.14, 0.025, "rojo", seg=14, mseg=4,
+                rot=(math.radians(-20), 0, 0))
+    for sx in (-1, 1):  # cuentas de jade colgando
+        for k in range(3):
+            p.sphere(tuple(base + Vector((sx * 0.15, 0.05, -0.16 - k * 0.08))), (0.04, 0.04, 0.04), "jade", seg=8, rings=5)
+    rnd = random.Random(5)
+    for i in range(11):
+        a = math.radians(-50 + i * 10)
+        d = Vector((math.sin(a) * 0.55, 0.55, 1.0))
+        L = rnd.uniform(1.5, 2.1) * (1 - abs(i - 5) * 0.04)
+        feather2(p, base + Vector((math.sin(a) * 0.06, 0, 0.12)), d, L, 0.22,
+                 [(0.5, "quetzal_osc"), (0.88, "quetzal"), (0.97, "quetzal_claro"), (1.0, "azul")],
+                 side=Vector((math.cos(a), 0, -math.sin(a))), bend=Vector((0, 0.35, -0.35)), rib="quetzal_osc", segs=3)
+    for i in range(7):  # plumas rojas cortas al frente del manojo
+        a = math.radians(-45 + i * 15)
+        feather2(p, base + Vector((math.sin(a) * 0.08, -0.05, 0.12)), Vector((math.sin(a) * 0.6, 0.2, 1)), 0.55, 0.18,
+                 [(0.7, "rojo"), (1.0, "oro")], side=Vector((math.cos(a), 0, -math.sin(a))), rib=None)
+
+
+@piece("Escudo_General", "LeftGripAttachment", "Escudo del General en la mano: mosaico de plumas azules, greca de oro y flecos de quetzal")
+def escudo_general(p):
+    c = Vector((1.78, -0.05, 2.05))
+    ax = (0, math.radians(90), 0)  # mira hacia afuera (+X)
+    p.cyl(tuple(c), 0.95, 0.08, "azul", verts=32, rot=ax)
+    p.torus(tuple(c + Vector((0.05, 0, 0))), 0.95, 0.05, "oro", rot=ax, seg=32, mseg=4)
+    p.torus(tuple(c + Vector((0.05, 0, 0))), 0.8, 0.025, "oro_osc", rot=ax, seg=32, mseg=4)
+    for i in range(30):  # mosaico de plumas en el anillo
+        a = i / 30 * math.tau
+        q = c + Vector((0.05, math.cos(a) * 0.68, math.sin(a) * 0.68))
+        p.box(tuple(q), (0.02, 0.12, 0.08), "turquesa" if i % 2 else "azul_osc", rot=(a, 0, 0))
+    # espiral escalonada de oro (xicalcoliuhqui) al centro
+    pts = [(0, 0), (0.12, 0), (0.12, 0.12), (-0.12, 0.12), (-0.12, -0.12), (0.24, -0.12), (0.24, 0.24), (-0.24, 0.24),
+           (-0.24, -0.24), (0.36, -0.24)]
+    for (y1, z1), (y2, z2) in zip(pts, pts[1:]):
+        mid = c + Vector((0.07, (y1 + y2) / 2, (z1 + z2) / 2))
+        p.box(tuple(mid), (0.02, abs(y2 - y1) + 0.05, abs(z2 - z1) + 0.05), "oro")
+    # flecos de quetzal abajo y borlas
+    for i in range(14):
+        a = math.radians(210 + i * (120 / 13))
+        base = c + Vector((0.03, math.cos(a) * 0.9, math.sin(a) * 0.9))
+        feather2(p, base, Vector((0, math.cos(a) * 0.2, -1)), 0.6, 0.18,
+                 [(0.6, "quetzal"), (0.9, "quetzal_claro"), (1.0, "oro")], side=Vector((0, 1, 0)), rib=None)
+    for s in (-1, 1):
+        q = c + Vector((0.03, s * 0.95, -0.1))
+        p.cyl(tuple(q + Vector((0, 0, -0.2))), 0.015, 0.4, "rojo", verts=5)
+        p.sphere(tuple(q + Vector((0, 0, -0.43))), (0.05, 0.05, 0.06), "oro", seg=8, rings=5)
+    p.box(tuple(c + Vector((-0.1, 0, -0.1))), (0.12, 0.5, 0.08), "cordel")  # asa
+
+
+@piece("Macuahuitl", "BodyBackAttachment", "Macuahuitl a la espalda en diagonal (mango sobre el hombro derecho): navajas de obsidiana, cordel y borla")
+def macuahuitl(p):
+    x, y, hz = 0.0, 0.0, 0.0
+    # mango con cordel
+    p.cyl((x, y, hz + 0.1), 0.075, 0.7, "madera_osc", verts=10)
+    for k in range(6):
+        p.torus((x, y, hz - 0.15 + k * 0.1), 0.08, 0.018, "cordel", seg=10, mseg=3)
+    p.sphere((x, y, hz - 0.3), (0.1, 0.1, 0.08), "madera_osc", seg=10, rings=6)  # pomo
+    # hoja de madera
+    bz = hz + 0.45
+    L = 2.4
+    p.mesh([(x - 0.14, y, bz), (x + 0.14, y, bz), (x + 0.19, y, bz + L * 0.8), (x + 0.12, y, bz + L), (x - 0.12, y, bz + L),
+            (x - 0.19, y, bz + L * 0.8)], [(0, 1, 2, 3, 4, 5)], "madera", 0.09)
+    p.box((x, y - 0.05, bz + L * 0.5), (0.06, 0.01, L * 0.85), "rojo")  # franja pintada
+    for sx in (-1, 1):  # navajas de obsidiana a los dos lados
+        for k in range(10):
+            t = (k + 0.5) / 10
+            zz = bz + 0.1 + t * (L - 0.25)
+            w = 0.14 + 0.05 * min(1, t / 0.8)
+            p.mesh([(x + sx * w, y, zz - 0.08), (x + sx * w, y, zz + 0.08), (x + sx * (w + 0.13), y, zz + 0.02)],
+                   [(0, 1, 2)], "obsidiana" if k % 2 else "obsidiana_brillo", 0.035)
+    # borla al pie de la hoja
+    p.torus((x, y, bz - 0.02), 0.09, 0.025, "oro", seg=10, mseg=4)
+    for k in range(6):
+        a = k / 6 * math.tau
+        p.cyl((x + math.cos(a) * 0.08, y + math.sin(a) * 0.08, bz - 0.2), 0.018, 0.35, "rojo", verts=5, r2=0.006)
+    # se gira entera: hoja hacia abajo a la izquierda, mango arriba sobre el hombro derecho (-X)
+    pivot = Vector((0, 0, 1.6))
+    M = Matrix.Translation(Vector((0.15, 0.58, TORSO_C.z - 0.1))) @ Matrix.Rotation(math.radians(150), 4, "Y") @ \
+        Matrix.Translation(-pivot)
+    for o in p.objs:
+        o.matrix_world = M @ o.matrix_world
+
+
+@piece("Codice", "LeftGripAttachment", "Códice doblado en biombo, con tapas de madera pintada, en la mano del sabio")
+def codice(p):
+    c = Vector((1.62, -0.15, 2.05))
+    for k in range(6):  # hojas dobladas (se ven las orillas)
+        p.box(tuple(c + Vector((0, 0, -0.17 + k * 0.06))), (0.42 - (k % 2) * 0.02, 0.55, 0.05), "crema" if k % 2 else "algodon")
+    for zz in (-0.22, 0.2):  # tapas
+        p.box(tuple(c + Vector((0, 0, zz))), (0.46, 0.6, 0.05), "rojo")
+    top = c + Vector((0, 0, 0.23))
+    # glifos pintados en la tapa
+    p.box(tuple(top + Vector((0, 0, 0.005))), (0.4, 0.54, 0.01), "crema")
+    for i, (dx, dy, m) in enumerate([(-0.1, -0.14, "turquesa"), (0.1, -0.14, "negro"), (-0.1, 0.12, "oro"), (0.1, 0.12, "rojo")]):
+        p.box(tuple(top + Vector((dx, dy, 0.015))), (0.14, 0.18, 0.01), m)
+    p.cyl(tuple(top + Vector((0, 0, 0.02))), 0.06, 0.01, "negro", verts=10)
+    for k in range(2):  # cinta de amarre
+        p.box(tuple(c + Vector((0, -0.15 + k * 0.3, 0))), (0.48, 0.04, 0.5), "cordel")
+
+
+@piece("Collar_Oro", "NeckAttachment", "Collar de Élite: cuentas de oro y púrpura con medallón de oro y amatista")
+def collar_oro(p):
+    n = 36
+    for i in range(n):
+        th = -math.pi + 2 * math.pi * (i + 0.5) / n
+        q = neck_path(th, 0.42, -0.54)
+        if i % 3 == 0:
+            p.sphere(tuple(q), (0.06, 0.05, 0.06), "purpura", seg=10, rings=6)
+        else:
+            p.sphere(tuple(q), (0.045, 0.045, 0.045), "oro", seg=8, rings=5)
+    c = Vector((0, -0.59, TORSO_TOP - 0.62))
+    ax = (math.radians(90), 0, 0)
+    p.cyl(tuple(c), 0.15, 0.04, "oro", verts=18, rot=ax)
+    p.torus(tuple(c + Vector((0, -0.03, 0))), 0.13, 0.016, "oro_osc", rot=ax, seg=18, mseg=4)
+    p.sphere(tuple(c + Vector((0, -0.05, 0))), (0.07, 0.04, 0.09), "purpura", seg=10, rings=6)
+    p.sphere(tuple(c + Vector((0, -0.02, -0.21))), (0.04, 0.04, 0.06), "oro", seg=8, rings=5)
+
+
+def cuerda(p, x):
+    """Amarres de cuerda en la muñeca (presos)."""
+    zw = 2.35
+    for k in range(4):
+        p.torus((x, 0, zw + k * 0.075), 0.54, 0.045, "cordel" if k % 2 else "cordel_osc", seg=20, mseg=5)
+    p.sphere((x, -0.55, zw + 0.1), (0.1, 0.08, 0.1), "cordel", seg=10, rings=6)  # nudo
+    pts = [Vector((x + 0.03 * math.sin(t * 6), -0.6 - 0.05 * t, zw + 0.05 - t * 0.6)) for t in (0.1, 0.3, 0.5, 0.7, 0.9)]
+    chain(p, pts, [0.045] * 5, "cordel", seg=8, rings=5)
+
+
+@piece("Cuerda_Izq", "LeftGripAttachment", "Cuerda amarrada en la muñeca izquierda (Criminales)")
+def cuerda_izq(p):
+    cuerda(p, 1.5)
+
+
+@piece("Cuerda_Der", "RightGripAttachment", "Cuerda amarrada en la muñeca derecha (Criminales)")
+def cuerda_der(p):
+    cuerda(p, -1.5)
 
 
 # ------------------------------------------------------------------ unir, texturizar y exportar
