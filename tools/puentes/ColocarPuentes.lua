@@ -149,7 +149,7 @@ log("plantillas encontradas:", 55 - faltan, "de 55")
 -- 3) estorbos junto a los bastiones (fuera de la calzada)
 local function L(x, y, z) return Vector3.new(-x, z, y) end
 local function F(v) return CFrame.new(v.origen) * CFrame.Angles(0, v.alongZ and 0 or math.pi / 2, 0) end
-local op = OverlapParams.new(); op.FilterType = Enum.FilterType.Exclude
+local op = OverlapParams.new(); op.FilterType = Enum.RaycastFilterType.Exclude
 local excl = {}
 for _, v in ipairs(viejos) do table.insert(excl, v.m) end
 local nuevoViejo = workspace:FindFirstChild("Puentes_Calzadas"); if nuevoViejo then table.insert(excl, nuevoViejo) end
