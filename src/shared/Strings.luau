@@ -25,6 +25,15 @@ local es: { [string]: string } = {
 	-- Letrero de los lugares cerrados hasta su actualización (Config.Features.Closed)
 	COMING_SOON = "Próximamente",
 
+	-- Vestimenta (OutfitController)
+	OUTFIT_PICK_TITLE = "Elige tu personaje",
+	OUTFIT_PICK_HINT = "Todos los mexicas tienen el mismo cuerpo. Tu ropa cambia con tu rol.",
+	OUTFIT_MALE = "Hombre",
+	OUTFIT_FEMALE = "Mujer",
+	OUTFIT_CROWN_DIADEM = "Diadema",
+	OUTFIT_CROWN_PLUMES = "Penacho",
+	OUTFIT_CROWN_LABEL = "Tocado: {style}",
+
 	-- Cacao y datos
 	CACAO = "Cacao",
 	CACAO_GAINED = "+{amount} cacao",
@@ -394,7 +403,8 @@ local es: { [string]: string } = {
 	HOUSE_ONLY_NOBLES = "Esta residencia es solo para Nobles",
 	HOUSE_PEASANT_ONLY_LOW = "Los campesinos solo pueden tener casas de clase baja",
 	HOUSE_CRIMINAL = "Los criminales no pueden tener casa nueva",
-	HOUSE_NOBLE_GIVEN = "Como Noble tienes residencia en el recinto imperial",
+	HOUSE_NOBLE_GIVEN = "Como Noble te toca el palacio {letter} del recinto imperial",
+	HOUSE_NOBLE_NONE = "Los 4 palacios de los Nobles están ocupados",
 	HOUSE_NOBLE_LOST = "Ya no eres Noble: dejaste tu residencia",
 	HOUSE_NOBLE_CANT_LEAVE = "La residencia de Noble se deja al dejar de ser Noble",
 	HOUSE_NONE = "No tienes casa",

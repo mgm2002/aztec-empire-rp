@@ -7,6 +7,7 @@ return {
 	PeasantSpawn = "PeasantSpawn", -- SpawnLocations fuera de la ciudad
 	CitySpawn = "CitySpawn", -- SpawnLocations dentro de la ciudad
 	ThroneSpawn = "ThroneSpawn", -- donde aparece el Emperador, en el palacio
+	Npc = "Npc", -- modelo R15 de un NPC de ambiente (atributo NpcType: Campesino, Cargador, Comerciante, Guardia, Sacerdote)
 	PrisonSpawn = "PrisonSpawn", -- celda de la prisión
 	CityZone = "CityZone", -- bloques invisibles que cubren Tenochtitlan
 	CitizenGate = "CitizenGate", -- puesto de la calzada donde se compra la ciudadanía
