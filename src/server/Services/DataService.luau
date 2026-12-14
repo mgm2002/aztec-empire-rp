@@ -14,6 +14,21 @@
 --
 -- El cacao también se muestra como atributo "Cacao" del Player y en el
 -- leaderboard. Nadie más debe escribir esos valores.
+--
+-- LO QUE NUNCA SE PIERDE (Max, 2026-12-14): el cacao y lo comprado con
+-- Robux. Reglas para cualquier actualización futura:
+--   1. NUNCA cambiar Config.Data.StoreName ni la clave "Player_<UserId>".
+--      Cambiarlas = todos los jugadores empiezan de cero.
+--   2. NUNCA borrar ni renombrar un campo del TEMPLATE de PROTECTED_KEYS.
+--      Si algo guardado debe cambiar de forma, se hace con una migración
+--      (Util/DataMigrations) y se sube TEMPLATE.Version.
+--   3. Agregar campos nuevos sí se puede: Reconcile los pone solo.
+--   4. Las compras con Robux pasan por PurchaseService; nadie más usa
+--      MarketplaceService.ProcessReceipt.
+-- Un perfil se protege así: bloqueo de sesión de ProfileStore (un solo
+-- servidor a la vez), guardado cada 5 min y al cerrar el servidor
+-- (BindToClose), y recibos de compra que se confirman guardados antes de
+-- decirle a Roblox que la compra quedó.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -24,6 +39,7 @@ local Config = require(Shared.Config)
 local Strings = require(Shared.Strings)
 local Signal = require(Shared.Util.Signal)
 local ProfileStore = require(script.Parent.Parent.Packages.ProfileStore)
+local DataMigrations = require(script.Parent.Parent.Util.DataMigrations)
 
 local DataService = {
 	Priority = 1, -- carga antes que los demás servicios
@@ -40,15 +56,33 @@ local TEMPLATE = {
 	Stats = {
 		Playtime = 0, -- segundos jugados en total
 		Deaths = 0,
+		RobuxSpent = 0, -- Robux gastados en productos (no incluye gamepasses)
 	},
-	Version = 1,
+	-- Últimos PurchaseId de productos con Robux ya entregados. Evita dar
+	-- dos veces la misma compra (Roblox puede repetir un recibo).
+	Receipts = {} :: { string },
+	-- Veces que se compró cada producto (para soporte: "¿sí me llegó?").
+	Purchases = {} :: { [string]: number },
+	Version = 1, -- versión del perfil; ver Util/DataMigrations
 }
 
 type Data = typeof(TEMPLATE)
 
+-- Campos que guardan cacao o compras con Robux. Si alguien los quita del
+-- TEMPLATE, el servidor se niega a arrancar el guardado (mejor que borrar).
+local PROTECTED_KEYS = { "Cacao", "Passes", "Receipts", "Purchases", "Stats", "Version" }
+
+-- Cuántos PurchaseId se recuerdan (los recibos repetidos llegan pronto).
+local RECEIPT_MEMORY = 100
+
+-- Segundos que se espera al salir un jugador antes de cerrar su perfil,
+-- para que otros servicios alcancen a pagarle (p. ej. reembolso de casa).
+local LEAVE_SAVE_DELAY = 1
+
 local store: any
 local profiles: { [Player]: any } = {}
 local joinTimes: { [Player]: number } = {}
+local storeReady = false
 
 local function toAmount(amount: number): number?
 	if type(amount) ~= "number" or amount ~= amount or amount == math.huge then
@@ -85,7 +119,33 @@ local function setCacao(player: Player, profile: any, newValue: number, delta: n
 	DataService.CacaoChanged:Fire(player, newValue, delta, reason)
 end
 
+-- Arregla valores dañados sin perder nada que se pueda rescatar.
+local function sanitize(player: Player, data: any)
+	local cacao = tonumber(data.Cacao)
+	if cacao == nil or cacao ~= cacao or cacao == math.huge or cacao == -math.huge then
+		warn(`[DataService] Cacao inválido en el perfil de {player.UserId}: {data.Cacao}; se deja en 0`)
+		cacao = 0
+	end
+	data.Cacao = math.max(0, math.floor(cacao :: number))
+
+	if type(data.Passes) ~= "table" then
+		data.Passes = {}
+	end
+	if type(data.Receipts) ~= "table" then
+		data.Receipts = {}
+	end
+	if type(data.Purchases) ~= "table" then
+		data.Purchases = {}
+	end
+end
+
 local function onPlayerAdded(player: Player)
+	if not storeReady then
+		-- El guardado no arrancó (ver el error de DataService.Init en la
+		-- consola). Sin perfil no se puede ganar ni gastar cacao.
+		player:Kick(Strings.Get("DATA_LOAD_FAILED"))
+		return
+	end
 	local profile = store:StartSessionAsync(`Player_{player.UserId}`, {
 		Cancel = function()
 			return player.Parent ~= Players
@@ -97,8 +157,23 @@ local function onPlayerAdded(player: Player)
 		return
 	end
 
+	-- Migraciones ANTES de Reconcile: un paso puede necesitar ver los
+	-- campos viejos tal como estaban.
+	local status, migrated, detail = DataMigrations.Run(profile.Data)
+	if status ~= "ok" then
+		-- "future": lo guardó un servidor con código más nuevo; este
+		-- servidor viejo no lo debe tocar. "error": una migración falló.
+		-- En los dos casos se cierra la sesión SIN cambiar los datos.
+		warn(`[DataService] Perfil de {player.UserId} no se usa ({status}): {detail}`)
+		profile:EndSession()
+		player:Kick(Strings.Get(if status == "future" then "DATA_OLD_SERVER" else "DATA_LOAD_FAILED"))
+		return
+	end
+	profile.Data = migrated
+
 	profile:AddUserId(player.UserId) -- requisito de privacidad (GDPR)
 	profile:Reconcile() -- agrega campos nuevos del TEMPLATE a perfiles viejos
+	sanitize(player, profile.Data)
 
 	profile.OnSessionEnd:Connect(function()
 		profiles[player] = nil
@@ -128,8 +203,15 @@ local function onPlayerRemoving(player: Player)
 	local joined = joinTimes[player]
 	if joined then
 		profile.Data.Stats.Playtime += math.floor(os.clock() - joined)
+		joinTimes[player] = nil
 	end
-	profile:EndSession()
+	-- Se espera un momento para que los demás servicios que escuchan
+	-- PlayerRemoving (reembolsos, etc.) alcancen a sumar su cacao antes
+	-- del último guardado. Si el servidor se cierra en ese momento,
+	-- ProfileStore guarda todo en BindToClose de todas formas.
+	task.delay(LEAVE_SAVE_DELAY, function()
+		profile:EndSession()
+	end)
 end
 
 -- API --------------------------------------------------------------------
@@ -190,9 +272,113 @@ function DataService.TransferCacao(from: Player, to: Player, amount: number, rea
 	return true
 end
 
+-- Gamepasses: quien decide es Roblox (UserOwnsGamePassAsync) a través de
+-- PurchaseService. Esto queda para no romper código viejo.
 function DataService.HasPass(player: Player, passName: string): boolean
+	local PurchaseService = (require :: any)(script.Parent.PurchaseService)
+	return PurchaseService.HasPass(player, passName)
+end
+
+-- Respaldo de gamepasses en el perfil. Solo lo usa PurchaseService
+-- cuando Roblox no contesta (para no quitarle un pase a quien pagó).
+function DataService.GetPassRecord(player: Player, passName: string): boolean?
 	local profile = profiles[player]
-	return profile ~= nil and profile.Data.Passes[passName] == true
+	if not profile then
+		return nil
+	end
+	return profile.Data.Passes[passName] == true
+end
+
+function DataService.SetPassRecord(player: Player, passName: string, owned: boolean)
+	local profile = profiles[player]
+	if profile then
+		profile.Data.Passes[passName] = if owned then true else nil
+	end
+end
+
+-- Espera el siguiente guardado, el fin de la sesión o SAVE_WAIT_TIMEOUT
+-- segundos (lo que pase primero). Así una compra no se queda colgada si
+-- DataStore falla y el jugador se va.
+local SAVE_WAIT_TIMEOUT = 30
+local function waitForSave(profile: any)
+	local thread = coroutine.running()
+	local woke = false
+	local connections = {}
+	local function wake()
+		if woke then
+			return
+		end
+		woke = true
+		for _, connection in connections do
+			connection:Disconnect()
+		end
+		task.spawn(thread)
+	end
+	table.insert(connections, profile.OnAfterSave:Connect(wake))
+	table.insert(connections, profile.OnSessionEnd:Connect(wake))
+	task.delay(SAVE_WAIT_TIMEOUT, wake)
+	coroutine.yield()
+end
+
+-- Entrega UNA compra de producto con Robux (llamar solo desde
+-- PurchaseService dentro de ProcessReceipt). Sigue la receta de
+-- ProfileStore: si el PurchaseId ya está en Receipts no se entrega otra
+-- vez; si no, se llama grant() y se anota el PurchaseId. Luego se espera
+-- a que el guardado en DataStore confirme el PurchaseId; solo entonces se
+-- devuelve PurchaseGranted. Si algo falla devuelve NotProcessedYet y
+-- Roblox reintenta después (ni se pierde ni se cobra doble).
+function DataService.ProcessPurchaseAsync(
+	player: Player,
+	purchaseId: string,
+	productName: string,
+	robux: number,
+	grant: () -> boolean
+): Enum.ProductPurchaseDecision
+	local profile = profiles[player]
+	if not profile or not profile:IsActive() then
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+	local data = profile.Data
+
+	if table.find(data.Receipts, purchaseId) == nil then
+		local ok, result = pcall(grant)
+		if not ok or result ~= true then
+			warn(`[DataService] No se pudo entregar {productName} ({purchaseId}) a {player.UserId}: {result}`)
+			return Enum.ProductPurchaseDecision.NotProcessedYet
+		end
+		while #data.Receipts >= RECEIPT_MEMORY do
+			table.remove(data.Receipts, 1)
+		end
+		table.insert(data.Receipts, purchaseId)
+		data.Purchases[productName] = (data.Purchases[productName] or 0) + 1
+		if type(robux) == "number" and robux > 0 then
+			data.Stats.RobuxSpent += robux
+		end
+	end
+
+	local function isSaved(): boolean
+		local saved = profile.LastSavedData
+		local savedReceipts = saved and saved.Receipts
+		return type(savedReceipts) == "table" and table.find(savedReceipts, purchaseId) ~= nil
+	end
+
+	if isSaved() then
+		return Enum.ProductPurchaseDecision.PurchaseGranted
+	end
+	while profile:IsActive() do
+		local before = profile.LastSavedData
+		profile:Save()
+		if profile.LastSavedData == before then
+			waitForSave(profile)
+		end
+		if isSaved() then
+			return Enum.ProductPurchaseDecision.PurchaseGranted
+		end
+	end
+	-- La sesión terminó sin confirmar el guardado. Si el último guardado
+	-- sí incluyó el recibo, al reintentar Roblox lo encuentra en Receipts
+	-- y no se entrega doble; si no, se entrega entonces.
+	return Enum.ProductPurchaseDecision.NotProcessedYet
 end
 
 function DataService.IncrementStat(player: Player, statName: string, amount: number)
@@ -223,8 +409,41 @@ end
 -- Ciclo de vida -------------------------------------------------------------
 
 function DataService.Init()
-	local storeName = if RunService:IsStudio() then Config.Data.StudioStoreName else Config.Data.StoreName
+	-- Candados: si alguien rompe una regla de arriba, mejor no guardar
+	-- nada (los jugadores no entran) que guardar encima de sus datos.
+	for _, key in PROTECTED_KEYS do
+		assert((TEMPLATE :: any)[key] ~= nil, `DataService: falta el campo protegido {key} en TEMPLATE (no se borra, se migra)`)
+	end
+	assert(
+		TEMPLATE.Version == DataMigrations.CurrentVersion(),
+		`DataService: TEMPLATE.Version ({TEMPLATE.Version}) debe ser {DataMigrations.CurrentVersion()} (1 + pasos de DataMigrations)`
+	)
+	local liveName = Config.Data.StoreName
+	local studioName = Config.Data.StudioStoreName
+	assert(type(liveName) == "string" and liveName ~= "", "DataService: falta Config.Data.StoreName")
+	assert(studioName ~= liveName, "DataService: la tienda de Studio no puede ser la de los jugadores")
+
+	-- Studio NUNCA usa la tienda de los jugadores reales. Si el lugar no
+	-- tiene acceso a DataStores, ProfileStore usa una tienda de mentira
+	-- en memoria (no se guarda nada).
+	local storeName = if RunService:IsStudio() then studioName else liveName
 	store = ProfileStore.New(storeName, TEMPLATE)
+	storeReady = true
+
+	ProfileStore.OnError:Connect(function(message, name, key)
+		warn(`[DataService] Error de DataStore ({name}/{key}): {message}`)
+	end)
+	ProfileStore.OnOverwrite:Connect(function(name, key)
+		warn(`[DataService] Datos inválidos sobrescritos en {name}/{key}`)
+	end)
+	ProfileStore.OnCriticalToggle:Connect(function(isCritical)
+		if isCritical then
+			warn("[DataService] Roblox DataStore está fallando seguido; los cambios se guardarán cuando se recupere")
+		else
+			print("[DataService] DataStore se recuperó")
+		end
+	end)
+	print(`[DataService] Guardando en "{storeName}"{if RunService:IsStudio() then " (Studio, no son datos reales)" else ""}`)
 end
 
 function DataService.Start()
