@@ -322,20 +322,27 @@ _G.COCINA = function(ACCION)
 		return f
 	end
 	local vacios = {}
+	-- Primero lo recién importado en Workspace (fuera de los puestos y nopaleras ya colocados);
+	-- si no hay, la pieza de la plantilla vieja. Así un glb nuevo siempre reemplaza al anterior.
+	local colocados = { workspace:FindFirstChild("Puestos_Comida"), workspace:FindFirstChild("Nopaleras") }
 	local function buscar(nombre, destino)
-		local p = destino and destino:FindFirstChild(nombre)
-		if p then
-			return p
-		end
 		for _, d in workspace:GetDescendants() do
 			if d:IsA("MeshPart") and d.Name == nombre then
-				if d.Parent ~= workspace then
-					vacios[d.Parent] = true
+				local dentro = false
+				for _, c in colocados do
+					if c and d:IsDescendantOf(c) then
+						dentro = true
+					end
 				end
-				return d
+				if not dentro then
+					if d.Parent ~= workspace then
+						vacios[d.Parent] = true
+					end
+					return d
+				end
 			end
 		end
-		return nil
+		return destino and destino:FindFirstChild(nombre)
 	end
 
 	if ACCION == "armar" then
