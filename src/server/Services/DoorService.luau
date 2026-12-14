@@ -4,7 +4,8 @@
 -- Con [E] la puerta se abre o se cierra al instante (sin animación): las
 -- hojas saltan a su posición guardada en PivotAbierta / PivotCerrada.
 --   * Dueño (atributo OwnerUserId de la casa): abre y cierra desde los 2 lados.
---   * Casa sin dueño: abierta y cualquiera la usa (hasta que exista la pieza G).
+--   * Casa sin dueño: abierta; su [E] abre el menú de casas (HouseController).
+--   * Con llave o con la casa "abierta para todos" (HouseService) también abren.
 --   * Quien está adentro puede abrir para salir.
 --   * Los demás, desde afuera y con la puerta cerrada, tocan la puerta: suena
 --     y al dueño le llega el aviso.
@@ -107,6 +108,11 @@ local function onTriggered(door: Instance, player: Player)
 		return
 	end
 	if (root.Position - aviso.Position).Magnitude > DoorsConfig.MaxDistance + 4 then
+		return
+	end
+
+	-- Casa libre: su [E] abre el menú de casas en el cliente (HouseController).
+	if DoorRules.IsForSale(door) then
 		return
 	end
 

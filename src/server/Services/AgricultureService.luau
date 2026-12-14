@@ -10,8 +10,10 @@
 --   Sembrador UserId de quien sembró (solo él cosecha)
 --
 -- Reglas (Max, 12-dic):
---   * Siembran todos menos los Criminales: en los sembríos de su casa (dueño
---     = atributo OwnerUserId de la casa) o rentando uno comunal.
+--   * Siembran todos menos los Criminales: en los sembríos de su casa (quien
+--     vive ahí = atributo OwnerUserId, o quien tiene llave con permiso de
+--     sembrar) o rentando uno comunal si no tiene casa con sembríos.
+--   * Cuando la casa cambia de dueño se borra lo sembrado en ella.
 --   * Se siembra con la bolsita de semillas en la mano: 1 bolsita = 1 sembrío.
 --   * La planta sale del suelo al 60% de su tamaño y crece hasta el 100%
 --     (60 s maíz, 90 frijol, 120 calabaza, 180 chile).
@@ -33,6 +35,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local GameState = require(Shared.GameState)
+local HouseRules = require(Shared.HouseRules)
 local Strings = require(Shared.Strings)
 local Net = require(script.Parent.Parent.Util.Net)
 local DataService = require(script.Parent.DataService)
@@ -43,6 +46,8 @@ local LifeService = require(script.Parent.LifeService)
 local Agriculture = Config.Agriculture
 local Plot = Agriculture.Plot
 local CRIMINAL_TEAM = Config.Roles.ById.Criminal.Team
+local PEASANT_TEAM = Config.Roles.ById.Peasant.Team
+local Campesinos = Agriculture.Campesinos
 
 local AgricultureService = {
 	Priority = 70,
@@ -53,6 +58,7 @@ type Entry = {
 	prompt: ProximityPrompt,
 	comunal: string?,
 	casaId: number?,
+	auto: any?, -- chinampa de campesinos: cultivo que crece solo
 	crop: any?, -- Config.Agriculture.Crop
 	planter: number,
 	startedAt: number,
@@ -63,6 +69,7 @@ type Entry = {
 }
 
 local entries: { [BasePart]: Entry } = {}
+local autoPlant: (entry: Entry) -> ()
 local growing: { [Entry]: true } = {}
 
 ---------------------------------------------------------------- casas
@@ -89,8 +96,21 @@ end
 
 local function houseOwner(casaId: number): number?
 	local house = findHouse(casaId)
-	local owner = house and house:GetAttribute("OwnerUserId")
-	return if type(owner) == "number" and owner > 0 then owner else nil
+	return if house then HouseRules.Owner(house) else nil
+end
+
+-- Vive en una casa que tiene sembríos (entonces no renta comunales).
+local function hasFarmHouse(userId: number): boolean
+	local folder = HouseRules.Folder()
+	if not folder then
+		return false
+	end
+	for _, house in folder:GetChildren() do
+		if HouseRules.Owner(house) == userId and (house:GetAttribute("NumSembrios") or 0) > 0 then
+			return true
+		end
+	end
+	return false
 end
 
 ---------------------------------------------------------------- planta
@@ -250,12 +270,16 @@ local function sow(player: Player, entry: Entry)
 	end
 
 	if entry.casaId then
-		local owner = houseOwner(entry.casaId)
-		if owner ~= player.UserId then
-			notify(player, if owner then "FARM_NOT_YOURS" else "FARM_HOUSE_FREE")
+		local house = findHouse(entry.casaId)
+		if not (house and HouseRules.CanFarm(house, player.UserId)) then
+			notify(player, if houseOwner(entry.casaId) then "FARM_NOT_YOURS" else "FARM_HOUSE_FREE")
 			return
 		end
 	elseif entry.comunal then
+		if hasFarmHouse(player.UserId) then
+			notify(player, "FARM_COMUNAL_HAS_HOUSE")
+			return
+		end
 		if comunalCount(player.UserId) >= Plot.ComunalMaxPerPlayer then
 			notify(player, "FARM_COMUNAL_MAX", { max = Plot.ComunalMaxPerPlayer })
 			return
@@ -302,12 +326,29 @@ local function holdsCoa(player: Player): boolean
 	return tool ~= nil and string.find(string.lower(tool.Name), "coa", 1, true) ~= nil
 end
 
+-- Sembrío de campesinos: vuelve a crecer solo el mismo cultivo.
+autoPlant = function(entry: Entry)
+	entry.crop = entry.auto
+	entry.planter = 0
+	entry.startedAt = os.clock()
+	entry.step = 0
+	spawnPlant(entry)
+	setState(entry, "creciendo")
+	entry.part:SetAttribute("ListoEn", Workspace:GetServerTimeNow() + entry.auto.GrowSeconds)
+	growing[entry] = true
+end
+
 local function harvest(player: Player, entry: Entry)
 	local crop = entry.crop
 	if not crop then
 		return
 	end
-	if entry.planter ~= player.UserId then
+	if entry.auto then
+		if player.Team and player.Team.Name ~= PEASANT_TEAM then -- sin Team = rol inicial (campesino)
+			notify(player, "FARM_ONLY_PEASANTS")
+			return
+		end
+	elseif entry.planter ~= player.UserId then
 		notify(player, "FARM_NOT_YOUR_CROP")
 		return
 	end
@@ -320,7 +361,11 @@ local function harvest(player: Player, entry: Entry)
 		return
 	end
 	InventoryService.Add(player, crop.Sack, 1)
-	clearPlot(entry)
+	if entry.auto then
+		autoPlant(entry)
+	else
+		clearPlot(entry)
+	end
 	notify(player, "FARM_HARVESTED", { crop = Strings.Get(crop.Name) })
 end
 
@@ -331,6 +376,8 @@ local function onTriggered(player: Player, entry: Entry)
 	elseif state == "creciendo" and entry.crop then
 		local left = math.max(0, math.ceil(entry.crop.GrowSeconds - (os.clock() - entry.startedAt)))
 		notify(player, "FARM_GROWING", { crop = Strings.Get(entry.crop.Name), seconds = left })
+	elseif entry.auto then
+		autoPlant(entry)
 	else
 		sow(player, entry)
 	end
@@ -344,7 +391,9 @@ local function setupPlot(part: Instance)
 	end
 	local casaId = part:GetAttribute("CasaId")
 	local comunal = part:GetAttribute("Comunal")
-	if type(casaId) ~= "number" and type(comunal) ~= "string" then
+	local autoId = part:GetAttribute(Campesinos.Attribute)
+	local auto = if type(autoId) == "string" then Agriculture.CropsById[autoId] else nil
+	if type(casaId) ~= "number" and type(comunal) ~= "string" and not auto then
 		return -- sembrío sin dueño (p. ej. el de prueba): no se usa
 	end
 
@@ -364,6 +413,7 @@ local function setupPlot(part: Instance)
 		prompt = prompt,
 		comunal = if type(comunal) == "string" then comunal else nil,
 		casaId = if type(casaId) == "number" then casaId else nil,
+		auto = auto,
 		crop = nil,
 		planter = 0,
 		startedAt = 0,
@@ -378,7 +428,11 @@ local function setupPlot(part: Instance)
 	if old then
 		old:Destroy()
 	end
-	setState(entry, "vacio")
+	if auto then
+		autoPlant(entry)
+	else
+		setState(entry, "vacio")
+	end
 	prompt.Triggered:Connect(function(player)
 		onTriggered(player, entry)
 	end)
@@ -487,7 +541,8 @@ local function onDevChat(player: Player, message: string)
 	if message == "/crecer" then
 		local count = 0
 		for entry in growing do
-			if entry.planter == player.UserId then
+			local near = entry.auto and root and (entry.part.Position - root.Position).Magnitude < 200
+			if entry.planter == player.UserId or near then
 				entry.startedAt -= 10000
 				count += 1
 			end
@@ -513,6 +568,31 @@ function AgricultureService.Start()
 
 	Players.PlayerRemoving:Connect(function(player)
 		clearPlanter(player.UserId)
+	end)
+	-- La casa cambió de dueño (se compró, se rentó o quedó libre): lo
+	-- sembrado en sus sembríos se pierde.
+	local function watchHouse(house: Instance)
+		local id = house:GetAttribute("CasaId")
+		if type(id) ~= "number" then
+			return
+		end
+		housesById[id] = house
+		house:GetAttributeChangedSignal("OwnerUserId"):Connect(function()
+			for _, entry in entries do
+				if entry.casaId == id and entry.crop then
+					clearPlot(entry)
+				end
+			end
+		end)
+	end
+	task.spawn(function()
+		local casas = Workspace:WaitForChild("Casas", 30)
+		if casas then
+			for _, house in casas:GetChildren() do
+				watchHouse(house)
+			end
+			casas.ChildAdded:Connect(watchHouse)
+		end
 	end)
 	LifeService.NewLife:Connect(function(player: Player)
 		clearPlanter(player.UserId)
