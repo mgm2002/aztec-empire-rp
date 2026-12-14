@@ -21,8 +21,10 @@ return {
 	-- Cuántos NPC hay a la vez en TODA la ciudad cuando está llena (de 7 a 18 h).
 	-- No todos se dibujan: cada jugador ve solo los cercanos (Visible).
 	Population = {
-		Campesino = 90, -- chinampas: de su casa a sus sembríos
-		Cargador = 30, -- calzadas, mercado y Granero, con cacaxtli
+		-- Prueba 2 (13-dic): con 90 y 30 las chinampas y las calzadas se veían vacías.
+		-- Cuántos hay en el servidor casi no cuesta; lo caro es cuántos se dibujan.
+		Campesino = 160, -- chinampas: de su casa a sus sembríos
+		Cargador = 80, -- calzadas, mercado y Granero, con cacaxtli
 		Comerciante = 36, -- compradores del mercado
 		Sacerdote = 16, -- recinto: entre templos e ídolos
 		Guardia = 12, -- recinto (sale con los Guerreros Águila)
@@ -52,6 +54,9 @@ return {
 	-- Compradores del mercado: fracción de Comerciante que en realidad son
 	-- campesinos con su canasta.
 	ShopperPeasantShare = 0.3,
+	-- Viajeros de las calzadas: fracción de Cargador que son campesinos o
+	-- comerciantes (sin cacaxtli).
+	TravelerShare = 0.35,
 
 	-- Velocidad al caminar (studs por segundo; un jugador corre a 16).
 	Speed = {
@@ -145,6 +150,9 @@ return {
 			{ Name = "Poniente", From = Vector3.new(-3120, 0, 560), To = Vector3.new(470, 0, 560) },
 			{ Name = "Sur", From = Vector3.new(1218, 0, 3860), To = Vector3.new(1218, 0, 1335) },
 		},
+		-- Isla de la ciudad (del generador de terreno): los puntos del mercado y
+		-- del recinto nunca salen de aquí.
+		Island = { Min = Vector3.new(462, 0, -210), Max = Vector3.new(2002, 0, 1344) },
 		CausewayLane = { 6, 16 }, -- studs a la derecha del centro (ida y vuelta no chocan)
 		CausewayBlend = 40, -- al llegar a la isla se juntan al centro en estos studs
 	},

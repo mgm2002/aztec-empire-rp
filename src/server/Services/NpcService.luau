@@ -344,6 +344,13 @@ end
 
 -- Puntos del piso de una zona donde una persona cabe parada.
 local function sampleFloor(lo: Vector3, hi: Vector3, avoid: { { Vector3 } }): { Vector3 }
+	-- Nunca fuera de la isla: la caja del Coatepantli llega hasta las calzadas.
+	local island = NET.Island
+	lo = Vector3.new(math.max(lo.X, island.Min.X), lo.Y, math.max(lo.Z, island.Min.Z))
+	hi = Vector3.new(math.min(hi.X, island.Max.X), hi.Y, math.min(hi.Z, island.Max.Z))
+	if lo.X >= hi.X or lo.Z >= hi.Z then
+		return {}
+	end
 	local step = NET.SampleStep
 	local hits: { Vector3 } = {}
 	local counts: { [number]: number } = {}
@@ -978,7 +985,11 @@ local function planComerciante(spots: { Vector3 }): Built?
 end
 
 local function planCargador(spots: { Vector3 }): Built?
+	-- Algunos son viajeros: campesinos o comerciantes que van y vienen por la calzada.
 	local mold = pickMold("Cargador")
+	if rng:NextNumber() < Npcs.TravelerShare then
+		mold = pickMold(if rng:NextNumber() < 0.5 then "Campesino" else "Comerciante") or mold
+	end
 	if not mold or #causeways == 0 then
 		return nil
 	end
