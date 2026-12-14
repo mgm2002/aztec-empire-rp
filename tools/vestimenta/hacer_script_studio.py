@@ -11,7 +11,8 @@ TYPES = {"HatAttachment": "Hat", "HairAttachment": "Hair", "FaceCenterAttachment
 rows = []
 for name, d in sorted(info.items()):
     x, y, z = d["offset_roblox"]
-    rows.append(f'\t{{ "{name}", "{d["attachment"]}", Vector3.new({x}, {y}, {z}), "{TYPES.get(d["attachment"], "Unknown")}" }},')
+    sx, sy, sz = d["size"]  # Blender (x, y, z) en studs -> Roblox (x, z, y)
+    rows.append(f'\t{{ "{name}", "{d["attachment"]}", Vector3.new({x}, {y}, {z}), "{TYPES.get(d["attachment"], "Unknown")}", Vector3.new({sx}, {sz}, {sy}) }},')
 lua = f'''-- HacerAccesorios.lua: convierte las mallas importadas de la vestimenta en Accessory.
 -- 1) Importa los .glb de la carpeta glb (Gestor de recursos o Importar 3D). Pueden quedar en Workspace.
 -- 2) Pega esto en la barra de comandos con SOLO_LISTAR = true y Ctrl+Enter: dice qué encontró.
@@ -19,7 +20,7 @@ lua = f'''-- HacerAccesorios.lua: convierte las mallas importadas de la vestimen
 --    ServerStorage._Respaldo_Vestimenta). Re-ejecutable.
 local SOLO_LISTAR = true
 
-local PIEZAS = {{ -- nombre, punto de unión, posición del punto respecto al centro de la malla (studs), tipo
+local PIEZAS = {{ -- nombre, punto de unión, posición del punto respecto al centro de la malla (studs), tipo, tamaño (studs)
 {chr(10).join(rows)}
 }}
 
@@ -62,13 +63,15 @@ respaldo.Name = "_Respaldo_Vestimenta"
 
 local hechos, faltan = {{}}, {{}}
 for _, p in PIEZAS do
-	local nombre, punto, offset, tipo = p[1], p[2], p[3], p[4]
+	local nombre, punto, offset, tipo, tam = p[1], p[2], p[3], p[4], p[5]
 	local malla = buscar(nombre)
 	if not malla then
 		table.insert(faltan, nombre)
 		continue
 	end
-	table.insert(hechos, nombre .. " (" .. malla:GetFullName() .. ")")
+	-- El glb va en metros (1 stud = 0.28 m) y Studio lo importa sin convertir: queda x0.28. Se lleva al tamaño real.
+	local escala = tam.Magnitude / malla.Size.Magnitude
+	table.insert(hechos, string.format("%s x%.2f", nombre, escala))
 	if SOLO_LISTAR then
 		continue
 	end
@@ -83,6 +86,9 @@ for _, p in PIEZAS do
 	pcall(function()
 		acc.AccessoryType = Enum.AccessoryType[tipo]
 	end)
+	if math.abs(escala - 1) > 0.05 then
+		malla.Size = malla.Size * escala
+	end
 	malla.Name = "Handle"
 	malla.Anchored = false
 	malla.CanCollide = false
@@ -92,7 +98,10 @@ for _, p in PIEZAS do
 	malla.Parent = acc
 	local at = Instance.new("Attachment")
 	at.Name = punto
-	at.CFrame = CFrame.new(offset) * (giro[punto] or CFrame.identity)
+	-- El importador de Studio deja la malla girada 180° en Y (el frente del glb queda atrás):
+	-- se compensa en el punto de unión (probado en Studio el 13-dic).
+	at.CFrame = CFrame.Angles(0, math.pi, 0) * CFrame.new(offset) * (giro[punto] or CFrame.identity)
+	acc:SetAttribute("_Giro180", true)
 	at.Parent = malla
 	acc.Parent = destino
 	if modeloImportado and modeloImportado:IsA("Model") and #modeloImportado:GetDescendants() == 0 then
