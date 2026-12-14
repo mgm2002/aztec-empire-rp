@@ -18,7 +18,6 @@
 -- SoloSin y Funcion = "Talleres": FeatureWorldService los quita el día que se
 -- prenda Config.Features.Talleres.
 
-local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -26,6 +25,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Strings = require(Shared.Strings)
+local Tagged = require(Shared.Util.Tagged)
 local OutfitService = require(script.Parent.OutfitService)
 
 local SIGN_TAG = "LetreroLocal"
@@ -177,16 +177,9 @@ end
 ---------------------------------------------------------------- ciclo de vida
 
 function LocalesService.Start()
-	for _, part in CollectionService:GetTagged(SIGN_TAG) do
-		writeSign(part)
-	end
-	CollectionService:GetInstanceAddedSignal(SIGN_TAG):Connect(writeSign)
-	for _, spot in CollectionService:GetTagged(VENDOR_TAG) do
-		task.spawn(placeVendor, spot)
-	end
-	CollectionService:GetInstanceAddedSignal(VENDOR_TAG):Connect(function(spot)
-		task.spawn(placeVendor, spot)
-	end)
+	-- Tagged.Each solo entrega lo que está en Workspace (no la plantilla ni los respaldos de ServerStorage).
+	Tagged.Each(SIGN_TAG, writeSign)
+	Tagged.Each(VENDOR_TAG, placeVendor)
 end
 
 return LocalesService
