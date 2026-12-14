@@ -306,6 +306,41 @@ local function build(): ScreenGui
 	appointments.Parent = body
 	appointmentsFrame = appointments
 
+	-- Renunciar: hay que tocar dos veces (la segunda en menos de 4 s).
+	local resign = make("TextButton", {
+		Name = "Renunciar",
+		AutoButtonColor = true,
+		BackgroundColor3 = Theme.Track,
+		BorderSizePixel = 0,
+		FontFace = Theme.Font,
+		LayoutOrder = 9,
+		Size = UDim2.new(1, -8, 0, 30),
+		Text = Strings.Get("GOV_RESIGN"),
+		TextColor3 = Theme.Bad,
+		TextSize = 14,
+		ZIndex = 3,
+	}, {
+		Kit.corner(5),
+		make("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = Theme.Bad, Thickness = 1 }),
+	} :: { any })
+	local armedAt = 0
+	resign.Activated:Connect(function()
+		if os.clock() - armedAt <= 4 then
+			armedAt = 0
+			resign.Text = Strings.Get("GOV_RESIGN")
+			Remotes.Get("RequestAction"):FireServer("RenunciarTrono", {})
+			return
+		end
+		armedAt = os.clock()
+		resign.Text = Strings.Get("GOV_RESIGN_CONFIRM")
+		task.delay(4.2, function()
+			if armedAt ~= 0 and os.clock() - armedAt > 4 then
+				resign.Text = Strings.Get("GOV_RESIGN")
+			end
+		end)
+	end)
+	resign.Parent = body
+
 	screen.Parent = player:WaitForChild("PlayerGui")
 	return screen
 end

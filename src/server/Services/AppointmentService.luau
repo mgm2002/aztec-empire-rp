@@ -56,6 +56,11 @@ function AppointmentService.Count(roleId: string): number
 	return count
 end
 
+-- ¿Es un puesto que nombra el Emperador (Noble, Sumo Sacerdote)?
+function AppointmentService.IsAppointed(roleId: string): boolean
+	return APPOINTED[roleId] == true
+end
+
 function AppointmentService.Quota(roleId: string): number
 	local role = Config.Roles.ById[roleId]
 	return role and role.Quota or 0
