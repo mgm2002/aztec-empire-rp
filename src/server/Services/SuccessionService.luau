@@ -12,7 +12,11 @@
 --   * muere (por edad o por lo que sea),
 --   * pasa Config.Economy.Throne.AfkSeconds sin moverse ni usar su panel
 --     (solo si hay alguien más que pueda tomarlo).
--- Al perder el trono vuelve al rol que tenía antes de subir.
+--   * renuncia desde Gobierno (solo si hay alguien más que pueda tomarlo;
+--     no vuelve a subir en Config.Economy.Throne.ResignSeconds, salvo que
+--     no haya nadie más).
+-- Al perder el trono vuelve al rol que tenía antes de subir; un Noble o
+-- Sumo Sacerdote regresa a Ciudadano (Max, 14-dic).
 --
 -- El Emperador tiene impunidad (Max, 13-dic): nunca se vuelve criminal; el
 -- sistema de crimen debe preguntar SuccessionService.HasImpunity(player).
@@ -28,6 +32,7 @@ local Net = require(script.Parent.Parent.Util.Net)
 local DataService = require(script.Parent.DataService)
 local EconomyService = require(script.Parent.EconomyService)
 local RoleSpawnService = require(script.Parent.RoleSpawnService)
+local AppointmentService = require(script.Parent.AppointmentService)
 
 local Throne = Config.Economy.Throne
 
@@ -45,6 +50,7 @@ local lastActive: { [Player]: number } = {}
 local lastPosition: { [Player]: Vector3 } = {}
 local choosing = false
 local notBefore: { [Player]: number } = {} -- recién muerto: no vuelve al trono enseguida
+local resignedUntil: { [Player]: number } = {} -- renunció: otros van primero
 
 local function isAfk(player: Player): boolean
 	local at = lastActive[player]
@@ -55,11 +61,14 @@ local function markActive(player: Player)
 	lastActive[player] = os.clock()
 end
 
-local function canRule(player: Player, except: Player?): boolean
+local function canRule(player: Player, except: Player?, allowResigned: boolean?): boolean
 	if player == except or player.Parent ~= Players or not DataService.IsLoaded(player) then
 		return false
 	end
 	if (notBefore[player] or 0) > os.clock() then
+		return false
+	end
+	if not allowResigned and (resignedUntil[player] or 0) > os.clock() then
 		return false
 	end
 	if player:GetAttribute("DevRole") == true then -- /rol en Studio
@@ -69,11 +78,11 @@ local function canRule(player: Player, except: Player?): boolean
 end
 
 -- Mejor candidato: rango, luego edad, luego cacao.
-local function bestCandidate(except: Player?, skipAfk: boolean): Player?
+local function bestCandidate(except: Player?, skipAfk: boolean, allowResigned: boolean?): Player?
 	local best: Player? = nil
 	local bestKey: { number }? = nil
 	for _, player in Players:GetPlayers() do
-		if canRule(player, except) and not (skipAfk and isAfk(player)) then
+		if canRule(player, except, allowResigned) and not (skipAfk and isAfk(player)) then
 			local role = RoleSpawnService.RoleOf(player)
 			local roleId = if role.Id == "Emperor" then (previousRole[player] or Config.Roles.StartingRole) else role.Id
 			local key = {
@@ -103,7 +112,10 @@ local function crown(player: Player)
 	if role.Id == "Emperor" then
 		return
 	end
-	previousRole[player] = role.Id
+	-- Un Noble o Sumo Sacerdote deja su puesto: al bajar del trono regresa a
+	-- Ciudadano (Max, 14-dic). Los demás regresan a su rol.
+	local base = AppointmentService.BaseRole(player)
+	previousRole[player] = if AppointmentService.IsAppointed(role.Id) then "Citizen" else base
 	markActive(player)
 	RoleSpawnService.SetRole(player, "Emperor")
 	Net.FireAll("Notify", "EMPEROR_NEW", { name = player.DisplayName })
@@ -117,7 +129,9 @@ local function fillThrone(except: Player?)
 	end
 	choosing = true
 	if not EconomyService.GetEmperor(except) then
-		local candidate = bestCandidate(except, true) or bestCandidate(except, false)
+		local candidate = bestCandidate(except, true)
+			or bestCandidate(except, false)
+			or bestCandidate(except, false, true)
 		if candidate then
 			crown(candidate)
 		end
@@ -145,6 +159,20 @@ end
 
 function SuccessionService.GetPreviousRole(player: Player): string?
 	return previousRole[player]
+end
+
+-- El Emperador deja el trono por su voluntad (botón en Gobierno).
+local function resign(player: Player)
+	if RoleSpawnService.RoleOf(player).Id ~= "Emperor" then
+		return
+	end
+	if not (bestCandidate(player, true) or bestCandidate(player, false)) then
+		Net.Fire(player, "Notify", "EMPEROR_RESIGN_ALONE")
+		return
+	end
+	resignedUntil[player] = os.clock() + (Throne.ResignSeconds or 300)
+	dethrone(player, "EMPEROR_RESIGNED")
+	fillThrone(player)
 end
 
 local function watchCharacter(player: Player, character: Model)
@@ -187,8 +215,12 @@ function SuccessionService.Start()
 	for _, player in Players:GetPlayers() do
 		onPlayerAdded(player)
 	end
+	Net.OnAction("RenunciarTrono", function(player, _data)
+		resign(player)
+	end)
 	Players.PlayerRemoving:Connect(function(player)
 		previousRole[player] = nil
+		resignedUntil[player] = nil
 		lastActive[player] = nil
 		lastPosition[player] = nil
 		notBefore[player] = nil
