@@ -124,6 +124,42 @@ local es: { [string]: string } = {
 	TREASURY_EMPTY = "Tu cacao no alcanzó para pagar todos los salarios.",
 	WAGE_CHANGED = "El Emperador fijó el salario en {amount} cacao.",
 	TAX_CHANGED = "El Emperador fijó el tributo en {percent}%.",
+	APPOINT_OFFER = "El Emperador {emperor} te nombra {role}. ¿Aceptas?",
+	APPOINT_SENT = "Le ofreciste a {name} ser {role}",
+	APPOINT_DONE = "{name} ahora es {role}",
+	APPOINT_DECLINED = "{name} no aceptó ser {role}",
+	APPOINT_REMOVED = "{name} ya no es {role}",
+	APPOINT_LOST_DEATH = "{name} murió y dejó de ser {role}",
+	APPOINT_FULL = "Ya están los {quota} lugares de {role} ocupados",
+	APPOINT_ALREADY = "{name} ya es {role}",
+	APPOINT_NEEDS_CITIZEN = "{name} es campesino: primero debe hacerse ciudadano",
+	APPOINT_NOT_ELIGIBLE = "{name} no se puede nombrar",
+	APPOINT_PENDING = "{name} todavía no contesta tu oferta",
+	GOV_APPOINT_TITLE = "Nombramientos",
+	GOV_APPOINT_COUNT = "{role}: {count} de {quota}",
+	GOV_APPOINT_REMOVE = "Quitar",
+	GOV_APPOINT_PEOPLE = "Nombrar a",
+	GOV_APPOINT_NOBODY = "No hay ciudadanos para nombrar. Los campesinos primero compran la ciudadanía.",
+	GOV_APPOINT_EMPTY = "Nadie todavía",
+	ROLES_TITLE = "Roles del imperio",
+	ROLES_YOURS = "Tu rol",
+	ROLES_COUNT = "{count} de {quota}",
+	ROLES_COUNT_FREE = "{count} jugadores",
+	ROLES_SOON = "Próximamente",
+	ROLES_BUY_CITIZEN = "Hacerme ciudadano ({price} cacao)",
+	ROLES_ENLIST = "Alistarme ({price} cacao)",
+	ROLE_INFO_Emperor = "Gobierna el imperio: fija el salario y el tributo, y nombra Nobles y Sumos Sacerdotes. Cobra el tributo de las ventas y paga los salarios de su bolsillo.",
+	ROLE_HOW_Emperor = "Cuando el trono está vacío lo toma el de mayor rango; en el mismo rol, el de más edad.",
+	ROLE_INFO_Noble = "Consejeros del Emperador. Viven en los palacios del recinto imperial y son los primeros en la fila del trono.",
+	ROLE_HOW_Noble = "Te nombra el Emperador (4 lugares). Antes debes ser ciudadano.",
+	ROLE_INFO_HighPriest = "Cuidan los templos y a los dioses. Siguen a los Nobles en la fila del trono.",
+	ROLE_HOW_HighPriest = "Te nombra el Emperador (4 lugares). Antes debes ser ciudadano.",
+	ROLE_INFO_Citizen = "Pueden vivir y trabajar en la ciudad, comprar casa y recibir nombramientos.",
+	ROLE_HOW_Citizen = "Compra la ciudadanía aquí o con el Señor azteca de la chinampa de los campesinos.",
+	ROLE_INFO_Peasant = "Todos empiezan aquí. Cosechan la chinampa de los campesinos y venden los costales al capataz.",
+	ROLE_INFO_Warrior = "Defienden la ciudad y cuidan el cuartel. Son la fuerza del Emperador.",
+	ROLE_HOW_Warrior = "Alístate aquí o en el letrero del cuartel: ciudadanos de 16 años o más (15 lugares).",
+	ROLE_HOW_Peasant = "Es el rol con el que empiezas.",
 	EMPEROR_NEW = "{name} es el nuevo Emperador",
 	EMPEROR_YOU = "¡Eres el Emperador! Abre Gobierno para fijar el salario y el tributo",
 	EMPEROR_LOST_DEATH = "{name} murió y dejó el trono",
@@ -435,6 +471,11 @@ local es: { [string]: string } = {
 }
 
 local current = es
+
+-- true si existe el texto (para textos opcionales, sin aviso en la consola).
+function Strings.Has(key: string): boolean
+	return current[key] ~= nil or es[key] ~= nil
+end
 
 function Strings.Get(key: string, args: { [string]: any }?): string
 	local text = current[key] or es[key]

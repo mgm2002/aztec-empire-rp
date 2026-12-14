@@ -28,6 +28,7 @@ local Net = require(script.Parent.Parent.Util.Net)
 local DataService = require(script.Parent.DataService)
 local EconomyService = require(script.Parent.EconomyService)
 local RoleSpawnService = require(script.Parent.RoleSpawnService)
+local AppointmentService = require(script.Parent.AppointmentService)
 
 local Throne = Config.Economy.Throne
 
@@ -103,7 +104,8 @@ local function crown(player: Player)
 	if role.Id == "Emperor" then
 		return
 	end
-	previousRole[player] = role.Id
+	-- Un Noble o Sacerdote deja su puesto: al bajar vuelve a su rol de antes.
+	previousRole[player] = AppointmentService.BaseRole(player)
 	markActive(player)
 	RoleSpawnService.SetRole(player, "Emperor")
 	Net.FireAll("Notify", "EMPEROR_NEW", { name = player.DisplayName })
