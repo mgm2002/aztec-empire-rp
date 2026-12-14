@@ -35,6 +35,9 @@ local es: { [string]: string } = {
 	NOT_ENOUGH_CACAO = "No tienes suficiente cacao",
 	DATA_LOAD_FAILED = "No se pudieron cargar tus datos. Vuelve a entrar en un momento.",
 	DATA_SESSION_ENDED = "Tu partida se abrió en otro servidor.",
+	DATA_OLD_SERVER = "Hay una versión nueva del juego. Vuelve a entrar para jugarla.",
+	PURCHASE_THANKS = "¡Gracias por tu compra! Recibiste {item}",
+	PURCHASE_PASS_THANKS = "¡Gracias! Ya tienes {item}",
 
 	-- Calendario azteca (Shared.Calendar)
 	CAL_NAME = "{number} {sign}",
