@@ -102,7 +102,7 @@ _G.COCINA = function(ACCION)
 		local M = Instance.new("Model")
 		M.Name = "Puesto_Comida"
 		local partes = {}
-		for _, nombre in { "Puesto_Estructura", "Puesto_Mostrador", "Puesto_Fogon", "Puesto_Loza" } do
+		for _, nombre in { "Puesto_Estructura", "Puesto_Mostrador", "Puesto_Fogon", "Puesto_Loza", "Puesto_Origen" } do
 			local p = buscar(nombre, viejo)
 			if not p then
 				problema("falta " .. nombre)
@@ -118,13 +118,14 @@ _G.COCINA = function(ACCION)
 		if viejo then
 			viejo:Destroy()
 		end
-		local mostrador = partes.Puesto_Mostrador
-		if not mostrador then
+		local origen = partes.Puesto_Origen
+		if not origen then
 			informe()
 			return
 		end
-		-- Origen = centro del piso. En Blender el mostrador ocupa x ±5.2, y -3.3..-1.5, z 0..3.
-		local O = mostrador.Position - R(0, -2.4, 1.5)
+		-- Origen = centro del piso (la marca Puesto_Origen está centrada en Blender (0, 0, 0.5)).
+		local O = origen.Position - R(0, 0, 0.5)
+		origen:Destroy()
 		local base = Instance.new("Part")
 		base.Name = "Base"
 		base.Anchored = true
@@ -132,29 +133,37 @@ _G.COCINA = function(ACCION)
 		base.CanQuery = false
 		base.CanTouch = false
 		base.Transparency = 1
-		base.Size = Vector3.new(12, 0.2, 8)
+		base.Size = Vector3.new(16, 0.2, 10)
 		base.CFrame = CFrame.new(O)
 		base.Parent = M
 		M.PrimaryPart = base
-		-- Colisiones invisibles: 4 postes, el mostrador y la banca.
-		local function caja(nombre, centro, tam)
+		-- Colisiones invisibles (medidas de cocina.py puesto2, en Blender: x ancho, y fondo con frente -Y, z alto).
+		local function caja(nombre, x, y, z, sx, sy, sz)
 			local c = Instance.new("Part")
 			c.Name = nombre
 			c.Anchored = true
 			c.CanCollide = true
 			c.CanTouch = false
 			c.Transparency = 1
-			c.Size = tam
-			c.CFrame = CFrame.new(O + centro)
+			c.Size = Vector3.new(sx, sz, sy)
+			c.CFrame = CFrame.new(O + R(x, y, z))
 			c.Parent = M
 		end
-		for _, p in { { -5.7, -3.7, 7.8 }, { 5.7, -3.7, 7.8 }, { -5.7, 3.7, 9 }, { 5.7, 3.7, 9 } } do
-			caja("Colision_Poste", R(p[1], p[2], p[3] / 2), Vector3.new(0.5, p[3], 0.5))
+		caja("Colision_Tarima", 0, 0, 0.275, 16.4, 10.4, 0.55)
+		caja("Colision_Escalon", 0, -5.6, 0.13, 7, 1, 0.26)
+		for _, p in { { -7.6, -4.6, 8.6 }, { 7.6, -4.6, 8.6 }, { -7.6, 4.6, 10.2 }, { 0, 4.6, 10.2 }, { 7.6, 4.6, 10.2 } } do
+			caja("Colision_Poste", p[1], p[2], 0.55 + p[3] / 2, 0.6, 0.6, p[3])
 		end
-		caja("Colision_Mostrador", R(0, -2.4, 1.5), Vector3.new(10.4, 3, 1.8))
-		caja("Colision_Banca", R(0, -5.4, 0.7), Vector3.new(5, 1.4, 1.1))
-		-- Fuegos bajo el comal y bajo la olla.
-		for i, p in { { -2.5, 2.0, 0.6 }, { 1.8, 2.0, 0.5 } } do
+		caja("Colision_Mostrador", 0, -2.9, 0.55 + 1.5, 12.4, 2, 3)
+		caja("Colision_Lateral", 6.6, 0.6, 0.55 + 1.35, 1.6, 3.6, 2.7)
+		caja("Colision_Pared", 0, 4.55, 0.55 + 2.5, 15.2, 0.3, 5)
+		for _, sx in { -1, 1 } do
+			caja("Colision_Media_Pared", sx * 7.55, 2.55, 0.55 + 1.6, 0.3, 4.1, 3.2)
+		end
+		caja("Colision_Fogon", 3.4, 2.8, 0.55 + 0.7, 3.6, 2.2, 1.4)
+		caja("Colision_Banca", 0, -7.2, 0.7, 6, 1.1, 1.4)
+		-- Fuegos: en la boca del fogón grande y bajo la olla de las 3 piedras.
+		for i, p in { { 3.4, 1.65, 1.0, 1.5 }, { -1.2, 3.0, 0.9, 2 } } do
 			local a = Instance.new("Part")
 			a.Name = "Fuego_" .. i
 			a.Anchored = true
@@ -166,7 +175,7 @@ _G.COCINA = function(ACCION)
 			a.CFrame = CFrame.new(O + R(p[1], p[2], p[3]))
 			a.Parent = M
 			local f = Instance.new("Fire")
-			f.Size = 2
+			f.Size = p[4]
 			f.Heat = 3
 			f.Parent = a
 			local l = Instance.new("PointLight")
@@ -237,12 +246,12 @@ _G.COCINA = function(ACCION)
 		end
 		local y = hit.Position.Y
 		local cf = CFrame.new(x, y, z) * CFrame.Angles(0, math.rad(giro), 0)
-		-- estorbos: lo que haya dentro del volumen del puesto (12 x 8, de 0.5 a 9 de alto)
+		-- estorbos: lo que haya dentro del volumen del puesto (16 x 10, de 0.6 a 11 de alto, más la banca al frente)
 		local op = OverlapParams.new()
 		op.FilterType = Enum.RaycastFilterType.Exclude
 		op.FilterDescendantsInstances = { destino or plantilla, workspace.Terrain }
 		local estorbos = {}
-		for _, parte in workspace:GetPartBoundsInBox(cf * CFrame.new(0, 4.75, 0), Vector3.new(12, 8.5, 8), op) do
+		for _, parte in workspace:GetPartBoundsInBox(cf * CFrame.new(0, 5.8, -1), Vector3.new(16.4, 10.4, 12.4), op) do
 			if parte.Size.Magnitude < 600 and parte.Transparency < 1 then
 				estorbos[parte:GetFullName()] = true
 			end
