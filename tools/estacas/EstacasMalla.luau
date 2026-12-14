@@ -24,6 +24,7 @@
 local ACCION = "ensayo"
 local RADIO_ENSAYO = 300
 local HACIA_AGUA_Z = 1 -- +Z de la malla mira al agua (Studio gira el glb 180°; confirmado en el 2.º ensayo 14-dic). Si sale al revés: "girar".
+local EXTRA_TALUD = 0.9 -- studs extra hacia el agua: el terreno que se ve llega más lejos que el que tocan los rayos
 local TAPA = true -- tapa de pasto (el muro viejo) sobre el talud, entre el pasto y el tejido
 
 local SS = game:GetService("ServerStorage")
@@ -176,7 +177,7 @@ for _, p in estacas:GetChildren() do
 	if p:IsA("Part") then
 		if p.Shape == Enum.PartType.Cylinder then
 			table.insert(palos, p)
-		elseif p.Material == Enum.Material.WoodPlanks then
+		elseif p.Material == Enum.Material.WoodPlanks or p:GetAttribute("_EstacaHecha") then
 			table.insert(muros, p)
 		end
 	end
@@ -318,7 +319,7 @@ for i, w in muros do
 		dudas += 1
 	end
 	local orilla0 = Vector3.new(c.X, NIVEL_AGUA, c.Z) - o * 0.5 -- el muro está 0.5 hacia el agua
-	local talud = math.max(0, pieTalud(orilla0, t, o, L) - 0.5) -- el tejido (0.4-0.6 de la malla) cae al pie
+	local talud = math.max(0, pieTalud(orilla0, t, o, L) - 0.5) + EXTRA_TALUD -- el tejido (0.4-0.6 de la malla) cae al pie
 	-- en las esquinas el tejido se alarga lo mismo que se movió hacia el agua, para que se junten
 	local ea = junto_a_muelle(orilla0 - t * (L / 2)) and 0 or talud
 	local eb = junto_a_muelle(orilla0 + t * (L / 2)) and 0 or talud
