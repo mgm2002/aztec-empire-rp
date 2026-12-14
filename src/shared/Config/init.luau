@@ -39,6 +39,7 @@ local Config = {
 		EmperorCommand = { Max = 4, Window = 1 },
 		ApprovalVote = { Max = 4, Window = 1 },
 		RequestAction = { Max = 12, Window = 1 },
+		RespondRequest = { Max = 6, Window = 1 },
 	},
 
 	-- Aprobación del Emperador: cada jugador mueve su voto con - y + en
@@ -53,6 +54,7 @@ local Config = {
 	Weather = require(script.Weather),
 	Lighting = require(script.Lighting),
 	Agriculture = require(script.Agriculture),
+	Houses = require(script.Houses),
 }
 
 return Config

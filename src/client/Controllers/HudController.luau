@@ -330,6 +330,10 @@ function HudController.Start()
 	local bottomButtons =
 		ButtonRow.new("BottomButtons", { "Inventory", "House", "Shop", "Avatar", "Role", "Laws", "Rewards" }, 4)
 	local function onIconButton(id: string)
+		if id == "House" then -- menú de casas (se pide aquí para no hacer un ciclo de require)
+			require(script.Parent.HouseController).Toggle()
+			return
+		end
 		if id == "Inventory" then -- lo mismo que la casilla "+" de la barra
 			HudController.ShowToast(Strings.Get("INVENTORY_SOON"))
 			return

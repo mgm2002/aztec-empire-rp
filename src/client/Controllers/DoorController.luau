@@ -1,7 +1,8 @@
 --!strict
 -- DoorController: cambia el texto del aviso [E] de cada puerta de casa
 -- según quién la ve (los cambios del cliente son solo para este jugador):
---   puede usarla (dueño, casa sin dueño o está adentro) -> "Abrir puerta" / "Cerrar puerta"
+--   casa libre (se vende)                                -> "Ver casa" (abre el menú de casas)
+--   puede usarla (dueño, llave o está adentro)           -> "Abrir puerta" / "Cerrar puerta"
 --   no puede y está cerrada                              -> "Tocar la puerta"
 --   no puede y está abierta                              -> sin aviso
 -- El servidor (DoorService) vuelve a revisar todo al pulsar [E].
@@ -30,7 +31,10 @@ local function refresh(door: Instance, position: Vector3?)
 	local open = DoorRules.IsOpen(door)
 	local text: string
 	local enabled = true
-	if DoorRules.CanUse(door, player.UserId, position) then
+	if DoorRules.IsForSale(door) then
+		-- Casa libre: [E] abre el menú de casas (HouseController).
+		text = Strings.Get("HOUSE_PROMPT_SEE")
+	elseif DoorRules.CanUse(door, player.UserId, position) then
 		text = Strings.Get(if open then "DOOR_CLOSE" else "DOOR_OPEN")
 	elseif not open then
 		text = Strings.Get("DOOR_KNOCK")
