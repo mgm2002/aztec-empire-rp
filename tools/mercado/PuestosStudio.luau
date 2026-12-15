@@ -1,13 +1,13 @@
 -- PuestosStudio: reacomoda los puestos de comida y las nopaleras de la plaza del
 -- mercado (Max, 15-dic: "los de comida están muy pegados uno enfrente de otro y
--- muy recargados al lado del puerto; céntralos más y aléjalos más").
+-- muy recargados al lado del puerto; céntralos más y aléjalos más"). Max eligió el plan B.
 --
 -- Se corre en la barra de comandos de Studio, en modo edición (no en Play).
 -- Solo mueve los modelos que ya existen (Workspace.Puestos_Comida.Puesto_1..8 y
 -- Workspace.Nopaleras.Nopalera_1..4) con PivotTo: los asientos, el fogón y todo
 -- lo de adentro se mueve con ellos. No borra nada.
 --
---   _G.PUESTOS_PLAN = "A"   -- "A" (calle de la escalinata al puerto) o "B" (2 filas de 3)
+--   _G.PUESTOS_PLAN = "B"   -- "B" (2 filas de 3, la que eligió Max) o "A" (calle de la escalinata al puerto)
 --   _G.PUESTOS("ensayo")    -- pone cajas verdes transparentes donde quedarían (no mueve nada)
 --   _G.PUESTOS("aplicar")   -- los mueve; guarda dónde estaban en el atributo _PivoteAntes
 --   _G.PUESTOS("deshacer")  -- los regresa a donde estaban antes de "aplicar"
@@ -87,7 +87,7 @@ local function target(model: Model, x: number, z: number, giro: number?): CFrame
 end
 
 local function each(fn: (Model, CFrame, string) -> ())
-	local plan = PLANES[_G.PUESTOS_PLAN or "A"]
+	local plan = PLANES[_G.PUESTOS_PLAN or "B"]
 	assert(plan, "PUESTOS_PLAN debe ser \"A\" o \"B\"")
 	for n, spot in plan do
 		local model = stall(n)
@@ -137,7 +137,7 @@ _G.PUESTOS = function(action: string)
 			box.Parent = folder
 		end)
 		folder.Parent = Workspace
-		print("[Puestos] ensayo del plan " .. (_G.PUESTOS_PLAN or "A") .. ": cajas en Workspace._Ensayo_Puestos")
+		print("[Puestos] ensayo del plan " .. (_G.PUESTOS_PLAN or "B") .. ": cajas en Workspace._Ensayo_Puestos")
 	elseif action == "aplicar" then
 		clean()
 		local moved = 0
@@ -148,7 +148,7 @@ _G.PUESTOS = function(action: string)
 			model:PivotTo(cf)
 			moved += 1
 		end)
-		print("[Puestos] movidos " .. moved .. " modelos (plan " .. (_G.PUESTOS_PLAN or "A") .. "). Guarda el lugar si te gusta.")
+		print("[Puestos] movidos " .. moved .. " modelos (plan " .. (_G.PUESTOS_PLAN or "B") .. "). Guarda el lugar si te gusta.")
 	elseif action == "deshacer" then
 		local back = 0
 		for _, name in { "Puestos_Comida", "Nopaleras" } do
