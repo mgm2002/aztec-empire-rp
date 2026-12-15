@@ -34,8 +34,8 @@ local PESCADERIA: any = {
 	X = 969.0,
 	Z = 891.0,
 	Giro = 90,
-	Tam = Vector3.new(27.3, 15.666, 27.755), -- malla Estructura
-	Centro = Vector3.new(0, 7.832, -6.987),
+	Tam = Vector3.new(28.535, 15.666, 27.755), -- malla Estructura
+	Centro = Vector3.new(0.617, 7.832, -6.987),
 	PuntoE = Vector3.new(0, 4.615, -3.77),
 	Mallas = {
 		"Estructura",
@@ -79,20 +79,20 @@ end
 
 -- Piezas sueltas: tamaño esperado y, en las herramientas, agarre desde el centro.
 local OBJETOS: { [string]: any } = {
-	Herramienta_Red = { Tam = Vector3.new(1.789, 5.244, 1.358), Agarre = Vector3.new(0, -2.122, 0.571) },
-	Herramienta_Batea = { Tam = Vector3.new(2.72, 0.4, 2.72), Agarre = Vector3.new(0, -0.2, 0) },
-	Herramienta_Pico = { Tam = Vector3.new(2.108, 3.891, 0.336), Agarre = Vector3.new(0, -1.595, 0) },
-	Red_Lanzada = { Tam = Vector3.new(7.474, 3.772, 7.414) },
-	Pez_Charales = { Tam = Vector3.new(0.846, 2.2, 0.455) },
-	Pez_Acocil = { Tam = Vector3.new(1.612, 0.259, 1.201) },
-	Pez_Blanco = { Tam = Vector3.new(1.914, 0.76, 0.52) },
-	Pez_Ajolote = { Tam = Vector3.new(1.525, 0.483, 0.875) },
-	Mineral_Obsidiana = { Tam = Vector3.new(1.15, 0.22, 0.6) },
-	Mineral_Cobre = { Tam = Vector3.new(0.861, 0.583, 0.71) },
-	Mineral_Turquesa = { Tam = Vector3.new(0.931, 0.52, 0.746) },
-	Mineral_Oro = { Tam = Vector3.new(1.0, 0.221, 0.797) },
-	Mineral_Jade = { Tam = Vector3.new(1.339, 0.39, 0.884) },
-	Acociles_Asados = { Tam = Vector3.new(1.46, 0.32, 1.423) },
+	Herramienta_Red = { Tam = Vector3.new(1.776, 5.641, 1.607), Agarre = Vector3.new(0.004, -2.15, 0.646) },
+	Red_Lanzada = { Tam = Vector3.new(7.56, 3.866, 7.614) },
+	Herramienta_Batea = { Tam = Vector3.new(3.16, 0.59, 2.86), Agarre = Vector3.new(0.0, -0.295, -0.0) },
+	Herramienta_Pico = { Tam = Vector3.new(2.211, 4.296, 0.541), Agarre = Vector3.new(-0.004, -1.612, -0.0) },
+	Pez_Charales = { Tam = Vector3.new(2.561, 1.427, 0.23) },
+	Pez_Acocil = { Tam = Vector3.new(1.91, 0.325, 1.441) },
+	Pez_Blanco = { Tam = Vector3.new(2.046, 0.758, 0.57) },
+	Pez_Ajolote = { Tam = Vector3.new(1.765, 0.525, 0.791) },
+	Mineral_Obsidiana = { Tam = Vector3.new(2.0, 0.375, 1.354) },
+	Mineral_Cobre = { Tam = Vector3.new(1.018, 0.475, 0.774) },
+	Mineral_Turquesa = { Tam = Vector3.new(1.076, 0.477, 0.812) },
+	Mineral_Oro = { Tam = Vector3.new(1.162, 0.266, 1.228) },
+	Mineral_Jade = { Tam = Vector3.new(1.696, 0.375, 0.904) },
+	Acociles_Asados = { Tam = Vector3.new(1.56, 0.458, 1.536) },
 }
 
 -- Exhibidor: contra el muro interior del local de Herramientas (cara z 986.4,
@@ -105,7 +105,7 @@ local EXHIBIDOR: any = {
 	Fondo = 0.8, -- lo que sale hacia atrás (+Z) desde su origen
 	Mallas = {
 		Exhibidor_Madera = { Tam = Vector3.new(9.6, 6.5, 2.64), Centro = Vector3.new(0, 3.25, -1.08) },
-		Exhibidor_Herramientas = { Tam = Vector3.new(8.121, 5.135, 3.148), Centro = Vector3.new(0, 3.815, -0.774) },
+		Exhibidor_Herramientas = { Tam = Vector3.new(8.121, 6.193, 3.148), Centro = Vector3.new(-0.0, 3.286, -0.774) },
 	},
 }
 
@@ -233,7 +233,8 @@ end
 
 -- Escala del importador: compara una malla con su tamaño de Blender.
 local function scaleOf(part: BasePart, expected: Vector3): number
-	return expected.X / math.max(part.Size.X, 1e-3)
+	local got = math.max(part.Size.X, part.Size.Y, part.Size.Z, 1e-3)
+	return math.max(expected.X, expected.Y, expected.Z) / got
 end
 
 local function recording(): string?
