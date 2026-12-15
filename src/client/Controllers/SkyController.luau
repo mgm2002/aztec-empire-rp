@@ -63,7 +63,13 @@ local flashUntil = 0
 local warnedProps: { [string]: boolean } = {}
 local clouds: Clouds? = nil
 
-export type Override = { Hour: number?, FogDensity: number?, FogHaze: number?, Saturation: number? }
+export type Override = {
+	Hour: number?,
+	FogDensity: number?,
+	FogHaze: number?,
+	Saturation: number?,
+	Clear: boolean?, -- fuerza cielo despejado (modo foto de Studio)
+}
 local override: Override? = nil
 
 -- Mezcla ---------------------------------------------------------------------
@@ -113,6 +119,12 @@ local function applyWeather(values: Values, dt: number)
 	local target = GameState.Get("Weather")
 	if type(target) ~= "string" or not Weather.Looks[target] then
 		target = "Despejado"
+	end
+	local forced = override
+	if forced and forced.Clear then
+		target = "Despejado"
+		table.clear(weights)
+		weights.Despejado = 1
 	end
 	weights[target] = weights[target] or 0
 	local step = dt / math.max(0.1, Weather.BlendSeconds)
