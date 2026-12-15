@@ -11,6 +11,8 @@
 
 local HouseRules = require(script.Parent.HouseRules)
 local Roles = require(script.Parent.Config.Roles)
+local DoorsConfig = require(script.Parent.Config.Doors)
+local LawState = require(script.Parent.LawState)
 
 local DoorRules = {}
 
@@ -70,14 +72,33 @@ function DoorRules.OnlyRole(door: Instance): string?
 	return nil
 end
 
+-- Id de la ley (Config.Laws) de la que depende una puerta de un solo rol, o nil.
+-- DoorService pone el atributo LeyPuerta con Config.Doors.LawByName.
+function DoorRules.GateLaw(door: Instance): string?
+	local lawId = door:GetAttribute("LeyPuerta")
+	if type(lawId) == "string" and lawId ~= "" then
+		return lawId
+	end
+	return nil
+end
+
 -- Puede abrir y cerrar: el dueño, quien tiene llave, cualquiera si la casa
 -- no tiene dueño o está "abierta para todos", y quien esté adentro (tranca
 -- por dentro, para que nadie quede encerrado). En las puertas de un solo rol,
--- únicamente ese rol (roleId = DoorRules.RoleIdOf del jugador).
+-- únicamente ese rol (roleId = DoorRules.RoleIdOf del jugador); si la puerta
+-- obedece una ley (LeyPuerta): con la ley encendida cualquiera, y apagada los
+-- roles de Config.Doors.LawRoles.
 function DoorRules.CanUse(door: Instance, userId: number, position: Vector3?, roleId: string?): boolean
 	local onlyRole = DoorRules.OnlyRole(door)
 	if onlyRole then
-		return roleId == onlyRole
+		if roleId == onlyRole then
+			return true
+		end
+		local lawId = DoorRules.GateLaw(door)
+		if lawId then
+			return LawState.IsOn(lawId) or (roleId ~= nil and table.find(DoorsConfig.LawRoles, roleId) ~= nil)
+		end
+		return false
 	end
 	local house = door.Parent
 	if house and HouseRules.CanEnter(house, userId) then

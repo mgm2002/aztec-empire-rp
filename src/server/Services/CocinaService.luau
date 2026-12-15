@@ -292,6 +292,7 @@ type Stall = {
 	owner: Player?,
 	stock: { [string]: number },
 	kind: any, -- Stalls.Kinds (o nil = vende todo)
+	helper: string?, -- nombre del sirviente del Séquito que lo atiende
 }
 
 local function sellsList(stall: Stall): string
@@ -323,8 +324,9 @@ local function publish(stall: Stall)
 	model:SetAttribute("Existencias", HttpService:JSONEncode(stall.stock))
 	local prompt = stall.part:FindFirstChild("PuestoComidaPrompt", true)
 	if prompt and prompt:IsA("ProximityPrompt") then
-		prompt.ObjectText = if stall.owner
-			then Strings.Get("STALL_OBJECT_OWNER", { name = stall.owner.DisplayName })
+		prompt.ObjectText = if stall.owner and stall.helper
+			then Strings.Get("STALL_OBJECT_HELPER", { name = stall.owner.DisplayName, helper = stall.helper })
+			elseif stall.owner then Strings.Get("STALL_OBJECT_OWNER", { name = stall.owner.DisplayName })
 			else Strings.Get("STALL_OBJECT_FREE")
 	end
 end
@@ -340,6 +342,7 @@ end
 
 local function release(stall: Stall)
 	stall.owner = nil
+	stall.helper = nil
 	table.clear(stall.stock)
 	publish(stall)
 end
@@ -473,6 +476,37 @@ local function onStall(player: Player, data: any)
 	end
 end
 
+-- Letrero con texto (Max, 14-dic): la tabla Puesto_Tabla del comedor lleva el
+-- nombre del puesto pintado (SurfaceGui, así se traduce con Strings).
+local function signText(model: Instance, kind: any)
+	local board = model:FindFirstChild("Puesto_Tabla", true)
+	if not (board and board:IsA("BasePart") and kind.Sign) then
+		return
+	end
+	local old = board:FindFirstChild("LetreroTexto")
+	if old then
+		old:Destroy()
+	end
+	local gui = Instance.new("SurfaceGui")
+	gui.Name = "LetreroTexto"
+	gui.Face = Enum.NormalId.Front
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 40
+	gui.LightInfluence = 1
+	gui.MaxDistance = 220
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency = 1
+	label.AnchorPoint = Vector2.new(0.5, 0.5)
+	label.Position = UDim2.fromScale(0.5, 0.5)
+	label.Size = UDim2.fromScale(0.86, 0.62)
+	label.FontFace = Font.new(Font.fromEnum(Enum.Font.Fondamento).Family, Enum.FontWeight.Bold)
+	label.TextScaled = true
+	label.TextColor3 = Color3.fromRGB(130, 30, 20)
+	label.Text = string.upper(Strings.Get(kind.Sign))
+	label.Parent = gui
+	gui.Parent = board
+end
+
 local function addStall(model: Instance)
 	local number = tonumber(model:GetAttribute("Puesto"))
 	if not number or stalls[number] then
@@ -500,10 +534,81 @@ local function addStall(model: Instance)
 	if kind then
 		model:SetAttribute("Tipo", kind.Id)
 		prompt.ActionText = Strings.Get(kind.Name)
+		signText(model, kind)
 	end
 	local stall: Stall = { model = model, part = part, owner = nil, stock = {}, kind = kind }
 	stalls[number] = stall
 	publish(stall)
+end
+
+---------------------------------------------------------------- Séquito
+
+local function numberOf(stall: Stall): number?
+	for number, other in stalls do
+		if other == stall then
+			return number
+		end
+	end
+	return nil
+end
+
+-- Puesto que atiende el jugador: número y mostrador (nil si no tiene).
+function CocinaService.StallOf(player: Player): (number?, BasePart?)
+	local stall = stallOf(player)
+	if not stall then
+		return nil, nil
+	end
+	return numberOf(stall), stall.part
+end
+
+-- Pasa al puesto del jugador los platillos de su barra que ese puesto vende
+-- (hasta llenarlo). Devuelve cuántos pasó.
+function CocinaService.SupplyFor(player: Player): number
+	local stall = stallOf(player)
+	if not stall then
+		return 0
+	end
+	local moved = 0
+	for _, id in (stall.kind and stall.kind.Sells or {}) do
+		local n = math.min(InventoryService.Count(player, id), Stalls.MaxStock - stallTotal(stall))
+		if n > 0 and dishPrice(id) and InventoryService.Remove(player, id, n) then
+			stall.stock[id] = (stall.stock[id] or 0) + n
+			moved += n
+		end
+	end
+	if moved > 0 then
+		publish(stall)
+	end
+	return moved
+end
+
+-- Lo que queda en el puesto del jugador (platillos en total).
+function CocinaService.StockOf(player: Player): number
+	local stall = stallOf(player)
+	return if stall then stallTotal(stall) else 0
+end
+
+-- Un sirviente que atiende el puesto le vende 1 platillo a un cliente de la
+-- ciudad (paga la ciudad; el tributo igual). true si vendió.
+function CocinaService.SellToCity(player: Player): boolean
+	local stall = stallOf(player)
+	if not stall or stallTotal(stall) <= 0 then
+		return false
+	end
+	local ids = {}
+	for id in stall.stock do
+		table.insert(ids, id)
+	end
+	return sell(stall, ids[math.random(1, #ids)], 1, nil) > 0
+end
+
+-- Nombre del sirviente que atiende el puesto del jugador (nil = nadie); sale en el [E].
+function CocinaService.SetHelper(player: Player, name: string?)
+	local stall = stallOf(player)
+	if stall and stall.helper ~= name then
+		stall.helper = name
+		publish(stall)
+	end
 end
 
 ---------------------------------------------------------------- clientes NPC

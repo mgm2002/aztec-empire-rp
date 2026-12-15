@@ -43,10 +43,12 @@ return {
 	-- Estudiar en la mesa del tlacuilo (pintar códices) da sabiduría.
 	Study = { Every = 15, Amount = 1 },
 
-	-- Enfermedad: limpieza en rojo durante DirtySeconds o nadar en el lago
-	-- durante SwimSeconds. Quita vida hasta que un Sumo Sacerdote te cura.
+	-- Enfermedad: limpieza en rojo durante DirtySeconds. Quita vida hasta que
+	-- un Sumo Sacerdote te cura. Nadar en el lago enfermaba tras SwimSeconds;
+	-- Max (15-dic): "que el agua no enferme" -> Lake = false.
 	Sickness = {
 		DirtySeconds = 60,
+		Lake = false,
 		SwimSeconds = 15,
 		DamageAmount = 1,
 		DamageEvery = 3,

@@ -200,6 +200,24 @@ local function outsideDoor(house: Model): CFrame
 	return cf * CFrame.new(0, -size.Y / 2 + 3, size.Z / 2 + Houses.Teleport.OutsideStuds)
 end
 
+-- Lugar adentro, pasando la puerta principal, mirando hacia dentro (toque de queda).
+local function insideDoor(house: Model): CFrame
+	local door = mainDoor(house)
+	local aviso = door and door:FindFirstChild("Aviso")
+	local interior = door and door:GetAttribute("Interior")
+	if aviso and aviso:IsA("BasePart") and typeof(interior) == "Vector3" and interior.Magnitude > 0 then
+		local inward = Vector3.new(interior.X, 0, interior.Z).Unit
+		local spot = aviso.Position + inward * Houses.Teleport.OutsideStuds
+		-- El rayo sale a la altura del aviso para pegar en el piso y no en el techo.
+		local ground = Workspace:Raycast(Vector3.new(spot.X, aviso.Position.Y + 4, spot.Z), Vector3.new(0, -30, 0))
+		local y = if ground then ground.Position.Y + 3 else aviso.Position.Y
+		local position = Vector3.new(spot.X, y, spot.Z)
+		return CFrame.lookAt(position, position + inward)
+	end
+	local cf, size = house:GetBoundingBox()
+	return cf * CFrame.new(0, -size.Y / 2 + 3, 0)
+end
+
 local function moveCharacter(player: Player, target: CFrame)
 	local character = player.Character
 	if not character then
@@ -1157,6 +1175,45 @@ local function onDevChat(player: Player, message: string)
 			end
 		end
 	end
+end
+
+---------------------------------------------------------------- para otros sistemas
+
+-- Caja de cada casa (las casas no se mueven; se calcula una sola vez).
+local boxes: { [Model]: { cf: CFrame, half: Vector3 } } = {}
+
+-- ¿Está dentro de alguna casa (la suya o la de otro)? Lo usa el toque de queda.
+function HouseService.IsInsideAnyHouse(player: Player): boolean
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not (root and root:IsA("BasePart")) then
+		return false
+	end
+	local position = root.Position
+	for _, house in housesById do
+		local box = boxes[house]
+		if not box then
+			local cf, size = house:GetBoundingBox()
+			box = { cf = cf, half = size / 2 + Vector3.new(2, 6, 2) }
+			boxes[house] = box
+		end
+		local p = box.cf:PointToObjectSpace(position)
+		if math.abs(p.X) <= box.half.X and math.abs(p.Y) <= box.half.Y and math.abs(p.Z) <= box.half.Z then
+			return true
+		end
+	end
+	return false
+end
+
+-- Lleva al jugador adentro de su casa (o de su residencia de Noble), sin la
+-- espera de "Ir a mi casa". false si no tiene casa. Lo usa el toque de queda.
+function HouseService.SendInside(player: Player): boolean
+	local house = residenceOf(player)
+	if not house then
+		return false
+	end
+	moveCharacter(player, insideDoor(house))
+	return true
 end
 
 function HouseService.Init()

@@ -19,6 +19,7 @@ local Tagged = require(Shared.Util.Tagged)
 local Config = require(Shared.Config)
 local Strings = require(Shared.Strings)
 local Tags = require(Shared.Tags)
+local LawState = require(Shared.LawState)
 local Net = require(script.Parent.Parent.Util.Net)
 local Npc = require(script.Parent.Parent.Util.Npc)
 local DataService = require(script.Parent.DataService)
@@ -51,6 +52,11 @@ function CitizenshipService.Buy(player: Player): boolean
 		return false
 	elseif role.Id ~= "Peasant" then
 		notify(player, "CITIZEN_HIGHER_ROLE", { role = Strings.Get(role.Name) })
+		return false
+	end
+	-- Ley "Los Campesinos pueden comprar la ciudadanía" (Config.Laws).
+	if not LawState.IsOn("PeasantCitizenship") then
+		notify(player, "CITIZEN_LAW_CLOSED")
 		return false
 	end
 	local price = CitizenshipService.Price()

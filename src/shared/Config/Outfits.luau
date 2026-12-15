@@ -76,7 +76,7 @@ local IMAGES: { [string]: number } = {
 	shirt_Peasant_H = 128344473743347, pants_Peasant_H = 81716766807354, shirt_Peasant_M = 131746606205760, pants_Peasant_M = 139970535737877,
 	shirt_Criminal_H = 95435275692323, pants_Criminal_H = 79414114803926, shirt_Criminal_M = 108067377660324, pants_Criminal_M = 79135806974507,
 	-- Pintura de cara (0 = todavía sin subir: no se pone nada).
-	face_HighPriest = 0,
+	face_HighPriest = 137310707471316, -- franja_sacerdote.png (subida por Max el 14-dic)
 }
 
 local function civil(id: string, cloth: Color3, accH: { string }, accM: { string }): RoleOutfit
@@ -182,6 +182,12 @@ local NPCS: { [string]: NpcOutfit } = {
 		Genders = { "H" },
 		Replace = {},
 		Extras = { { Name = "Sahumador", Chance = 0.7 } },
+	},
+	-- Sirvientes del Séquito (SequitoService): manta blanca de ciudadano, sin capa.
+	Sirviente = {
+		Roles = { "Citizen" },
+		Genders = { "H", "H", "H", "H", "M" }, -- 80% hombres (Max, 15-dic)
+		Replace = { Capa_Corta_Blanca = "" },
 	},
 }
 

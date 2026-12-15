@@ -531,6 +531,43 @@ local function buy(player: Player, item: any, amount: number)
 	payCommission(player, total)
 end
 
+-- Séquito: el mostrador del Granero (a donde van los sirvientes por comida).
+function GraneroService.CounterPart(): BasePart?
+	return counter
+end
+
+-- Séquito: un sirviente compra comida para su dueño. Cobra al dueño, baja las
+-- existencias y paga la comisión del encargado, pero NO mete la comida a la
+-- barra: la entrega el sirviente al volver (SequitoService). Compra hasta
+-- `amount` porciones (menos si no hay o no le alcanza). Devuelve cuántas
+-- compró, el total y, si no compró nada, la clave del aviso y sus datos.
+function GraneroService.ServantBuy(player: Player, itemId: string, amount: number): (number, number, string?, { [string]: any }?)
+	local item = Agriculture.ItemsById[itemId]
+	local crop = item and item.Kind == "Food" and item.Crop and Agriculture.CropsById[item.Crop]
+	if not crop then
+		return 0, 0, nil, nil
+	end
+	local unit = EconomyService.Price(crop.PortionPrice)
+	local stock = GraneroService.GetStock(crop)
+	if stock < 1 then
+		return 0, 0, "GRANERO_NO_STOCK", { item = Strings.Get(item.Name), count = 0 }
+	end
+	local n = math.min(math.floor(amount), stock)
+	if unit > 0 then
+		n = math.min(n, math.floor(DataService.GetCacao(player) / unit))
+	end
+	if n < 1 then
+		return 0, 0, "NOT_ENOUGH_CACAO", nil
+	end
+	local total = unit * n
+	if total > 0 and not DataService.SpendCacao(player, total, "Granero (sirviente)") then
+		return 0, 0, "NOT_ENOUGH_CACAO", nil
+	end
+	setStock(crop, stock - n)
+	payCommission(player, total)
+	return n, total, nil, nil
+end
+
 local function sell(player: Player, item: any, amount: number)
 	local crop = item.Kind == "Sack" and item.Crop and Agriculture.CropsById[item.Crop]
 	if not crop then

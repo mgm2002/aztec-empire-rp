@@ -6,6 +6,9 @@
 -- es el promedio de quienes ya votaron; si nadie ha votado queda en
 -- Config.Approval.Start. Cuando cambia el Emperador los votos se borran.
 --
+-- Quien protesta (ProtestService.SetProtesting) cuenta con la aprobación
+-- mínima mientras protesta.
+--
 -- Escribe: Player.ApprovalVote, GameState.Approval, GameState.ApprovalVoters.
 
 local Players = game:GetService("Players")
@@ -30,10 +33,15 @@ local function isEmperor(player: Player): boolean
 	return player.Team ~= nil and player.Team.Name == EMPEROR_TEAM
 end
 
+-- Quien protesta (ley LegalProtest, ProtestService) cuenta con la aprobación
+-- mínima mientras dure la protesta, aunque nunca haya votado.
+local protesting: { [Player]: boolean } = {}
+
 local function recalculate()
 	local total, count = 0, 0
-	for player, value in votes do
-		if player.Parent and not isEmperor(player) then
+	for _, player in Players:GetPlayers() do
+		local value = if protesting[player] then Config.Approval.Min else votes[player]
+		if value and not isEmperor(player) then
 			total += value
 			count += 1
 		end
@@ -47,6 +55,12 @@ local function resetVotes()
 	for _, player in Players:GetPlayers() do
 		player:SetAttribute("ApprovalVote", Config.Approval.Start)
 	end
+	recalculate()
+end
+
+-- ProtestService: true al empezar a protestar, false al terminar.
+function ApprovalService.SetProtesting(player: Player, on: boolean)
+	protesting[player] = if on then true else nil
 	recalculate()
 end
 
@@ -76,6 +90,7 @@ function ApprovalService.Start()
 	end
 	Players.PlayerRemoving:Connect(function(player)
 		votes[player] = nil
+		protesting[player] = nil
 		recalculate()
 	end)
 	GameState.Changed("EmperorUserId"):Connect(resetVotes)

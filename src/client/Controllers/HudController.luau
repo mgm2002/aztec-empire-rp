@@ -334,8 +334,16 @@ function HudController.Start()
 			require(script.Parent.HouseController).Toggle()
 			return
 		end
+		if id == "Map" then -- mapa a pantalla completa (tecla M)
+			require(script.Parent.MapController).Toggle()
+			return
+		end
 		if id == "Role" then -- menú de roles
 			require(script.Parent.RoleController).Toggle()
+			return
+		end
+		if id == "Laws" then -- ventana "Leyes del Imperio"
+			require(script.Parent.LawsController).Toggle()
 			return
 		end
 		if id == "Inventory" then -- lo mismo que la casilla "+" de la barra
@@ -362,6 +370,10 @@ function HudController.Start()
 	dock.OnGovern(function()
 		require(script.Parent.EmperorController).Toggle()
 	end)
+	-- Séquito (Max, 14-dic): sirvientes y guardias (tecla K o este botón).
+	dock.OnRetinue(function()
+		require(script.Parent.SequitoController).Toggle()
+	end)
 
 	local function updateEconomy()
 		dock.SetEconomy(GameState.Get("Tax") or 0, GameState.Get("Wage") or 0, GameState.Get("PriceIndex") or 1)
@@ -371,6 +383,7 @@ function HudController.Start()
 		local isEmperor = (emperorId ~= 0 and player.UserId == emperorId)
 			or (player.Team ~= nil and player.Team.Name == Config.Roles.ById.Emperor.Team)
 		dock.SetGovernVisible(isEmperor)
+		dock.SetRetinueVisible(require(script.Parent.SequitoController).CanHave())
 		dock.SetApproval(
 			GameState.Get("Approval") or 50,
 			GameState.Get("ApprovalVoters") or 0,

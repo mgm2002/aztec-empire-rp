@@ -4,7 +4,9 @@
 -- Todo se dibuja con marcos de Roblox, sin imágenes subidas.
 
 local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 
+local Assets = require(script.Parent.Assets)
 local Theme = require(script.Parent.Theme)
 
 local Kit = {}
@@ -103,6 +105,86 @@ function Kit.panel(props: { [string]: any }): Frame
 		(panel :: any)[name] = value
 	end
 	return panel
+end
+
+-- Ventana de piedra con plumas en las 4 esquinas (Assets.Window, 1024x1024,
+-- subida por Max el 13-dic; la usan Casas, Leyes y Gobierno). El marco se pega
+-- a la orilla del panel y sobresale STONE_OUT píxeles por cada lado; el
+-- contenido va STONE_INSET píxeles hacia adentro, sobre la piedra lisa.
+Kit.STONE_SLICE = 0.45
+Kit.STONE_OUT = math.floor(118 * Kit.STONE_SLICE + 0.5)
+Kit.STONE_INSET = 36
+
+-- Cambia el fondo de un Kit.panel por la piedra con plumas. Devuelve cuánto
+-- debe separarse el contenido de la orilla (sin imagen subida: el panel de
+-- piedra dibujado por código, con 18).
+function Kit.stoneFrame(panel: Frame): number
+	if Assets.Window == nil or Assets.Window == "" then
+		return 18
+	end
+	panel.BackgroundTransparency = 1
+	for _, child in panel:GetChildren() do
+		if child:IsA("UIStroke") or child:IsA("UIGradient") or child.Name == "GoldLine" or child.Name == "Gem" then
+			child:Destroy()
+		end
+	end
+	make("ImageLabel", {
+		Name = "Piedra",
+		BackgroundTransparency = 1,
+		Image = Assets.Window,
+		Position = UDim2.fromOffset(-Kit.STONE_OUT, -Kit.STONE_OUT),
+		ScaleType = Enum.ScaleType.Slice,
+		SliceCenter = Rect.new(210, 210, 814, 814), -- Ventana_piedra 1024x1024
+		SliceScale = Kit.STONE_SLICE,
+		Size = UDim2.new(1, Kit.STONE_OUT * 2, 1, Kit.STONE_OUT * 2),
+		ZIndex = 0,
+		Parent = panel,
+	})
+	return Kit.STONE_INSET
+end
+
+-- Hace que `panel` se pueda mover arrastrando `handle` (ratón o dedo). `panel`
+-- debe tener AnchorPoint (0.5, 0.5) y su Position en escala; queda siempre a la
+-- vista de `screen`. Devuelve una función que lo regresa al centro de la pantalla.
+function Kit.draggable(panel: GuiObject, handle: GuiObject, screen: ScreenGui): () -> ()
+	local dragging = false
+	local startMouse = Vector2.zero
+	local startScale = Vector2.new(0.5, 0.5)
+	handle.InputBegan:Connect(function(input: InputObject)
+		local kind = input.UserInputType
+		if kind == Enum.UserInputType.MouseButton1 or kind == Enum.UserInputType.Touch then
+			dragging = true
+			startMouse = Vector2.new(input.Position.X, input.Position.Y)
+			startScale = Vector2.new(panel.Position.X.Scale, panel.Position.Y.Scale)
+			input.Changed:Connect(function()
+				if input.UserInputState == Enum.UserInputState.End then
+					dragging = false
+				end
+			end)
+		end
+	end)
+	UserInputService.InputChanged:Connect(function(input: InputObject)
+		local kind = input.UserInputType
+		if not dragging or (kind ~= Enum.UserInputType.MouseMovement and kind ~= Enum.UserInputType.Touch) then
+			return
+		end
+		local area = screen.AbsoluteSize
+		if area.X <= 0 or area.Y <= 0 then
+			return
+		end
+		local delta = Vector2.new(input.Position.X, input.Position.Y) - startMouse
+		-- La ventana no sale de la pantalla: el borde de arriba (el título) siempre
+		-- se ve y quedan al menos 120 px de ancho y 80 de alto a la vista.
+		local half = panel.AbsoluteSize / 2
+		local minX = 120 - half.X
+		local x = math.clamp(startScale.X * area.X + delta.X, minX, math.max(minX, area.X - 120 + half.X))
+		local y = math.clamp(startScale.Y * area.Y + delta.Y, half.Y, math.max(half.Y, area.Y - 80 + half.Y))
+		panel.Position = UDim2.fromScale(x / area.X, y / area.Y)
+	end)
+	return function()
+		dragging = false
+		panel.Position = UDim2.fromScale(0.5, 0.5)
+	end
 end
 
 -- Tira de grecas: bloques turquesa con un punto dorado, sobre fondo de piedra.

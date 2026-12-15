@@ -8,7 +8,8 @@
 --     en el personaje (una Tool hecha con la pieza de ServerStorage.Agricultura.Objetos).
 --   * Al morir se pierde todo menos el cacao. Al salir del juego también
 --     (solo el cacao y la sabiduría se guardan).
---   * Cada vida empieza con Config.Agriculture.StartItems (la coa).
+--   * Cada vida empieza con Config.Agriculture.StartItems, cada objeto en su
+--     casilla fija: antorcha en la 1 y coa en la 2 (Maxi, 15-dic).
 --   * La comida se come con clic teniéndola en la mano.
 --
 -- El cliente elige casilla con RequestAction("Sostener", número). Nunca
@@ -128,7 +129,12 @@ local function refreshTool(player: Player, state: State)
 	tool:SetAttribute("Objeto", item.Id)
 	-- La coa se lleva parada como bastón (probado en Studio: con el giro de
 	-- -90° en X salía acostada hacia el frente); lo demás se carga al frente.
-	if item.Kind == "Tool" then
+	-- Una pieza con atributo Grip (CFrame) dice ella misma cómo se agarra
+	-- (la antorcha de Shared.Torch).
+	local grip = template:GetAttribute("Grip")
+	if typeof(grip) == "CFrame" then
+		tool.Grip = grip
+	elseif item.Kind == "Tool" then
 		tool.Grip = CFrame.new(0, handle.Size.Y * 0.2, 0)
 	else
 		tool.Grip = CFrame.new(0, 0, -handle.Size.Z * 0.25)
@@ -289,14 +295,32 @@ end
 
 ---------------------------------------------------------------- ciclo
 
--- Lo que trae todo jugador al nacer (si ya lo tiene, no se repite).
+-- Lo que trae todo jugador al nacer (si ya lo tiene, no se repite), cada
+-- objeto en su casilla fija si está libre; si no, en la primera libre.
+type StartItem = { Id: string, Count: number, Slot: number? }
+
 local function giveStartItems(player: Player)
-	for id: string, amount: number in Agriculture.StartItems :: { [string]: number } do
-		local missing = amount - InventoryService.Count(player, id)
-		if missing > 0 then
-			InventoryService.Add(player, id, missing)
+	local state = states[player]
+	if not state then
+		return
+	end
+	for _, entry: StartItem in Agriculture.StartItems :: { StartItem } do
+		local item = Agriculture.ItemsById[entry.Id]
+		local missing = entry.Count - InventoryService.Count(player, entry.Id)
+		if item and missing > 0 then
+			local slot = entry.Slot
+			if slot and slot >= 1 and slot <= SLOTS and not state.slots[slot] then
+				local put = math.min(missing, item.Stack)
+				state.slots[slot] = { Id = entry.Id, Count = put }
+				missing -= put
+			end
+			if missing > 0 then
+				InventoryService.Add(player, entry.Id, missing)
+			end
 		end
 	end
+	sync(player, state)
+	refreshTool(player, state)
 end
 
 local function onPlayerAdded(player: Player)

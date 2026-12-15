@@ -6,6 +6,11 @@
 -- las existencias del Granero. Botones para comprar semillas y comida, y
 -- para vender los costales que traes.
 --
+-- Estilo de códice (Max, 15-dic: todos los menús del mercado con el GUI del
+-- branding y fondo de amate): marco de piedra con plumas, hoja de amate,
+-- título con greca roja, tinta y botones de sello (UI/CodexMenu). Sale al
+-- centro, se mueve arrastrando el título y abajo dice tu cacao.
+--
 -- Solo pide; el servidor (GraneroService) revisa cacao, espacio y distancia.
 
 local Players = game:GetService("Players")
@@ -19,20 +24,22 @@ local GameState = require(Shared.GameState)
 local Inventory = require(Shared.Inventory)
 local Remotes = require(Shared.Remotes)
 local Strings = require(Shared.Strings)
+local Codex = require(script.Parent.Parent.UI.Codex)
+local CodexMenu = require(script.Parent.Parent.UI.CodexMenu)
 local Kit = require(script.Parent.Parent.UI.Kit)
-local Theme = require(script.Parent.Parent.UI.Theme)
 
 local make = Kit.make
+local Theme = CodexMenu.Theme
 local Agriculture = Config.Agriculture
 
 local GraneroController = {}
 
-local WIDTH, HEIGHT = 720, 470
+local WIDTH, HEIGHT = 780, 600
 local COLUMNS = { 0.0, 0.17, 0.27, 0.37, 0.48, 0.62, 0.76 } -- inicio de cada columna (fracción)
 
 local player = Players.LocalPlayer
 local gui: ScreenGui? = nil
-local scale: UIScale? = nil
+local window: CodexMenu.Window? = nil
 local refreshers: { () -> () } = {}
 local openPrompt: ProximityPrompt? = nil
 
@@ -57,59 +64,16 @@ end
 local function cell(parent: Instance, column: number, text: string, color: Color3?): TextLabel
 	local x0 = COLUMNS[column]
 	local x1 = COLUMNS[column + 1] or 1
-	local label = Kit.label({
+	local label = Codex.label({
 		Position = UDim2.fromScale(x0, 0),
 		Size = UDim2.new(x1 - x0, -4, 1, 0),
 		Text = text,
-		TextColor3 = color or Theme.Text,
+		TextColor3 = color or Codex.INK,
 		TextSize = 14,
 		ZIndex = 3,
 	})
 	label.Parent = parent
 	return label
-end
-
-local function button(parent: Instance, text: string, x: number, width: number, onClick: () -> ()): TextButton
-	local hit = make("TextButton", {
-		AutoButtonColor = true,
-		BackgroundColor3 = Theme.TurquoiseDark,
-		BorderSizePixel = 0,
-		FontFace = Theme.Font,
-		Position = UDim2.new(x, 0, 0.5, 0),
-		AnchorPoint = Vector2.new(0, 0.5),
-		Size = UDim2.new(width, -4, 0, 24),
-		Text = text,
-		TextColor3 = Theme.Text,
-		TextSize = 13,
-		ZIndex = 3,
-	}, {
-		Kit.corner(5),
-		make("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = Theme.Gold, Thickness = 1 }),
-	})
-	hit.Activated:Connect(onClick)
-	hit.Parent = parent
-	return hit
-end
-
-local function row(parent: Instance, order: number, height: number?): Frame
-	local frame = make("Frame", {
-		BackgroundTransparency = 1,
-		LayoutOrder = order,
-		Size = UDim2.new(1, 0, 0, height or 30),
-	})
-	frame.Parent = parent
-	return frame
-end
-
-local function sectionTitle(parent: Instance, order: number, key: string)
-	local frame = row(parent, order, 24)
-	Kit.label({
-		Size = UDim2.fromScale(1, 1),
-		Text = Strings.Get(key),
-		TextColor3 = Theme.Gold,
-		TextSize = 16,
-		ZIndex = 3,
-	}).Parent = frame
 end
 
 local function close()
@@ -128,68 +92,10 @@ local function refresh()
 end
 
 local function build(): ScreenGui
-	local screen = make("ScreenGui", {
-		Name = "Granero",
-		DisplayOrder = 20,
-		Enabled = false,
-		IgnoreGuiInset = false, -- debajo de la barra de Roblox: ahí arriba no llegan los clics
-		ResetOnSpawn = false,
-		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
-	})
-	local uiScale = make("UIScale", {})
-	scale = uiScale
-	local panel = Kit.panel({
-		Name = "Ventana",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		-- Un poco a la izquierda: en Studio el aviso de Rojo (CoreGui) tapa los
-		-- clics del lado derecho y la X no respondía.
-		Position = UDim2.fromScale(0.42, 0.5),
-		Size = UDim2.fromOffset(WIDTH, HEIGHT),
-	})
-	uiScale.Parent = panel
-	panel.Parent = screen
-
-	Kit.label({
-		Name = "Titulo",
-		FontFace = Theme.FontTitle,
-		Position = UDim2.fromOffset(18, 10),
-		Size = UDim2.new(1, -70, 0, 30),
-		Text = Strings.Get("GRANERO_TITLE"),
-		TextColor3 = Theme.Gold,
-		TextSize = 26,
-		ZIndex = 3,
-	}).Parent = panel
-	local closeButton = make("TextButton", {
-		Name = "Cerrar",
-		AnchorPoint = Vector2.new(1, 0),
-		BackgroundColor3 = Theme.Track,
-		BorderSizePixel = 0,
-		FontFace = Theme.Font,
-		Position = UDim2.new(1, -14, 0, 12),
-		Size = UDim2.fromOffset(28, 28),
-		Text = "X",
-		TextColor3 = Theme.Gold,
-		TextSize = 16,
-		ZIndex = 3,
-	}, { Kit.corner(6) })
-	closeButton.Activated:Connect(close)
-	closeButton.Parent = panel
-
-	local body = make("ScrollingFrame", {
-		Name = "Cuerpo",
-		AutomaticCanvasSize = Enum.AutomaticSize.Y,
-		BackgroundTransparency = 1,
-		BorderSizePixel = 0,
-		CanvasSize = UDim2.new(),
-		Position = UDim2.fromOffset(18, 46),
-		ScrollBarImageColor3 = Theme.Gold,
-		ScrollBarThickness = 5,
-		Size = UDim2.new(1, -36, 1, -60),
-		ZIndex = 2,
-	}, {
-		make("UIListLayout", { Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder }),
-	})
-	body.Parent = panel
+	local win = CodexMenu.window("Granero", Strings.Get("GRANERO_TITLE"), WIDTH, HEIGHT, close)
+	window = win
+	CodexMenu.footer(win)
+	local body = CodexMenu.list(win, win.Top, CodexMenu.footerSpace(win), 2)
 
 	table.clear(refreshers)
 	local order = 0
@@ -199,19 +105,23 @@ local function build(): ScreenGui
 	end
 
 	-- Encargado ----------------------------------------------------------
-	local jobLine = row(body, nextOrder(), 34)
-	local jobLabel = Kit.label({
+	local jobCard = CodexMenu.card(body, nextOrder(), 50)
+	make("UIPadding", {
+		PaddingLeft = UDim.new(0, 10),
+		PaddingRight = UDim.new(0, 6),
+		Parent = jobCard,
+	})
+	local jobLabel = Codex.label({
 		Size = UDim2.fromScale(1, 1),
 		Text = "",
-		TextColor3 = Theme.Gold,
 		TextSize = 13,
 		TextWrapped = true,
 		ZIndex = 3,
 	})
-	jobLabel.Parent = jobLine
-	local leaveButton = button(jobLine, Strings.Get("GRANERO_JOB_LEAVE"), 0.76, 0.24, function()
+	jobLabel.Parent = jobCard
+	local leaveButton = CodexMenu.button(jobCard, Strings.Get("GRANERO_JOB_LEAVE"), 0.76, 0.24, 30, function()
 		Remotes.Get("RequestAction"):FireServer("Granero", { op = "dejar" })
-	end)
+	end, Codex.SEAL_RED)
 	table.insert(refreshers, function()
 		local mine = player:GetAttribute("EncargadoGranero") == true
 		leaveButton.Visible = mine
@@ -224,45 +134,48 @@ local function build(): ScreenGui
 				raw += GameState.Get("GraneroCrudo" .. crop.Id) or 0
 			end
 			jobLabel.Text = Strings.Get("GRANERO_JOB_LINE", { name = name, raw = raw })
+			jobLabel.TextColor3 = Codex.INK
 		else
 			jobLabel.Text = Strings.Get("GRANERO_NO_JOB_LINE", {
 				auto = Agriculture.Granero.AutoSacksPerMinute,
 				pay = job.PayPerSack,
 				percent = math.floor(job.Commission * 100 + 0.5),
 			})
+			jobLabel.TextColor3 = Theme.TextDim
 		end
 	end)
 
 	-- Cultivos -----------------------------------------------------------
-	sectionTitle(body, nextOrder(), "GRANERO_CROPS")
-	local header = row(body, nextOrder(), 20)
+	CodexMenu.section(body, nextOrder(), Strings.Get("GRANERO_CROPS"))
+	local header = CodexMenu.row(body, nextOrder(), 20)
 	for index, key in { "GRANERO_COL_CROP", "GRANERO_COL_TIME", "GRANERO_COL_SEED", "GRANERO_COL_SACK", "GRANERO_COL_HOUR", "GRANERO_COL_STOCK", "GRANERO_COL_BUY" } do
 		cell(header, index, Strings.Get(key), Theme.TextDim).TextSize = 12
 	end
 
 	for _, crop in Agriculture.Crops do
-		local line = row(body, nextOrder())
-		cell(line, 1, Strings.Get(crop.Name))
+		local line = CodexMenu.row(body, nextOrder(), 30)
+		cell(line, 1, Strings.Get(crop.Name)).TextSize = 15
 		cell(line, 2, Strings.Get("GRANERO_SECONDS", { seconds = crop.GrowSeconds }))
 		local seedLabel = cell(line, 3, "")
 		local sackLabel = cell(line, 4, "")
 		local hourLabel = cell(line, 5, "", Theme.Good)
 		local stockLabel = cell(line, 6, "")
-		local buy1 = button(line, Strings.Get("GRANERO_BUY_SEED", { count = 1 }), 0.76, 0.08, function()
+		CodexMenu.button(line, Strings.Get("GRANERO_BUY_SEED", { count = 1 }), 0.76, 0.08, 24, function()
 			request("comprar", crop.Seed, 1)
 		end)
-		local buy5 = button(line, Strings.Get("GRANERO_BUY_SEED", { count = 5 }), 0.84, 0.08, function()
+		CodexMenu.button(line, Strings.Get("GRANERO_BUY_SEED", { count = 5 }), 0.84, 0.08, 24, function()
 			request("comprar", crop.Seed, 5)
 		end)
-		local sellLine = row(body, nextOrder(), 28)
+		-- Renglón de vender, con el separador de registro abajo.
+		local sellLine = CodexMenu.row(body, nextOrder(), 38)
+		CodexMenu.separator(sellLine)
 		local warnLabel = cell(sellLine, 1, "", Theme.Bad)
-		warnLabel.Size = UDim2.new(0.74, 0, 1, 0)
+		warnLabel.Size = UDim2.new(0.74, 0, 1, -6)
 		warnLabel.TextSize = 13
-		local sellButton = button(sellLine, "", 0.76, 0.24, function()
+		local sellButton = CodexMenu.button(sellLine, "", 0.76, 0.24, 24, function()
 			request("vender", crop.Sack, countOf(crop.Sack))
 		end)
-		buy1.Size = UDim2.new(0.08, -4, 0, 24)
-		buy5.Size = UDim2.new(0.08, -4, 0, 24)
+		sellButton.Position = UDim2.new(0.76, 0, 0.5, -3) -- encima del separador
 
 		table.insert(refreshers, function()
 			local seed = price(crop.SeedPrice)
@@ -279,27 +192,30 @@ local function build(): ScreenGui
 			sackLabel.Text = Strings.Get("GRANERO_CACAO", { amount = sack })
 			hourLabel.Text = Strings.Get("GRANERO_PER_HOUR", { amount = perHour })
 			stockLabel.Text = Strings.Get("GRANERO_STOCK", { sacks = sacks, cap = crop.CapSacks })
-			stockLabel.TextColor3 = if full then Theme.Bad else Theme.Text
+			stockLabel.TextColor3 = if full then Theme.Bad else Codex.INK
 			warnLabel.Text = if full then Strings.Get("GRANERO_TOO_MUCH", { much = Strings.Get(crop.Much) }) else ""
 			local have = countOf(crop.Sack)
 			sellButton.Text = Strings.Get("GRANERO_SELL", { count = have, crop = Strings.Get(crop.Name) })
-			sellButton.BackgroundColor3 = if have > 0 then Theme.TurquoiseDark else Theme.Track
+			CodexMenu.setOn(sellButton, have > 0)
 		end)
 	end
 
 	-- Comida -------------------------------------------------------------
-	sectionTitle(body, nextOrder(), "GRANERO_FOOD")
+	CodexMenu.section(body, nextOrder(), Strings.Get("GRANERO_FOOD"))
 	for _, crop in Agriculture.Crops do
 		local item = Agriculture.ItemsById[crop.Food]
-		local line = row(body, nextOrder())
+		local line = CodexMenu.row(body, nextOrder(), 38)
+		CodexMenu.separator(line)
 		local label = cell(line, 1, "")
-		label.Size = UDim2.new(0.74, 0, 1, 0)
-		local buy1 = button(line, Strings.Get("GRANERO_BUY_COUNT", { count = 1 }), 0.76, 0.12, function()
+		label.Size = UDim2.new(0.74, 0, 1, -6)
+		local buy1 = CodexMenu.button(line, Strings.Get("GRANERO_BUY_COUNT", { count = 1 }), 0.76, 0.12, 24, function()
 			request("comprar", crop.Food, 1)
 		end)
-		local buy5 = button(line, Strings.Get("GRANERO_BUY_COUNT", { count = 5 }), 0.88, 0.12, function()
+		local buy5 = CodexMenu.button(line, Strings.Get("GRANERO_BUY_COUNT", { count = 5 }), 0.88, 0.12, 24, function()
 			request("comprar", crop.Food, 5)
 		end)
+		buy1.Position = UDim2.new(0.76, 0, 0.5, -3)
+		buy5.Position = UDim2.new(0.88, 0, 0.5, -3)
 		table.insert(refreshers, function()
 			local stock = GameState.Get("Granero" .. crop.Id) or 0
 			label.Text = Strings.Get("GRANERO_FOOD_LINE", {
@@ -308,14 +224,15 @@ local function build(): ScreenGui
 				hunger = item.Hunger or 0,
 				stock = stock,
 			})
-			buy1.BackgroundColor3 = if stock >= 1 then Theme.TurquoiseDark else Theme.Track
-			buy5.BackgroundColor3 = if stock >= 5 then Theme.TurquoiseDark else Theme.Track
+			CodexMenu.setOn(buy1, stock >= 1)
+			CodexMenu.setOn(buy5, stock >= 5)
 		end)
 	end
 
-	local note = row(body, nextOrder(), 40)
-	Kit.label({
-		Size = UDim2.fromScale(1, 1),
+	local note = CodexMenu.row(body, nextOrder(), 56)
+	Codex.label({
+		Position = UDim2.fromOffset(0, 6),
+		Size = UDim2.new(1, 0, 1, -6),
 		Text = Strings.Get("GRANERO_HELP"),
 		TextColor3 = Theme.TextDim,
 		TextSize = 12,
@@ -324,21 +241,13 @@ local function build(): ScreenGui
 		ZIndex = 3,
 	}).Parent = note
 
-	screen.Parent = player:WaitForChild("PlayerGui")
-	return screen
+	return win.Screen
 end
 
 local function fit()
-	local screen = gui
-	if not (screen and scale) then
-		return
+	if window then
+		window.Fit()
 	end
-	local view = screen.AbsoluteSize
-	if view.X < 1 then
-		local camera = Workspace.CurrentCamera
-		view = if camera then camera.ViewportSize else Vector2.new(WIDTH, HEIGHT)
-	end
-	scale.Scale = math.clamp(math.min(view.X * 0.95 / WIDTH, view.Y * 0.94 / HEIGHT), 0.4, 1.15)
 end
 
 local function open(prompt: ProximityPrompt)
@@ -347,6 +256,9 @@ local function open(prompt: ProximityPrompt)
 	end
 	openPrompt = prompt
 	fit()
+	if window then
+		window.Recenter() -- siempre sale en el centro, aunque la hayas movido antes
+	end
 	;(gui :: ScreenGui).Enabled = true
 	refresh()
 end
@@ -418,7 +330,8 @@ function GraneroController.Start()
 	while true do
 		task.wait(0.5)
 		local prompt = openPrompt
-		if prompt and gui and gui.Enabled then
+		local screen = gui
+		if prompt and screen and screen.Enabled then
 			local character = player.Character
 			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 			local spot = prompt.Parent

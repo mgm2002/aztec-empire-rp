@@ -24,6 +24,17 @@ return {
 		Compuerta_Canal_Imperial = "Emperor",
 	} :: { [string]: string },
 
+	-- Puertas de un solo rol que además obedecen una ley (Max 14-dic, ley
+	-- "Recinto imperial abierto al pueblo"): con la ley apagada las abren y cierran
+	-- los roles de LawRoles; con la ley encendida, cualquiera. Siguen a la ley: se
+	-- abren solas al decretarla y se cierran solas al derogarla (y arrancan como
+	-- diga la ley, no abiertas). Nombre de la puerta -> Id de la ley (Config.Laws).
+	LawByName = {
+		Puerta_Barda_Poniente = "OpenImperialGrounds",
+		Puerta_Barda_Sur = "OpenImperialGrounds",
+	} :: { [string]: string },
+	LawRoles = { "Emperor", "Noble", "HighPriest", "Warrior" } :: { string },
+
 	OpenSoundId = "",
 	CloseSoundId = "",
 	KnockSoundId = "",
