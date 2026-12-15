@@ -350,6 +350,10 @@ function HudController.Start()
 			HudController.ShowToast(Strings.Get("INVENTORY_SOON"))
 			return
 		end
+		if id == "Report" then -- ventana "Reportar un problema"
+			require(script.Parent.ReportController).Toggle()
+			return
+		end
 		if id == "Favorite" then
 			-- Ventana de Roblox para agregar el juego a favoritos.
 			local ok = pcall(function()

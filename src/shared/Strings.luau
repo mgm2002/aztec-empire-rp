@@ -1153,6 +1153,19 @@ local es: { [string]: string } = {
 	BARQ_FERRY_CALLED = "La canoa de comercio viene a este muelle: llega en unos {seconds} s",
 	BARQ_FERRY_AWAY = "La canoa de comercio va en camino: intenta en unos {seconds} s",
 	BARQ_FERRY_FULL = "La canoa va llena: espera la siguiente",
+
+	-- Reportar un problema (ReportController / ReportService, 15-dic).
+	REPORT_TITLE = "Reportar un problema",
+	REPORT_HEADING = "¿Qué pasó?",
+	REPORT_HELP = "Cuéntanos qué falló, dónde estabas y qué estabas haciendo. Solo lo lee el equipo del juego y nos ayuda a arreglarlo.",
+	REPORT_PLACEHOLDER = "Escribe aquí...",
+	REPORT_COUNTER = "{n}/{max}",
+	REPORT_SEND = "Enviar",
+	REPORT_CANCEL = "Cancelar",
+	REPORT_SENT = "Gracias, recibimos tu reporte",
+	REPORT_TOO_SHORT = "Escribe un poco más para poder ayudarte",
+	REPORT_WAIT = "Espera {seconds} s para enviar otro reporte",
+	REPORT_LIMIT = "Ya enviaste varios reportes en esta visita. Gracias",
 }
 
 local current = es
