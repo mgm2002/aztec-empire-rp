@@ -57,6 +57,7 @@ local MOVE = 10
 local DEFAULT_HOUR = 14.6
 
 local active = false
+local keepCharacter = false -- true: el personaje se queda donde está y se ve (p. ej. sentado en la canoa)
 local index = 1
 local hour = DEFAULT_HOUR
 local fogLess = 0.1 -- cuánto se le quita a la densidad de la bruma de la hora
@@ -105,11 +106,13 @@ local function follow()
 	if not character or not root or not root:IsA("BasePart") then
 		return
 	end
-	if not savedPivot then
-		savedPivot = character:GetPivot()
+	if not keepCharacter then
+		if not savedPivot then
+			savedPivot = character:GetPivot()
+		end
+		root.Anchored = true
+		character:PivotTo(CFrame.new(camPos - camCFrame().LookVector * 14))
 	end
-	root.Anchored = true
-	character:PivotTo(CFrame.new(camPos - camCFrame().LookVector * 14))
 	local target = camPos
 	task.spawn(function()
 		pcall(function()
@@ -125,9 +128,26 @@ local function hideCharacter()
 	end
 	for _, part in character:GetDescendants() do
 		if part:IsA("BasePart") then
-			part.LocalTransparencyModifier = 1
+			part.LocalTransparencyModifier = if keepCharacter then 0 else 1
 		end
 	end
+end
+
+-- C: el personaje se queda donde está (por ejemplo sentado en la canoa) y se ve.
+local function toggleKeepCharacter()
+	keepCharacter = not keepCharacter
+	if keepCharacter then
+		local character = Players.LocalPlayer.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if character and savedPivot then
+			character:PivotTo(savedPivot)
+			savedPivot = nil
+		end
+		if root and root:IsA("BasePart") then
+			root.Anchored = false
+		end
+	end
+	print(`[Foto] personaje visible y en su sitio: {keepCharacter}`)
 end
 
 local function printCamera()
@@ -242,6 +262,7 @@ local function leave()
 		root.Anchored = false
 	end
 	savedPivot = nil
+	keepCharacter = false
 	local restore = restoreGui
 	restoreGui = nil
 	if restore then
@@ -287,6 +308,14 @@ function PhotoController.Start()
 			follow()
 		elseif key == Enum.KeyCode.V then
 			camPos -= camCFrame().LookVector * MOVE
+			follow()
+		elseif key == Enum.KeyCode.C then
+			toggleKeepCharacter()
+		elseif key == Enum.KeyCode.K then
+			camPos += camCFrame().LookVector * 2
+			follow()
+		elseif key == Enum.KeyCode.L then
+			camPos -= camCFrame().LookVector * 2
 			follow()
 		elseif key == Enum.KeyCode.Z then
 			camPos -= Vector3.new(0, 1, 0)
