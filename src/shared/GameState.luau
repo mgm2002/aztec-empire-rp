@@ -12,7 +12,7 @@ local Config = require(script.Parent.Config)
 
 local GameState = {}
 
-GameState.Defaults = {
+local defaults: { [string]: any } = {
 	Wage = Config.Economy.Wage.Default, -- salario cada 30 s
 	Tax = Config.Economy.Tax.Default, -- tributo de 0 a 1
 	TributeRecent = 0, -- tributo que cobró el Emperador en los últimos 10 min
@@ -40,7 +40,17 @@ GameState.Defaults = {
 	GraneroCrudoChile = 0,
 	GraneroCrudoChia = 0,
 	GraneroEncargado = "", -- nombre del Encargado del Granero ("" = nadie)
+	-- Hora del servidor (GetServerTimeNow) a partir de la cual el Emperador puede
+	-- cambiar otra ley (la escribe LawService).
+	LawsNextChange = 0,
+	-- true mientras rige el toque de queda (ley Curfew, de 22:00 a 5:00; la escribe CurfewService).
+	CurfewActive = false,
 }
+-- Leyes del Imperio (Config.Laws): un atributo true/false por ley, "Law_<Id>".
+for _, law in Config.Laws.List do
+	defaults[Config.Laws.Attribute(law.Id)] = law.Default
+end
+GameState.Defaults = defaults
 
 local FOLDER_NAME = "GameState"
 

@@ -22,6 +22,9 @@
 -- Otros controladores usan:
 --   SkyController.GetWeatherWeights()  --> { Lluvia = 0.7, Nublado = 0.3 }
 --   SkyController.Flash()              --> relámpago
+--   SkyController.SetOverride({ Hour = 7.2, FogDensity = 0.3, FogHaze = 2, Saturation = -0.1 })
+--       hora fija y niebla/saturación extra mientras corre la intro
+--       (IntroController); SetOverride(nil) regresa a la hora real.
 
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
@@ -59,6 +62,15 @@ local weights: { [string]: number } = {}
 local flashUntil = 0
 local warnedProps: { [string]: boolean } = {}
 local clouds: Clouds? = nil
+
+export type Override = {
+	Hour: number?,
+	FogDensity: number?,
+	FogHaze: number?,
+	Saturation: number?,
+	Clear: boolean?, -- fuerza cielo despejado (modo foto de Studio)
+}
+local override: Override? = nil
 
 -- Mezcla ---------------------------------------------------------------------
 
@@ -107,6 +119,12 @@ local function applyWeather(values: Values, dt: number)
 	local target = GameState.Get("Weather")
 	if type(target) ~= "string" or not Weather.Looks[target] then
 		target = "Despejado"
+	end
+	local forced = override
+	if forced and forced.Clear then
+		target = "Despejado"
+		table.clear(weights)
+		weights.Despejado = 1
 	end
 	weights[target] = weights[target] or 0
 	local step = dt / math.max(0.1, Weather.BlendSeconds)
@@ -228,6 +246,23 @@ local function apply(values: Values)
 	end
 end
 
+-- Lo que pide la intro encima de la hora y el clima.
+local function applyOverride(values: Values, o: Override)
+	local atmosphere = values.Atmosphere
+	if atmosphere then
+		if o.FogDensity and type(atmosphere.Density) == "number" then
+			atmosphere.Density = math.clamp(atmosphere.Density + o.FogDensity, 0, 1)
+		end
+		if o.FogHaze and type(atmosphere.Haze) == "number" then
+			atmosphere.Haze = math.clamp(atmosphere.Haze + o.FogHaze, 0, 10)
+		end
+	end
+	local cc = values.ColorCorrection
+	if o.Saturation and cc and type(cc.Saturation) == "number" then
+		cc.Saturation = math.clamp(cc.Saturation + o.Saturation, -1, 1)
+	end
+end
+
 -- API ------------------------------------------------------------------------
 
 function SkyController.GetWeatherWeights(): { [string]: number }
@@ -236,6 +271,10 @@ end
 
 function SkyController.Flash()
 	flashUntil = os.clock() + FLASH_SECONDS
+end
+
+function SkyController.SetOverride(value: Override?)
+	override = value
 end
 
 -- Ciclo de vida -------------------------------------------------------------
@@ -272,10 +311,15 @@ function SkyController.Start()
 		end
 		local step = elapsed
 		elapsed = 0
-		local hours = Clock.GetHours()
-		Lighting.ClockTime = Clock.GetSunHours()
+		local o = override
+		local fixedHour = o and o.Hour
+		local hours = fixedHour or Clock.GetHours()
+		Lighting.ClockTime = fixedHour or Clock.GetSunHours()
 		local values = valuesAt(hours)
 		applyWeather(values, step)
+		if o then
+			applyOverride(values, o)
+		end
 		UnderwaterController.BlendAtmosphere(values)
 		apply(values)
 	end)

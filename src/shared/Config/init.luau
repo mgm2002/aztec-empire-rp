@@ -14,6 +14,9 @@
 --   Config.Agriculture cultivos, objetos del inventario y Granero
 --   Config.Map      mapa a pantalla completa (imágenes, acercamiento, lugares)
 --   Config.Npcs     gente de ambiente que camina (cuánta, por dónde y a qué hora)
+--   Config.Laws     las leyes del Imperio (interruptores del Emperador)
+--   Config.Crime    golpes, delitos, arrestos, prisión y justicia (apagado hasta el 1 ene)
+--   Config.Fishing  pesca, Pescadería y mostrador del local de Herramientas
 -- Cambiar números aquí no requiere tocar el código de los sistemas.
 
 local Config = {
@@ -70,6 +73,9 @@ local Config = {
 	Houses = require(script.Houses),
 	Map = require(script.Map),
 	Npcs = require(script.Npcs),
+	Laws = require(script.Laws),
+	Crime = require(script.Crime),
+	Fishing = require(script.Fishing),
 }
 
 return Config

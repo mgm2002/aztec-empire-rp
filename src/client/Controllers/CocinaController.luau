@@ -7,6 +7,11 @@
 --   * [E] en un puesto (PuestoComidaPrompt, atributo Puesto): lo que está a la
 --     venta con su precio; quien lo atiende pone y quita sus platillos.
 --
+-- Estilo de códice (Max, 15-dic: todos los menús del mercado con el GUI del
+-- branding y fondo de amate): marco de piedra con plumas, hoja de amate,
+-- título con greca roja, tinta y botones de sello (UI/CodexMenu). Sale al
+-- centro, se mueve arrastrando el título y abajo dice tu cacao.
+--
 -- Solo pide; CocinaService revisa todo.
 
 local HttpService = game:GetService("HttpService")
@@ -22,21 +27,21 @@ local GameState = require(Shared.GameState)
 local Inventory = require(Shared.Inventory)
 local Remotes = require(Shared.Remotes)
 local Strings = require(Shared.Strings)
-local Kit = require(script.Parent.Parent.UI.Kit)
-local Theme = require(script.Parent.Parent.UI.Theme)
+local Codex = require(script.Parent.Parent.UI.Codex)
+local CodexMenu = require(script.Parent.Parent.UI.CodexMenu)
 
-local make = Kit.make
+local Theme = CodexMenu.Theme
 local Agriculture = Config.Agriculture
 local Stalls = Agriculture.Stalls
 
 local CocinaController = {}
 
-local WIDTH, HEIGHT = 460, 520
+local WIDTH, HEIGHT = 540, 600
 local CLOSE_DISTANCE = 18
 
 local player = Players.LocalPlayer
 local gui: ScreenGui? = nil
-local scale: UIScale? = nil
+local window: CodexMenu.Window? = nil
 local title: TextLabel? = nil
 local status: TextLabel? = nil
 local list: ScrollingFrame? = nil
@@ -74,80 +79,25 @@ local function close()
 end
 
 local function build(): ScreenGui
-	local screen = make("ScreenGui", {
-		Name = "Cocina",
-		DisplayOrder = 20,
-		Enabled = false,
-		IgnoreGuiInset = false,
-		ResetOnSpawn = false,
-		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
-	})
-	local uiScale = make("UIScale", {})
-	scale = uiScale
-	local panel = Kit.panel({
-		Name = "Ventana",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(WIDTH, HEIGHT),
-	})
-	uiScale.Parent = panel
-	panel.Parent = screen
+	local win = CodexMenu.window("Cocina", "", WIDTH, HEIGHT, close)
+	window = win
+	title = win.Title
+	CodexMenu.footer(win)
 
-	title = Kit.label({
-		Name = "Titulo",
-		FontFace = Theme.FontTitle,
-		Position = UDim2.fromOffset(18, 10),
-		Size = UDim2.new(1, -70, 0, 30),
-		TextColor3 = Theme.Gold,
-		TextSize = 26,
-		ZIndex = 3,
-	})
-	;(title :: TextLabel).Parent = panel
-	local closeButton = make("TextButton", {
-		Name = "Cerrar",
-		AnchorPoint = Vector2.new(1, 0),
-		BackgroundColor3 = Theme.Track,
-		BorderSizePixel = 0,
-		FontFace = Theme.Font,
-		Position = UDim2.new(1, -14, 0, 12),
-		Size = UDim2.fromOffset(28, 28),
-		Text = "X",
-		TextColor3 = Theme.Gold,
-		TextSize = 16,
-		ZIndex = 3,
-	}, { Kit.corner(6) })
-	closeButton.Activated:Connect(close)
-	closeButton.Parent = panel
-
-	status = Kit.label({
+	status = Codex.label({
 		Name = "Estado",
-		Position = UDim2.fromOffset(18, 42),
-		Size = UDim2.new(1, -36, 0, 36),
+		Position = UDim2.fromOffset(win.Inset, win.Top),
+		Size = UDim2.new(1, -win.Inset * 2, 0, 40),
 		TextColor3 = Theme.TextDim,
 		TextSize = 13,
 		TextWrapped = true,
 		ZIndex = 3,
 	})
-	;(status :: TextLabel).Parent = panel
+	;(status :: TextLabel).Parent = win.Panel
 
-	local body = make("ScrollingFrame", {
-		Name = "Lista",
-		AutomaticCanvasSize = Enum.AutomaticSize.Y,
-		BackgroundTransparency = 1,
-		BorderSizePixel = 0,
-		CanvasSize = UDim2.new(),
-		Position = UDim2.fromOffset(16, 82),
-		ScrollBarImageColor3 = Theme.Gold,
-		ScrollBarThickness = 5,
-		Size = UDim2.new(1, -26, 1, -94),
-	}, {
-		make("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
-	})
-	body.Parent = panel
-	list = body
+	list = CodexMenu.list(win, win.Top + 46, CodexMenu.footerSpace(win), 6)
 
-	screen.Parent = player:WaitForChild("PlayerGui")
-	return screen
+	return win.Screen
 end
 
 local function clear()
@@ -160,46 +110,22 @@ local function clear()
 	end
 end
 
+-- Botón de sello; apagado se ve en papel (el servidor revisa de todos modos).
 local function button(parent: Instance, text: string, x: number, width: number, enabled: boolean, onClick: () -> ())
-	local hit = make("TextButton", {
-		AnchorPoint = Vector2.new(0, 0.5),
-		AutoButtonColor = enabled,
-		BackgroundColor3 = if enabled then Theme.TurquoiseDark else Theme.Stone,
-		BorderSizePixel = 0,
-		FontFace = Theme.Font,
-		Position = UDim2.new(x, 0, 0.5, 0),
-		Size = UDim2.new(width, -4, 0, 28),
-		Text = text,
-		TextColor3 = if enabled then Theme.Text else Theme.TextDim,
-		TextSize = 13,
-		ZIndex = 3,
-	}, {
-		Kit.corner(5),
-		make("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = Theme.Gold, Thickness = 1 }),
-	} :: { any })
-	hit.Activated:Connect(onClick)
-	hit.Parent = parent
+	local hit = CodexMenu.button(parent, text, x, width, 28, onClick)
+	CodexMenu.setOn(hit, enabled)
 end
 
 local function card(order: number, height: number): Frame
-	local frame = make("Frame", {
-		BackgroundColor3 = Theme.Track,
-		BackgroundTransparency = 0.45,
-		BorderSizePixel = 0,
-		LayoutOrder = order,
-		Size = UDim2.new(1, -8, 0, height),
-		ZIndex = 2,
-	}, { Kit.corner(6) })
-	frame.Parent = list
-	return frame
+	return CodexMenu.card(list :: ScrollingFrame, order, height)
 end
 
 local function text(parent: Instance, value: string, x: number, y: number, width: number, height: number, color: Color3?, size: number?)
-	Kit.label({
+	Codex.label({
 		Position = UDim2.new(x, 10, 0, y),
 		Size = UDim2.new(width, -12, 0, height),
 		Text = value,
-		TextColor3 = color or Theme.Text,
+		TextColor3 = color or Codex.INK,
 		TextSize = size or 14,
 		TextWrapped = true,
 		ZIndex = 3,
@@ -207,14 +133,7 @@ local function text(parent: Instance, value: string, x: number, y: number, width
 end
 
 local function heading(order: number, value: string)
-	Kit.label({
-		LayoutOrder = order,
-		Size = UDim2.new(1, -8, 0, 24),
-		Text = value,
-		TextColor3 = Theme.Gold,
-		TextSize = 16,
-		ZIndex = 3,
-	}).Parent = list
+	CodexMenu.section(list :: ScrollingFrame, order, value)
 end
 
 ---------------------------------------------------------------- cocina
@@ -239,7 +158,7 @@ local function rebuildCocina()
 	local busy = player:GetAttribute("Cocinando") ~= nil
 	for index, recipe in Agriculture.Recipes do
 		local frame = card(index, 76)
-		text(frame, Strings.Get(recipe.Name), 0, 4, 0.66, 22, Theme.Gold, 16)
+		text(frame, Strings.Get(recipe.Name), 0, 4, 0.66, 22, Codex.SEAL_RED, 16)
 		local parts = {}
 		local ready = not busy
 		for id, amount in recipe.Needs do
@@ -251,13 +170,12 @@ local function rebuildCocina()
 		end
 		table.sort(parts)
 		text(frame, Strings.Get("COOK_NEEDS", { list = table.concat(parts, ", ") }), 0, 26, 0.66, 30, Theme.TextDim, 12)
-		text(frame, Strings.Get("COOK_GIVES", { n = recipe.Count }) .. " " .. itemName(recipe.Gives, true), 0, 54, 0.66, 18, Theme.Text, 12)
+		text(frame, Strings.Get("COOK_GIVES", { n = recipe.Count }) .. " " .. itemName(recipe.Gives, true), 0, 54, 0.66, 18, Codex.INK, 12)
 		local recipeId = recipe.Id
-		local holder = make("Frame", {
-			BackgroundTransparency = 1,
-			Position = UDim2.fromScale(0.66, 0),
-			Size = UDim2.fromScale(0.34, 1),
-		})
+		local holder = Instance.new("Frame")
+		holder.BackgroundTransparency = 1
+		holder.Position = UDim2.fromScale(0.66, 0)
+		holder.Size = UDim2.new(0.34, -6, 1, 0)
 		holder.Parent = frame
 		button(holder, Strings.Get("COOK_BUTTON", { s = recipe.Seconds }), 0, 1, ready, function()
 			Remotes.Get("RequestAction"):FireServer("Cocina", { op = "cocinar", receta = recipeId })
@@ -305,7 +223,7 @@ local function rebuildPuesto()
 		for _, id in kind.Sells do
 			table.insert(names, string.lower(itemName(id)))
 		end
-		text(card(nextOrder(), 26), Strings.Get("STALL_SELLS", { list = table.concat(names, ", ") }), 0, 3, 1, 20, Theme.Gold, 13)
+		text(card(nextOrder(), 28), Strings.Get("STALL_SELLS", { list = table.concat(names, ", ") }), 0, 4, 1, 20, Codex.SEAL_RED, 13)
 		if kind.Soon then
 			text(card(nextOrder(), 40), Strings.Get("STALL_SOON"), 0, 4, 1, 32, Theme.TextDim, 13)
 			return
@@ -318,7 +236,7 @@ local function rebuildPuesto()
 			puesto({ op = "atender" })
 		end)
 	else
-		text(top, Strings.Get("STALL_OWNER", { name = tostring(model:GetAttribute("DuenoNombre") or "") }), 0, 8, 0.6, 24, Theme.Text, 14)
+		text(top, Strings.Get("STALL_OWNER", { name = tostring(model:GetAttribute("DuenoNombre") or "") }), 0, 8, 0.6, 24, Codex.INK, 14)
 		if mine then
 			button(top, Strings.Get("STALL_LEAVE"), 0.6, 0.4, true, function()
 				puesto({ op = "dejar" })
@@ -344,7 +262,7 @@ local function rebuildPuesto()
 	for _, id in ids do
 		local row = card(nextOrder(), 36)
 		text(row, `{itemName(id)} × {forSale[id]}`, 0, 8, 0.45, 20)
-		text(row, Strings.Get("STALL_PRICE", { price = price(id) }), 0.45, 8, 0.2, 20, Theme.Gold, 13)
+		text(row, Strings.Get("STALL_PRICE", { price = price(id) }), 0.45, 8, 0.2, 20, Theme.TextDim, 13)
 		local dish = id
 		if mine then
 			button(row, Strings.Get("STALL_TAKE_BACK"), 0.66, 0.34, true, function()
@@ -397,25 +315,23 @@ local function rebuild()
 end
 
 local function updateStatus()
-	if not (gui and gui.Enabled and status) then
+	local line = status
+	if not (gui and gui.Enabled and line) then
 		return
 	end
 	if mode == "cocina" then
-		status.Text = cookingText() or Strings.Get("COOK_HELP")
-		status.TextColor3 = if player:GetAttribute("Cocinando") then Theme.Good else Theme.TextDim
+		line.Text = cookingText() or Strings.Get("COOK_HELP")
+		line.TextColor3 = if player:GetAttribute("Cocinando") then Theme.Good else Theme.TextDim
 	else
-		status.Text = Strings.Get("STALL_HELP")
-		status.TextColor3 = Theme.TextDim
+		line.Text = Strings.Get("STALL_HELP")
+		line.TextColor3 = Theme.TextDim
 	end
 end
 
 local function fit()
-	if not scale then
-		return
+	if window then
+		window.Fit()
 	end
-	local camera = Workspace.CurrentCamera
-	local view = if camera then camera.ViewportSize else Vector2.new(1280, 720)
-	scale.Scale = math.clamp(math.min(view.X * 0.95 / WIDTH, view.Y * 0.9 / HEIGHT), 0.4, 1.15)
 end
 
 local stallConnections: { RBXScriptConnection } = {}
@@ -447,6 +363,9 @@ local function open(newMode: string, prompt: ProximityPrompt)
 		end
 	end
 	fit()
+	if window and not (gui :: ScreenGui).Enabled then
+		window.Recenter() -- sale en el centro, aunque la hayas movido antes
+	end
 	;(gui :: ScreenGui).Enabled = true
 	rebuild()
 	updateStatus()

@@ -13,7 +13,10 @@
 --
 -- API para otros sistemas:
 --   EconomyService.ApplyTax(vendedor, 100)  --> 90, 10 (lo que recibe y el tributo,
---                                               que ya se le dio al Emperador)
+--                                               que ya se le dio al Emperador).
+--                                               Las leyes de tributo (Config.Laws)
+--                                               pueden exentar al rol del vendedor:
+--                                               entonces devuelve 100, 0.
 --   EconomyService.Price(150)               --> precio con la inflación actual
 --   EconomyService.GetEmperor()             --> Player o nil
 --   EconomyService.SetWage(5) / SetTax(0.2) (sin revisar quién lo pide; pruebas)
@@ -24,6 +27,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local GameState = require(Shared.GameState)
+local LawState = require(Shared.LawState)
 local Net = require(script.Parent.Parent.Util.Net)
 local DataService = require(script.Parent.DataService)
 
@@ -41,6 +45,18 @@ local tributeLog: { { at: number, amount: number } } = {}
 
 local EMPEROR_TEAM = Config.Roles.ById.Emperor.Team
 local CRIMINAL_TEAM = Config.Roles.ById.Criminal.Team
+
+-- Leyes de tributo (Config.Laws): Team -> ley que decide si ese rol paga el
+-- tributo de sus ventas. Los Ciudadanos y los Élite comparten TributeCitizens
+-- (Max, 15-dic). El Emperador no tiene ley: nunca se cobra a sí mismo.
+local TRIBUTE_LAW_BY_TEAM: { [string]: string } = {
+	[Config.Roles.ById.Citizen.Team] = "TributeCitizens",
+	[Config.Roles.ById.Elite.Team] = "TributeCitizens",
+	[Config.Roles.ById.Peasant.Team] = "TributePeasants",
+	[Config.Roles.ById.HighPriest.Team] = "TributePriests",
+	[Config.Roles.ById.Warrior.Team] = "TributeWarriors",
+	[Config.Roles.ById.Noble.Team] = "TributeNobles",
+}
 
 local function teamName(player: Player): string?
 	return if player.Team then player.Team.Name else nil
@@ -85,6 +101,12 @@ function EconomyService.ApplyTax(seller: Player, gross: number): (number, number
 		return 0, 0
 	end
 	local whole = math.floor(gross)
+	-- Si una ley exenta a su rol, el vendedor se queda con todo.
+	local team = teamName(seller)
+	local lawId = if team then TRIBUTE_LAW_BY_TEAM[team] else nil
+	if lawId and not LawState.IsOn(lawId) then
+		return whole, 0
+	end
 	local tax = math.floor(whole * GameState.Get("Tax"))
 	local emperor = EconomyService.GetEmperor()
 	if tax <= 0 or not emperor or emperor == seller then

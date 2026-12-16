@@ -19,6 +19,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Strings = require(Shared.Strings)
+local LawState = require(Shared.LawState)
 local Net = require(script.Parent.Parent.Util.Net)
 local Requests = require(script.Parent.Parent.Util.Requests)
 local EconomyService = require(script.Parent.EconomyService)
@@ -126,6 +127,11 @@ local function appoint(emperor: Player, target: Player, roleId: string)
 		if not isEmperor(emperor) or NOT_ELIGIBLE[now] or now == roleId then
 			return
 		end
+		-- Ley EmperorTitles: si se apagó mientras decidía, ya no se nombra.
+		if not LawState.IsOn("EmperorTitles") then
+			notify(target, "APPOINT_LAW_OFF")
+			return
+		end
 		if AppointmentService.Count(roleId) >= AppointmentService.Quota(roleId) then
 			notify(target, "APPOINT_FULL", { role = roleName(roleId), quota = AppointmentService.Quota(roleId) })
 			return
@@ -143,6 +149,11 @@ local function onGobierno(player: Player, data: any)
 		return
 	end
 	EconomyService.EmperorActive:Fire(player)
+	-- Ley EmperorTitles (Max, 15-dic): el Consejo podrá quitarle este poder.
+	if (data.op == "nombrar" or data.op == "quitar") and not LawState.IsOn("EmperorTitles") then
+		notify(player, "APPOINT_LAW_OFF")
+		return
+	end
 	local target = if type(data.userId) == "number" then Players:GetPlayerByUserId(data.userId) else nil
 	if not target then
 		return

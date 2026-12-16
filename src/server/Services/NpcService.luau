@@ -1407,6 +1407,59 @@ local function printStatus(): string
 	return text
 end
 
+---------------------------------------------------------------- para otros servicios
+
+-- Camino a pie por la red de los NPC de ambiente (lo usa SequitoService para
+-- que los sirvientes crucen la ciudad sin calcular caminos largos). Devuelve
+-- los puntos sobre el piso desde `from` hasta `to`, pasando por los puntos de
+-- la red más cercanos (a menos de maxGap studs de cada extremo), o nil si la
+-- red no llega o todavía se está armando.
+function NpcService.RoutePoints(from: Vector3, to: Vector3, maxGap: number?): { Vector3 }?
+	local gap = maxGap or 120
+	local function nearest(p: Vector3, comp: number?): number?
+		local best, bestD = nil, gap
+		for _, node in nodes do
+			if #node.edges > 0 and (comp == nil or node.comp == comp) then
+				local d = flatDistance(node.pos, p) + math.abs(node.pos.Y - p.Y) * 2
+				if d < bestD then
+					best, bestD = node.id, d
+				end
+			end
+		end
+		return best
+	end
+	local b = nearest(to, nil)
+	if not b then
+		return nil
+	end
+	local a = nearest(from, nodes[b].comp)
+	if not a then
+		return nil
+	end
+	local steps = route(a, b)
+	if not steps then
+		return nil
+	end
+	local points = { from }
+	for _, signed in steps do
+		local legPoints = legs[math.abs(signed)].leg.points
+		if signed > 0 then
+			for i = 1, #legPoints do
+				table.insert(points, legPoints[i])
+			end
+		else
+			for i = #legPoints, 1, -1 do
+				table.insert(points, legPoints[i])
+			end
+		end
+	end
+	if #steps == 0 then
+		table.insert(points, nodes[a].pos)
+	end
+	table.insert(points, to)
+	return points
+end
+
 ---------------------------------------------------------------- ciclo de vida
 
 function NpcService.Init()

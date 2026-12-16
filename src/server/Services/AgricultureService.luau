@@ -258,6 +258,62 @@ local function comunalCount(userId: number): number
 	return count
 end
 
+-- ¿Puede sembrar aquí? En un comunal cobra la renta. quiet = sin avisos
+-- (cuando vuelve a sembrar un sirviente del Séquito).
+local function canPlant(player: Player, entry: Entry, quiet: boolean): boolean
+	local function say(key: string, args: { [string]: any }?)
+		if not quiet then
+			notify(player, key, args)
+		end
+	end
+	if player.Team and player.Team.Name == CRIMINAL_TEAM then
+		say("FARM_CRIMINAL")
+		return false
+	end
+	if entry.casaId then
+		local house = findHouse(entry.casaId)
+		if not (house and HouseRules.CanFarm(house, player.UserId)) then
+			say(if houseOwner(entry.casaId) then "FARM_NOT_YOURS" else "FARM_HOUSE_FREE")
+			return false
+		end
+	elseif entry.comunal then
+		if hasFarmHouse(player.UserId) then
+			say("FARM_COMUNAL_HAS_HOUSE")
+			return false
+		end
+		if comunalCount(player.UserId) >= Plot.ComunalMaxPerPlayer then
+			say("FARM_COMUNAL_MAX", { max = Plot.ComunalMaxPerPlayer })
+			return false
+		end
+		local price = rentPrice()
+		if price > 0 then
+			-- La renta va al Emperador, como el tributo (sin Emperador se la queda el imperio).
+			local emperor = EconomyService.GetEmperor()
+			local paid = if emperor and emperor ~= player
+				then DataService.TransferCacao(player, emperor, price, "Crop plot rent")
+				else DataService.SpendCacao(player, price, "Crop plot rent")
+			if not paid then
+				say("NOT_ENOUGH_CACAO")
+				return false
+			end
+		end
+	else
+		return false
+	end
+	return true
+end
+
+local function plant(player: Player, entry: Entry, crop: any)
+	entry.crop = crop
+	entry.planter = player.UserId
+	entry.startedAt = os.clock()
+	entry.step = 0
+	spawnPlant(entry)
+	setState(entry, "creciendo")
+	entry.part:SetAttribute("ListoEn", Workspace:GetServerTimeNow() + crop.GrowSeconds)
+	growing[entry] = true
+end
+
 local function sow(player: Player, entry: Entry)
 	if player.Team and player.Team.Name == CRIMINAL_TEAM then
 		notify(player, "FARM_CRIMINAL")
@@ -269,49 +325,13 @@ local function sow(player: Player, entry: Entry)
 		notify(player, "FARM_NEED_SEED")
 		return
 	end
-
-	if entry.casaId then
-		local house = findHouse(entry.casaId)
-		if not (house and HouseRules.CanFarm(house, player.UserId)) then
-			notify(player, if houseOwner(entry.casaId) then "FARM_NOT_YOURS" else "FARM_HOUSE_FREE")
-			return
-		end
-	elseif entry.comunal then
-		if hasFarmHouse(player.UserId) then
-			notify(player, "FARM_COMUNAL_HAS_HOUSE")
-			return
-		end
-		if comunalCount(player.UserId) >= Plot.ComunalMaxPerPlayer then
-			notify(player, "FARM_COMUNAL_MAX", { max = Plot.ComunalMaxPerPlayer })
-			return
-		end
-		local price = rentPrice()
-		if price > 0 then
-			-- La renta va al Emperador, como el tributo (sin Emperador se la queda el imperio).
-			local emperor = EconomyService.GetEmperor()
-			local paid = if emperor and emperor ~= player
-				then DataService.TransferCacao(player, emperor, price, "Renta de sembrío")
-				else DataService.SpendCacao(player, price, "Renta de sembrío")
-			if not paid then
-				notify(player, "NOT_ENOUGH_CACAO")
-				return
-			end
-		end
-	else
+	if not canPlant(player, entry, false) then
 		return
 	end
-
 	if not InventoryService.Remove(player, held.Id, 1) then
 		return
 	end
-	entry.crop = crop
-	entry.planter = player.UserId
-	entry.startedAt = os.clock()
-	entry.step = 0
-	spawnPlant(entry)
-	setState(entry, "creciendo")
-	entry.part:SetAttribute("ListoEn", Workspace:GetServerTimeNow() + crop.GrowSeconds)
-	growing[entry] = true
+	plant(player, entry, crop)
 	notify(player, "FARM_SOWN", { crop = Strings.Get(crop.Name), seconds = crop.GrowSeconds })
 end
 
@@ -487,6 +507,49 @@ local function growLoop()
 			end
 		end
 	end
+end
+
+---------------------------------------------------------------- Séquito
+
+-- Sembríos listos para cosechar de quien sembró (los sirvientes del Séquito
+-- los cosechan por su dueño). No incluye la chinampa de los campesinos.
+function AgricultureService.ReadyPlotsOf(userId: number): { BasePart }
+	local list = {}
+	for part, entry in entries do
+		if entry.planter == userId and entry.crop and not entry.auto and part:GetAttribute("Estado") == "listo" then
+			table.insert(list, part)
+		end
+	end
+	return list
+end
+
+-- Un sirviente cosecha el sembrío de su dueño (SequitoService): el costal va a
+-- la barra del dueño (el sirviente trae su propia coa). Si replant y el dueño
+-- trae semillas de ese cultivo, vuelve a sembrar (en un comunal paga la renta
+-- como siempre). Devuelve el cultivo cosechado (o nil y la clave del aviso) y
+-- si volvió a sembrar.
+function AgricultureService.HarvestFor(player: Player, part: BasePart, replant: boolean): (any?, string?, boolean)
+	local entry = entries[part]
+	if not entry or entry.auto or not entry.crop or entry.planter ~= player.UserId then
+		return nil, nil, false
+	end
+	if part:GetAttribute("Estado") ~= "listo" then
+		return nil, nil, false
+	end
+	local crop = entry.crop
+	if InventoryService.Room(player, crop.Sack) < 1 then
+		return nil, "INVENTORY_FULL", false
+	end
+	InventoryService.Add(player, crop.Sack, 1)
+	clearPlot(entry)
+	local replanted = false
+	if replant and InventoryService.Count(player, crop.Seed) > 0 and canPlant(player, entry, true) then
+		if InventoryService.Remove(player, crop.Seed, 1) then
+			plant(player, entry, crop)
+			replanted = true
+		end
+	end
+	return crop, nil, replanted
 end
 
 ---------------------------------------------------------------- pruebas en Studio

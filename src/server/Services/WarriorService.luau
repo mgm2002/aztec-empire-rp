@@ -20,6 +20,7 @@ local Config = require(Shared.Config)
 local PlayerState = require(Shared.PlayerState)
 local Strings = require(Shared.Strings)
 local Tags = require(Shared.Tags)
+local LawState = require(Shared.LawState)
 local Net = require(script.Parent.Parent.Util.Net)
 local DataService = require(script.Parent.DataService)
 local EconomyService = require(script.Parent.EconomyService)
@@ -62,6 +63,11 @@ function WarriorService.Enlist(player: Player): boolean
 		return false
 	elseif role.Id ~= "Citizen" then
 		notify(player, "WARRIOR_ONLY_CITIZENS")
+		return false
+	end
+	-- Ley "El alistamiento de Guerreros está abierto" (Config.Laws).
+	if not LawState.IsOn("WarriorEnlistment") then
+		notify(player, "WARRIOR_LAW_CLOSED")
 		return false
 	end
 	local minAge = Config.Economy.WarriorMinAge

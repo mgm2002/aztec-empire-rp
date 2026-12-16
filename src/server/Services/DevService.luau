@@ -17,16 +17,22 @@
 --   /aviso           muestra un aviso de prueba arriba en la pantalla
 --   /dioses 40       pone la Alegría de los Dioses en 40 (de 0 a 100)
 --   /reputacion 40   pone la Reputación del Imperio en 40 (de 0 a 100)
+--   /ir <lugar>      te lleva junto a un lugar del mapa (pescaderia, granero, puesto,
+--                    minerales, barquero, embarcadero, capataz, poza, veta, fogon,
+--                    nopalera, vendedor, trono, mostrador, cantera)
+--   /ir <x> <z>      te lleva a esas coordenadas del mundo (cae al suelo)
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Teams = game:GetService("Teams")
+local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local GameState = require(Shared.GameState)
 local PlayerState = require(Shared.PlayerState)
+local Tagged = require(Shared.Util.Tagged)
 local Net = require(script.Parent.Parent.Util.Net)
 local DataService = require(script.Parent.DataService)
 
@@ -52,6 +58,112 @@ local function setRole(player: Player, roleId: string): boolean
 	player:SetAttribute("DevRole", roleId ~= "Emperor")
 	player.Team = team :: Team
 	return true
+end
+
+-- /ir: lugares por etiqueta de CollectionService (solo lo que está en Workspace).
+local PLACE_TAGS: { [string]: string } = {
+	pescaderia = "Pescaderia",
+	granero = "Granero",
+	puesto = "PuestoComida",
+	minerales = "PuestoMinerales",
+	barquero = "MuelleBarquero",
+	embarcadero = "Embarcadero",
+	capataz = "Capataz",
+	poza = "PozaOro",
+	veta = "Veta",
+	fogon = "FogonComunal",
+	nopalera = "Nopalera",
+	vendedor = "VendedorLocal",
+	trono = "ThroneSpawn",
+}
+
+-- Lugares por coordenadas (x, z) cuando no hay etiqueta.
+local PLACE_XZ: { [string]: Vector2 } = {
+	cantera = Vector2.new(1470, 4020),
+}
+
+local function teleportTo(player: Player, position: Vector3): boolean
+	local character = player.Character
+	if not character then
+		return false
+	end
+	-- Con StreamingEnabled hay que pedir el mapa de ahí antes de llegar.
+	pcall(function()
+		player:RequestStreamAroundAsync(position, 5)
+	end)
+	character:PivotTo(CFrame.new(position))
+	return true
+end
+
+-- Del cielo hacia abajo hasta el primer suelo que choca (ignora el personaje).
+local function groundAt(x: number, z: number, character: Model?): Vector3
+	local params = RaycastParams.new()
+	params.RespectCanCollide = true
+	if character then
+		params.FilterType = Enum.RaycastFilterType.Exclude
+		params.FilterDescendantsInstances = { character }
+	end
+	local hit = Workspace:Raycast(Vector3.new(x, 400, z), Vector3.new(0, -800, 0), params)
+	return if hit then hit.Position else Vector3.new(x, 100, z)
+end
+
+local function goToPlace(player: Player, arg: string)
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not character or not root or not root:IsA("BasePart") then
+		return
+	end
+	local fromPosition = root.Position
+
+	local xText, zText = string.match(arg, "^(%-?%d+%.?%d*)%s+(%-?%d+%.?%d*)$")
+	if xText and zText then
+		local ground = groundAt(tonumber(xText) :: number, tonumber(zText) :: number, character)
+		teleportTo(player, ground + Vector3.new(0, 5, 0))
+		print(`[Dev] /ir {xText} {zText}: ok`)
+		return
+	end
+
+	local xz = PLACE_XZ[arg]
+	if xz then
+		local ground = groundAt(xz.X, xz.Y, character)
+		teleportTo(player, ground + Vector3.new(0, 5, 0))
+		print(`[Dev] /ir {arg}: ok`)
+		return
+	end
+
+	local candidates: { Instance } = {}
+	if arg == "mostrador" then
+		local counter = Workspace:FindFirstChild("Herramientas_Mostrador")
+		if counter then
+			table.insert(candidates, counter)
+		end
+	else
+		local tag = PLACE_TAGS[arg]
+		if tag then
+			candidates = Tagged.Get(tag)
+		end
+	end
+
+	local best: Vector3? = nil
+	local bestDistance = math.huge
+	for _, instance in candidates do
+		if instance:IsA("PVInstance") then
+			local position = instance:GetPivot().Position
+			local distance = (position - fromPosition).Magnitude
+			if distance < bestDistance then
+				best = position
+				bestDistance = distance
+			end
+		end
+	end
+
+	if best then
+		-- Un poco al lado y arriba: el personaje cae al suelo junto al lugar.
+		teleportTo(player, best + Vector3.new(0, 6, 7))
+		print(`[Dev] /ir {arg}: ok ({math.floor(bestDistance)} studs)`)
+	else
+		print("[Dev] /ir: no encontré ese lugar. Usa /ir <x> <z> o uno de: pescaderia, granero, puesto, minerales, barquero, embarcadero, capataz, poza, veta, fogon, nopalera, vendedor, trono, mostrador, cantera")
+	end
 end
 
 local function onHudCommand(player: Player, message: string): boolean
@@ -113,6 +225,12 @@ local function onHudCommand(player: Player, message: string): boolean
 		return true
 	end
 
+	local placeArg = string.match(message, "^/ir%s+(.+)$")
+	if placeArg then
+		goToPlace(player, string.lower(placeArg))
+		return true
+	end
+
 	return false
 end
 
@@ -153,7 +271,7 @@ function DevService.Start()
 	for _, player in Players:GetPlayers() do
 		hook(player)
 	end
-	print("[Dev] Comandos de prueba activos: /cacao <n>, /estado, /set <atributo> <n>, /vida <n>, /rol <Id>, /funciones, /aviso, /dioses <n>, /reputacion <n>")
+	print("[Dev] Comandos de prueba activos: /cacao <n>, /estado, /set <atributo> <n>, /vida <n>, /rol <Id>, /funciones, /aviso, /dioses <n>, /reputacion <n>, /ir <lugar>")
 end
 
 return DevService
