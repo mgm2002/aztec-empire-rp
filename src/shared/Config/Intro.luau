@@ -43,7 +43,9 @@ local V = Vector3.new
 
 return {
 	-- false = nadie ve la intro ni el menú (entra directo al juego).
-	Enabled = true,
+	-- SUSPENDIDA (Maxi, 16-dic) hasta después del lanzamiento: alarga mucho las
+	-- pruebas en Studio. El código sigue intacto: poner true para reactivarla.
+	Enabled = false,
 
 	-- Para probar en Studio: "Full", "Short" o "Off" fuerzan esa versión
 	-- solo en Studio; nil = como en el juego publicado (según IntroSeen).

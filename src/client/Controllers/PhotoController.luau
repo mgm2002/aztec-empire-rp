@@ -12,7 +12,9 @@
 --   Z  y  X      bajar / subir 1 stud
 --   Q  y  H      campo de visión más ancho / más cerrado
 --   T  y  Y      hora del día +0.5 / -0.5 (también =  y  -)
---   U  y  I      más / menos bruma
+--   U  y  I      más / menos bruma (I a veces se la come el juego: J hace lo mismo)
+--   G             precarga el mapa lejano hacia donde mira y acerca los volcanes (solo en la foto)
+--   ,  y  .       volcanes más chicos / más grandes; 9 y 0 los giran; 7 y 8 los bajan / suben
 --   ;            imprime en el Output la cámara (para anotar una toma nueva)
 -- El clima se fuerza a despejado mientras dura el modo foto.
 --
@@ -98,6 +100,8 @@ local function applyHour()
 	})
 end
 
+local applyVolcanoes: () -> () -- se define más abajo (la usa preloadFar)
+
 -- Lleva al personaje (invisible, anclado) un poco detrás de la cámara: el
 -- streaming sigue al personaje, así el mapa de la toma sí se carga.
 local function follow()
@@ -119,6 +123,205 @@ local function follow()
 			Players.LocalPlayer:RequestStreamAroundAsync(target, 5)
 		end)
 	end)
+end
+
+-- G: va cargando el mapa que hay hacia donde mira la cámara, en abanico y cada
+-- vez más lejos, para que el fondo de la foto salga completo. El personaje
+-- (invisible y anclado) hace de foco de streaming: se pasea por los puntos y
+-- vuelve detrás de la cámara. Con C (personaje visible) solo pide el streaming.
+local preloading = false
+local function preloadFar()
+	if preloading then
+		return
+	end
+	preloading = true
+	task.spawn(function()
+		local forward = camCFrame().LookVector
+		local flat = Vector3.new(forward.X, 0, forward.Z)
+		if flat.Magnitude < 0.01 then
+			flat = Vector3.new(0, 0, -1)
+		end
+		flat = flat.Unit
+		local origin = camPos
+		local total = 0
+		for _, distance in { 900, 1800, 2700, 3600, 4500, 5400, 6300, 7200 } do
+			for _, degrees in { -35, 0, 35 } do
+				local direction = CFrame.Angles(0, math.rad(degrees), 0):VectorToWorldSpace(flat)
+				local point = Vector3.new(origin.X, 120, origin.Z) + direction * distance
+				local character = Players.LocalPlayer.Character
+				if not keepCharacter and character and active then
+					character:PivotTo(CFrame.new(point))
+				end
+				pcall(function()
+					Players.LocalPlayer:RequestStreamAroundAsync(point, 2)
+				end)
+				task.wait(1.2)
+				total += 1
+			end
+			print(`[Foto] mapa lejano cargado hasta {distance} studs`)
+		end
+		if active then
+			follow()
+			applyVolcanoes()
+		end
+		print(`[Foto] mapa lejano pedido ({total} puntos)`)
+		preloading = false
+	end)
+end
+
+-- Llamas de utilería (solo para la foto, solo en este cliente): en el salón del
+-- trono las copas de los pebeteros están vacías. Al entrar al modo foto cerca del
+-- trono se busca lo que tenga nombre de brasero, pebetero, copa o antorcha y se
+-- le pone fuego y luz arriba. Se quitan al salir. Imprime lo que encontró.
+local FIRE_WORDS = { "pebetero", "brasero", "copa", "bowl", "tlecuilli", "antorcha", "torch", "brazier", "cazuela", "fogata" }
+local propFires: { Instance } = {}
+
+local function matchesFire(name: string): boolean
+	local lower = string.lower(name)
+	for _, word in FIRE_WORDS do
+		if string.find(lower, word, 1, true) then
+			return true
+		end
+	end
+	return false
+end
+
+local function removeFires()
+	for _, item in propFires do
+		item:Destroy()
+	end
+	propFires = {}
+end
+
+local function addFireAt(position: Vector3, big: boolean)
+	local holder = Instance.new("Part")
+	holder.Name = "FotoLlama"
+	holder.Anchored = true
+	holder.CanCollide = false
+	holder.CanQuery = false
+	holder.CanTouch = false
+	holder.CastShadow = false
+	holder.Transparency = 1
+	holder.Size = Vector3.new(1, 1, 1)
+	holder.Position = position
+	local fire = Instance.new("Fire")
+	fire.Size = if big then 7 else 4
+	fire.Heat = 9
+	fire.Color = Color3.fromRGB(255, 150, 40)
+	fire.SecondaryColor = Color3.fromRGB(255, 70, 10)
+	fire.Parent = holder
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(255, 165, 80)
+	light.Brightness = if big then 0.8 else 0.5
+	light.Range = if big then 20 else 13
+	light.Shadows = false
+	light.Parent = holder
+	holder.Parent = Workspace
+	table.insert(propFires, holder)
+end
+
+local function lightBraziers(center: Vector3, radius: number)
+	local parts = Workspace:GetPartBoundsInRadius(center, radius)
+	local groups: { [Instance]: { BasePart } } = {}
+	local seen: { [string]: number } = {}
+	for _, part in parts do
+		local label = `{if part.Parent then part.Parent.Name else "?"}/{part.Name}`
+		seen[label] = (seen[label] or 0) + 1
+		local holder: Instance? = nil
+		local current: Instance? = part
+		local depth = 0
+		while current and current ~= Workspace and depth < 8 do
+			if matchesFire(current.Name) then
+				holder = current
+				break
+			end
+			current = current.Parent
+			depth += 1
+		end
+		if holder then
+			local key: Instance = if holder:IsA("BasePart") or holder:IsA("Model") then holder else part
+			groups[key] = groups[key] or {}
+			table.insert(groups[key], part)
+		end
+	end
+	local count = 0
+	for key, members in groups do
+		local minV = Vector3.new(math.huge, math.huge, math.huge)
+		local maxV = Vector3.new(-math.huge, -math.huge, -math.huge)
+		for _, member in members do
+			local half = member.Size / 2
+			minV = minV:Min(member.Position - half)
+			maxV = maxV:Max(member.Position + half)
+		end
+		local size = maxV - minV
+		if size.X < 40 and size.Z < 40 then
+			addFireAt(Vector3.new((minV.X + maxV.X) / 2, maxV.Y - 0.6, (minV.Z + maxV.Z) / 2), size.X > 5)
+			count += 1
+			print(`[Foto] llama en {key:GetFullName()}`)
+		end
+	end
+	print(`[Foto] llamas de utilería: {count}`)
+	local labels = {}
+	for label, n in seen do
+		table.insert(labels, `{label} x{n}`)
+	end
+	table.sort(labels)
+	print(`[Foto] cerca ({#labels}): {table.concat(labels, ", ", 1, math.min(#labels, 70))}`)
+end
+
+-- Volcanes (Workspace.Volcanes): están a ~10,000 studs y en Play no se dibujan
+-- (pasan de la distancia de dibujo); en la cámara de Studio sí. Para la foto se
+-- acercan SOLO en este cliente: cada pieza se mueve hacia la cámara (x0.2) y
+-- se agranda por VolcanoSize respecto a su tamaño real x0.2 (1 = se ven con el
+-- mismo tamaño aparente que de verdad; más = más imponentes).
+--   G  precarga el mapa y deja los volcanes como estén
+--   ,  los achica (x0.8)   .  los agranda (x1.25)
+--   9 / 0  los gira 5° a la izquierda / derecha de la cámara
+--   7 / 8  los baja / sube 20 studs (el pie debe tocar la orilla lejana)
+local volcanoOriginals: { [BasePart]: { Cf: CFrame, Size: Vector3 } } = {}
+local VOLCANO_DISTANCE = 0.2
+local volcanoSize = 1.8
+local volcanoYaw = 20 -- grados: acerca los volcanes al centro de la toma
+local volcanoDrop = 0
+
+function applyVolcanoes()
+	local folder = Workspace:FindFirstChild("Volcanes")
+	if not folder then
+		return
+	end
+	for part, original in volcanoOriginals do
+		if part.Parent then
+			part.Size = original.Size
+			part.CFrame = original.Cf
+		end
+	end
+	for _, d in folder:GetDescendants() do
+		if d:IsA("BasePart") and not volcanoOriginals[d] then
+			volcanoOriginals[d] = { Cf = d.CFrame, Size = d.Size }
+		end
+	end
+	local spin = CFrame.Angles(0, math.rad(volcanoYaw), 0)
+	local count = 0
+	for part, original in volcanoOriginals do
+		if part.Parent then
+			local offset = spin:VectorToWorldSpace(original.Cf.Position - camPos)
+			part.Size = original.Size * VOLCANO_DISTANCE * volcanoSize
+			part.CFrame = CFrame.new(camPos + offset * VOLCANO_DISTANCE + Vector3.new(0, volcanoDrop, 0))
+				* spin.Rotation
+				* original.Cf.Rotation
+			count += 1
+		end
+	end
+	print(`[Foto] volcanos: {count} piezas, tamaño x{volcanoSize}, giro {volcanoYaw}, baja {volcanoDrop}`)
+end
+
+local function restoreVolcanoes()
+	for part, original in volcanoOriginals do
+		if part.Parent then
+			part.Size = original.Size
+			part.CFrame = original.Cf
+		end
+	end
 end
 
 local function hideCharacter()
@@ -241,6 +444,49 @@ local function enter()
 		hideCharacter()
 	end)
 	print("[Foto] modo foto: P sale, N/B tomas, flechas giran, R/V avanzan, Z/X altura, Q/H zoom")
+	-- cerca del trono o del Templo Mayor: llamas en los braseros (utilería solo de la foto)
+	-- (trono: x 1424..1497, z 264..283; Templo Mayor: base cerca de x 1450, z 550)
+	if root then
+		local function near(x: number, z: number, limit: number): boolean
+			return (Vector3.new(x, root.Position.Y, z) - root.Position).Magnitude < limit
+		end
+		if near(1460, 273, 160) then
+			task.spawn(function()
+				task.wait(1)
+				if active then
+					lightBraziers(Vector3.new(1460, 63, 273), 95)
+				end
+			end)
+		elseif near(1450, 550, 600) then
+			task.spawn(function()
+				task.wait(1)
+				if active then
+					lightBraziers(Vector3.new(1450, 70, 550), 170)
+				end
+			end)
+		end
+	end
+	-- diagnóstico de los volcanes (en Play no se ven; ¿llegan al cliente?)
+	local volcanes = Workspace:FindFirstChild("Volcanes")
+	if volcanes then
+		local count = 0
+		local first: BasePart? = nil
+		for _, d in volcanes:GetDescendants() do
+			if d:IsA("BasePart") then
+				count += 1
+				if not first then
+					first = d
+				end
+			end
+		end
+		local detail = "-"
+		if first then
+			detail = string.format("pos %s tam %s transp %.2f", tostring(first.Position), tostring(first.Size), first.Transparency)
+		end
+		print(`[Foto] Volcanes en el cliente: {count} piezas, primera {detail}`)
+	else
+		print("[Foto] Volcanes: NO existe en Workspace del cliente")
+	end
 end
 
 local function leave()
@@ -253,6 +499,8 @@ local function leave()
 		StarterGui:SetCore("TopbarEnabled", true)
 	end)
 	removeEffects()
+	removeFires()
+	restoreVolcanoes()
 	local character = Players.LocalPlayer.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	if character and savedPivot then
@@ -339,8 +587,28 @@ function PhotoController.Start()
 			fogLess = math.max(fogLess - FOG_STEP, -0.3)
 			applyHour()
 			print(`[Foto] bruma quitada {fogLess}`)
-		elseif key == Enum.KeyCode.I then
-			fogLess = math.min(fogLess + FOG_STEP, 0.32)
+		elseif key == Enum.KeyCode.G then
+			preloadFar()
+		elseif key == Enum.KeyCode.Comma then
+			volcanoSize = math.max(volcanoSize * 0.8, 0.2)
+			applyVolcanoes()
+		elseif key == Enum.KeyCode.Period then
+			volcanoSize = math.min(volcanoSize * 1.25, 6)
+			applyVolcanoes()
+		elseif key == Enum.KeyCode.Nine then
+			volcanoYaw -= 5
+			applyVolcanoes()
+		elseif key == Enum.KeyCode.Zero then
+			volcanoYaw += 5
+			applyVolcanoes()
+		elseif key == Enum.KeyCode.Seven then
+			volcanoDrop -= 20
+			applyVolcanoes()
+		elseif key == Enum.KeyCode.Eight then
+			volcanoDrop += 20
+			applyVolcanoes()
+		elseif key == Enum.KeyCode.I or key == Enum.KeyCode.J then
+			fogLess = math.min(fogLess + FOG_STEP, 0.6)
 			applyHour()
 			print(`[Foto] bruma quitada {fogLess}`)
 		elseif key == Enum.KeyCode.Semicolon then
