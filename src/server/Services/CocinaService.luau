@@ -473,6 +473,37 @@ local function onStall(player: Player, data: any)
 	end
 end
 
+-- Letrero con texto (Max, 14-dic): la tabla Puesto_Tabla del comedor lleva el
+-- nombre del puesto pintado (SurfaceGui, así se traduce con Strings).
+local function signText(model: Instance, kind: any)
+	local board = model:FindFirstChild("Puesto_Tabla", true)
+	if not (board and board:IsA("BasePart") and kind.Sign) then
+		return
+	end
+	local old = board:FindFirstChild("LetreroTexto")
+	if old then
+		old:Destroy()
+	end
+	local gui = Instance.new("SurfaceGui")
+	gui.Name = "LetreroTexto"
+	gui.Face = Enum.NormalId.Front
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 40
+	gui.LightInfluence = 1
+	gui.MaxDistance = 220
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency = 1
+	label.AnchorPoint = Vector2.new(0.5, 0.5)
+	label.Position = UDim2.fromScale(0.5, 0.5)
+	label.Size = UDim2.fromScale(0.86, 0.62)
+	label.FontFace = Font.new(Font.fromEnum(Enum.Font.Fondamento).Family, Enum.FontWeight.Bold)
+	label.TextScaled = true
+	label.TextColor3 = Color3.fromRGB(130, 30, 20)
+	label.Text = string.upper(Strings.Get(kind.Sign))
+	label.Parent = gui
+	gui.Parent = board
+end
+
 local function addStall(model: Instance)
 	local number = tonumber(model:GetAttribute("Puesto"))
 	if not number or stalls[number] then
@@ -500,6 +531,7 @@ local function addStall(model: Instance)
 	if kind then
 		model:SetAttribute("Tipo", kind.Id)
 		prompt.ActionText = Strings.Get(kind.Name)
+		signText(model, kind)
 	end
 	local stall: Stall = { model = model, part = part, owner = nil, stock = {}, kind = kind }
 	stalls[number] = stall

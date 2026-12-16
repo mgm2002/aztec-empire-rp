@@ -106,6 +106,7 @@ local Items: { Item } = {
 	{ Id = "Taco_Frijol", Name = "ITEM_DISH_TACO", Short = "ITEM_DISH_TACO_SHORT", Model = "Tacos_Frijol", Stack = 10, Kind = "Food", Hunger = 19 },
 	{ Id = "Elote_Asado", Name = "ITEM_DISH_ELOTE", Short = "ITEM_DISH_ELOTE_SHORT", Model = "Elote_Asado", Stack = 10, Kind = "Food", Hunger = 25 },
 	{ Id = "Agua_Tuna", Name = "ITEM_DISH_AGUA_TUNA", Short = "ITEM_DISH_AGUA_TUNA_SHORT", Model = "Agua_Tuna", Stack = 10, Kind = "Food", Hunger = 4, Thirst = 35 },
+	{ Id = "Agua_Chia", Name = "ITEM_DISH_AGUA_CHIA", Short = "ITEM_DISH_AGUA_CHIA_SHORT", Model = "Agua_Chia", Stack = 10, Kind = "Food", Hunger = 6, Thirst = 35 },
 	-- Tunas: se cortan gratis en las nopaleras de la ciudad (Max, 14-dic).
 	{ Id = "Tuna", Name = "ITEM_TUNA", Short = "ITEM_TUNA_SHORT", Model = "Tuna", Stack = 20, Kind = "Food", Hunger = 5, Thirst = 6 },
 	-- Llega con la pesca (su receta necesita pescado).
@@ -132,6 +133,7 @@ local Recipes: { Recipe } = {
 	-- Los elotes usan el costal de maíz sin moler, directo del sembrío.
 	{ Id = "Elotes", Name = "RECIPE_ELOTES", Needs = { Costal_Maiz = 1, Chile_Molido = 1 }, Gives = "Elote_Asado", Count = 8, Seconds = 10 },
 	{ Id = "Agua_Tuna", Name = "RECIPE_AGUA_TUNA", Needs = { Tuna = 3 }, Gives = "Agua_Tuna", Count = 4, Seconds = 6 },
+	{ Id = "Agua_Chia", Name = "RECIPE_AGUA_CHIA", Needs = { Chia_Remojada = 1 }, Gives = "Agua_Chia", Count = 3, Seconds = 6 },
 }
 
 local RecipesById: { [string]: Recipe } = {}
@@ -211,17 +213,20 @@ local Agriculture = {
 		MaxStock = 40, -- platillos en total
 		ForbiddenRoles = { Criminal = true, Peasant = true },
 		-- Precio de cada platillo a índice 1.
-		Prices = { Tamal = 7, Atole = 6, Agua_Tuna = 5, Caldo_Pescado = 8, Calabaza_Guisada = 6, Taco_Frijol = 5, Elote_Asado = 6 },
+		Prices = { Tamal = 7, Atole = 6, Agua_Tuna = 5, Agua_Chia = 5, Caldo_Pescado = 8, Calabaza_Guisada = 6, Taco_Frijol = 5, Elote_Asado = 6 },
 		-- Max (14-dic): 6 puestos, uno por comida. El modelo lleva el atributo
 		-- Tipo (si no, se usa el orden: Puesto 1 = el primero de esta lista).
 		-- Soon = cerrado con "Próximamente" hasta que salga lo que le falta.
 		Kinds = {
-			{ Id = "Tamales", Name = "STALL_KIND_TAMALES", Sells = { "Tamal" } },
-			{ Id = "Atole", Name = "STALL_KIND_ATOLE", Sells = { "Atole", "Agua_Tuna" } },
-			{ Id = "Caldo", Name = "STALL_KIND_CALDO", Sells = { "Caldo_Pescado" }, Soon = true },
-			{ Id = "Guisado", Name = "STALL_KIND_GUISADO", Sells = { "Calabaza_Guisada" } },
-			{ Id = "Tacos", Name = "STALL_KIND_TACOS", Sells = { "Taco_Frijol" } },
-			{ Id = "Elotes", Name = "STALL_KIND_ELOTES", Sells = { "Elote_Asado" } },
+			{ Id = "Tamales", Name = "STALL_KIND_TAMALES", Sign = "STALL_SIGN_TAMALES", Sells = { "Tamal" } },
+			{ Id = "Atole", Name = "STALL_KIND_ATOLE", Sign = "STALL_SIGN_ATOLE", Sells = { "Atole", "Agua_Tuna" } },
+			{ Id = "Caldo", Name = "STALL_KIND_CALDO", Sign = "STALL_SIGN_CALDO", Sells = { "Caldo_Pescado" }, Soon = true },
+			{ Id = "Guisado", Name = "STALL_KIND_GUISADO", Sign = "STALL_SIGN_GUISADO", Sells = { "Calabaza_Guisada" } },
+			{ Id = "Tacos", Name = "STALL_KIND_TACOS", Sign = "STALL_SIGN_TACOS", Sells = { "Taco_Frijol" } },
+			{ Id = "Elotes", Name = "STALL_KIND_ELOTES", Sign = "STALL_SIGN_ELOTES", Sells = { "Elote_Asado" } },
+			-- Max (14-dic): 2 puestos chicos de aguas (modelo Puesto_Chico).
+			{ Id = "AguaChia", Name = "STALL_KIND_AGUA_CHIA", Sign = "STALL_SIGN_AGUA_CHIA", Sells = { "Agua_Chia" }, Small = true },
+			{ Id = "AguaTuna", Name = "STALL_KIND_AGUA_TUNA", Sign = "STALL_SIGN_AGUA_TUNA", Sells = { "Agua_Tuna" }, Small = true },
 		},
 		-- Clientes NPC (Max, 14-dic): con pocos jugadores, cada tanto compran 1
 		-- platillo de un puesto atendido (paga la ciudad; el tributo igual).
