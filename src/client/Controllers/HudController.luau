@@ -334,6 +334,10 @@ function HudController.Start()
 			require(script.Parent.HouseController).Toggle()
 			return
 		end
+		if id == "Map" then -- mapa a pantalla completa (tecla M)
+			require(script.Parent.MapController).Toggle()
+			return
+		end
 		if id == "Role" then -- menú de roles
 			require(script.Parent.RoleController).Toggle()
 			return

@@ -12,6 +12,7 @@
 --   Config.Altars   altares de ofrenda y Alegría de los Dioses
 --   Config.Idols    rezar a los ídolos de los templos (+1 en una barra)
 --   Config.Agriculture cultivos, objetos del inventario y Granero
+--   Config.Map      mapa a pantalla completa (imágenes, acercamiento, lugares)
 --   Config.Npcs     gente de ambiente que camina (cuánta, por dónde y a qué hora)
 -- Cambiar números aquí no requiere tocar el código de los sistemas.
 
@@ -67,6 +68,7 @@ local Config = {
 	Idols = require(script.Idols),
 	Agriculture = require(script.Agriculture),
 	Houses = require(script.Houses),
+	Map = require(script.Map),
 	Npcs = require(script.Npcs),
 }
 
