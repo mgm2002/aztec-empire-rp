@@ -38,7 +38,7 @@ export type Item = {
 	Short: string, -- clave de Strings (nombre corto para la barra)
 	Model: string, -- pieza en ServerStorage.Agricultura.Objetos
 	Stack: number, -- cuántos caben en una casilla
-	Kind: string, -- "Tool" | "Seed" | "Sack" | "Food"
+	Kind: string, -- "Tool" | "Seed" | "Sack" | "Food" | "Fish" (pescado crudo: no se come, es ingrediente)
 	Crop: string?,
 	Hunger: number?, -- comida: cuánto sube el hambre al comer 1
 	Thirst: number?,
@@ -76,6 +76,18 @@ local Crops: { Crop } = {
 
 local Items: { Item } = {
 	{ Id = "Coa", Name = "ITEM_COA", Short = "ITEM_COA", Model = "Herramienta_Coa", Stack = 1, Kind = "Tool" },
+	-- Herramientas del local de Herramientas del mercado (Maxi 15-dic, 10 cacao c/u;
+	-- Config.Fishing.ToolShop). La red pesca (FishingService); la batea y el pico minan.
+	{ Id = "Red_Pesca", Name = "ITEM_RED", Short = "ITEM_RED_SHORT", Model = "Herramienta_Red", Stack = 1, Kind = "Tool" },
+	{ Id = "Batea", Name = "ITEM_BATEA", Short = "ITEM_BATEA", Model = "Herramienta_Batea", Stack = 1, Kind = "Tool" },
+	{ Id = "Pico", Name = "ITEM_PICO", Short = "ITEM_PICO", Model = "Herramienta_Pico", Stack = 1, Kind = "Tool" },
+
+	-- Pesca (Config.Fishing): se venden en la Pescadería y se cocinan en caldo.
+	{ Id = "Charales", Name = "ITEM_CHARALES", Short = "ITEM_CHARALES_SHORT", Model = "Pez_Charales", Stack = 20, Kind = "Fish" },
+	{ Id = "Acocil", Name = "ITEM_ACOCIL", Short = "ITEM_ACOCIL_SHORT", Model = "Pez_Acocil", Stack = 20, Kind = "Fish" },
+	{ Id = "Pescado_Blanco", Name = "ITEM_PESCADO_BLANCO", Short = "ITEM_PESCADO_BLANCO_SHORT", Model = "Pez_Blanco", Stack = 20, Kind = "Fish" },
+	-- Antorcha personal (Maxi, 15-dic): la arma Shared.Torch por código; no se vende.
+	{ Id = "Antorcha", Name = "ITEM_TORCH", Short = "ITEM_TORCH", Model = "Antorcha_Mano", Stack = 1, Kind = "Tool" },
 
 	{ Id = "Semilla_Maiz", Name = "ITEM_SEED_MAIZ", Short = "CROP_MAIZ", Model = "Semillas_Maiz", Stack = 20, Kind = "Seed", Crop = "Maiz" },
 	{ Id = "Semilla_Frijol", Name = "ITEM_SEED_FRIJOL", Short = "CROP_FRIJOL", Model = "Semillas_Frijol", Stack = 20, Kind = "Seed", Crop = "Frijol" },
@@ -109,8 +121,17 @@ local Items: { Item } = {
 	{ Id = "Agua_Chia", Name = "ITEM_DISH_AGUA_CHIA", Short = "ITEM_DISH_AGUA_CHIA_SHORT", Model = "Agua_Chia", Stack = 10, Kind = "Food", Hunger = 6, Thirst = 35 },
 	-- Tunas: se cortan gratis en las nopaleras de la ciudad (Max, 14-dic).
 	{ Id = "Tuna", Name = "ITEM_TUNA", Short = "ITEM_TUNA_SHORT", Model = "Tuna", Stack = 20, Kind = "Food", Hunger = 5, Thirst = 6 },
-	-- Llega con la pesca (su receta necesita pescado).
+	-- Con la pesca (Maxi 15-dic): caldo de pescado blanco o de charales, y acociles asados.
 	{ Id = "Caldo_Pescado", Name = "ITEM_DISH_CALDO", Short = "ITEM_DISH_CALDO_SHORT", Model = "Caldo_Pescado", Stack = 10, Kind = "Food", Hunger = 30, Thirst = 15 },
+	{ Id = "Acociles_Asados", Name = "ITEM_DISH_ACOCILES", Short = "ITEM_DISH_ACOCILES_SHORT", Model = "Acociles_Asados", Stack = 10, Kind = "Food", Hunger = 18 },
+
+	-- Minerales (Maxi, 15-dic): oro y jade con la batea, obsidiana, cobre y
+	-- turquesa con el pico; se venden en el Puesto de minerales (Config.Mining).
+	{ Id = "Obsidiana", Name = "MINERAL_OBSIDIANA", Short = "MINERAL_OBSIDIANA", Model = "Mineral_Obsidiana", Stack = 50, Kind = "Mineral" },
+	{ Id = "Cobre", Name = "MINERAL_COBRE", Short = "MINERAL_COBRE", Model = "Mineral_Cobre", Stack = 50, Kind = "Mineral" },
+	{ Id = "Turquesa", Name = "MINERAL_TURQUESA", Short = "MINERAL_TURQUESA", Model = "Mineral_Turquesa", Stack = 50, Kind = "Mineral" },
+	{ Id = "Oro", Name = "MINERAL_ORO", Short = "MINERAL_ORO", Model = "Mineral_Oro", Stack = 50, Kind = "Mineral" },
+	{ Id = "Jade", Name = "MINERAL_JADE", Short = "MINERAL_JADE", Model = "Mineral_Jade", Stack = 50, Kind = "Mineral" },
 }
 
 export type Recipe = {
@@ -134,6 +155,10 @@ local Recipes: { Recipe } = {
 	{ Id = "Elotes", Name = "RECIPE_ELOTES", Needs = { Costal_Maiz = 1, Chile_Molido = 1 }, Gives = "Elote_Asado", Count = 8, Seconds = 10 },
 	{ Id = "Agua_Tuna", Name = "RECIPE_AGUA_TUNA", Needs = { Tuna = 3 }, Gives = "Agua_Tuna", Count = 4, Seconds = 6 },
 	{ Id = "Agua_Chia", Name = "RECIPE_AGUA_CHIA", Needs = { Chia_Remojada = 1 }, Gives = "Agua_Chia", Count = 3, Seconds = 6 },
+	-- Pesca (Maxi 15-dic): el pescado se compra en la Pescadería o se pesca.
+	{ Id = "Caldo_Pescado", Name = "RECIPE_CALDO_PESCADO", Needs = { Pescado_Blanco = 1, Chile_Molido = 1 }, Gives = "Caldo_Pescado", Count = 3, Seconds = 10 },
+	{ Id = "Caldo_Charales", Name = "RECIPE_CALDO_CHARALES", Needs = { Charales = 3, Chile_Molido = 1 }, Gives = "Caldo_Pescado", Count = 3, Seconds = 10 },
+	{ Id = "Acociles_Asados", Name = "RECIPE_ACOCILES", Needs = { Acocil = 2, Chile_Molido = 1 }, Gives = "Acociles_Asados", Count = 3, Seconds = 8 },
 }
 
 local RecipesById: { [string]: Recipe } = {}
@@ -176,8 +201,14 @@ local Agriculture = {
 		ComunalMaxPerPlayer = 10, -- un lote completo a la vez
 	},
 
-	-- Objetos con los que nace cada jugador (en cada vida nueva).
-	StartItems = { Coa = 1 },
+	-- Objetos con los que nace cada jugador de cualquier rol (en cada vida
+	-- nueva), cada uno en su casilla fija de la barra (Maxi, 15-dic):
+	-- antorcha en la 1 y coa en la 2. Si la casilla está ocupada, va a la
+	-- primera libre.
+	StartItems = {
+		{ Id = "Antorcha", Count = 1, Slot = 1 },
+		{ Id = "Coa", Count = 1, Slot = 2 },
+	},
 
 	-- Chinampa de los campesinos (Max, 12-dic): sembríos que crecen solos
 	-- (nadie siembra); solo los campesinos cosechan, y venden los costales a
@@ -213,14 +244,15 @@ local Agriculture = {
 		MaxStock = 40, -- platillos en total
 		ForbiddenRoles = { Criminal = true, Peasant = true },
 		-- Precio de cada platillo a índice 1.
-		Prices = { Tamal = 7, Atole = 6, Agua_Tuna = 5, Agua_Chia = 5, Caldo_Pescado = 8, Calabaza_Guisada = 6, Taco_Frijol = 5, Elote_Asado = 6 },
+		Prices = { Tamal = 7, Atole = 6, Agua_Tuna = 5, Agua_Chia = 5, Caldo_Pescado = 8, Acociles_Asados = 5, Calabaza_Guisada = 6, Taco_Frijol = 5, Elote_Asado = 6 },
 		-- Max (14-dic): 6 puestos, uno por comida. El modelo lleva el atributo
 		-- Tipo (si no, se usa el orden: Puesto 1 = el primero de esta lista).
 		-- Soon = cerrado con "Próximamente" hasta que salga lo que le falta.
 		Kinds = {
 			{ Id = "Tamales", Name = "STALL_KIND_TAMALES", Sign = "STALL_SIGN_TAMALES", Sells = { "Tamal" } },
 			{ Id = "Atole", Name = "STALL_KIND_ATOLE", Sign = "STALL_SIGN_ATOLE", Sells = { "Atole", "Agua_Tuna" } },
-			{ Id = "Caldo", Name = "STALL_KIND_CALDO", Sign = "STALL_SIGN_CALDO", Sells = { "Caldo_Pescado" }, Soon = true },
+			-- Abre con la pesca (Maxi 15-dic); también vende acociles asados.
+			{ Id = "Caldo", Name = "STALL_KIND_CALDO", Sign = "STALL_SIGN_CALDO", Sells = { "Caldo_Pescado", "Acociles_Asados" } },
 			{ Id = "Guisado", Name = "STALL_KIND_GUISADO", Sign = "STALL_SIGN_GUISADO", Sells = { "Calabaza_Guisada" } },
 			{ Id = "Tacos", Name = "STALL_KIND_TACOS", Sign = "STALL_SIGN_TACOS", Sells = { "Taco_Frijol" } },
 			{ Id = "Elotes", Name = "STALL_KIND_ELOTES", Sign = "STALL_SIGN_ELOTES", Sells = { "Elote_Asado" } },

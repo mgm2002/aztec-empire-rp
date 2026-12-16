@@ -16,6 +16,14 @@
 --
 -- Solo cambia la copia del mapa que usa el servidor: el lugar guardado no
 -- cambia. Al prender el interruptor y publicar, todo vuelve como estaba.
+--
+-- Casas y sembríos de Features.World (palacios de los Elite): para que ni en
+-- modo Edit se vean (Max, 15-dic) están guardados sueltos en ServerStorage (las
+-- casas son Models con CasaId; los sembríos, carpetas "Casa_<CasaId>").
+-- Apagado: el servidor usa sus medidas para plantar el jardín y no los toca.
+-- Prendido: al arrancar los devuelve a Workspace.Casas y Workspace.Sembrios.
+-- Si algo de esas casas sigue en Workspace, se destruye en la copia del servidor
+-- como antes.
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -102,6 +110,69 @@ local function houseRect(house: Model): Rect?
 	return rect
 end
 
+-- Lo guardado en ServerStorage (Max, 15-dic): para que ni en modo Edit se vean
+-- los palacios de los Elite, sus casas y sus sembríos viven sueltos en
+-- ServerStorage (no en _Respaldo_*): las casas son Models con el atributo
+-- CasaId y los sembríos son carpetas llamadas "Casa_<CasaId>".
+local function storedOf(rule: any): ({ Model }, { Folder })
+	local ids: { [number]: boolean } = {}
+	for _, id in rule.HouseIds or {} do
+		ids[id] = true
+	end
+	local houses: { Model } = {}
+	local plotFolders: { Folder } = {}
+	for _, child in ServerStorage:GetChildren() do
+		if child:IsA("Model") then
+			local id = child:GetAttribute("CasaId")
+			if type(id) == "number" and ids[id] then
+				table.insert(houses, child)
+			end
+		elseif child:IsA("Folder") then
+			local id = tonumber(string.match(child.Name, "^Casa_(%d+)$"))
+			if id and ids[id] then
+				table.insert(plotFolders, child)
+			end
+		end
+	end
+	return houses, plotFolders
+end
+
+local function folderOfWorkspace(name: string): Instance
+	local folder = Workspace:FindFirstChild(name)
+	if not folder then
+		warn(`[Funciones] No existe Workspace.{name}; se crea para devolver lo guardado`)
+		local created = Instance.new("Folder")
+		created.Name = name
+		created.Parent = Workspace
+		folder = created
+	end
+	return folder :: Instance
+end
+
+-- Interruptor prendido: lo guardado vuelve a Workspace.Casas y Workspace.Sembrios.
+local function restoreStored(feature: string, rule: any)
+	local houses, plotFolders = storedOf(rule)
+	if #houses == 0 and #plotFolders == 0 then
+		return
+	end
+	if #houses > 0 then
+		local casas = folderOfWorkspace("Casas")
+		for _, house in houses do
+			house.Parent = casas
+		end
+	end
+	if #plotFolders > 0 then
+		local sembrios = folderOfWorkspace("Sembrios")
+		for _, folder in plotFolders do
+			folder.Parent = sembrios
+		end
+	end
+	print(`[Funciones] {feature} prendido: {#houses} casas y {#plotFolders} carpetas de sembríos guardadas vuelven al mapa`)
+end
+
+-- Interruptor apagado: las casas y sembríos que siguen en Workspace se destruyen
+-- (copia del servidor); los que ya están guardados en ServerStorage no se tocan,
+-- solo dan las medidas del jardín.
 local function removeHouses(feature: string, rule: any)
 	local ids: { [number]: boolean } = {}
 	for _, id in rule.HouseIds or {} do
@@ -111,39 +182,66 @@ local function removeHouses(feature: string, rule: any)
 		return
 	end
 
+	-- Casas: las que siguen en Workspace.Casas (se destruyen en la copia del
+	-- servidor) y las que están guardadas en ServerStorage (no se tocan).
+	local candidates: { { house: Instance, stored: boolean } } = {}
 	local casas = Workspace:FindFirstChild("Casas")
-	local houses = 0
 	if casas then
 		for _, house in casas:GetChildren() do
-			local id = house:GetAttribute("CasaId")
-			if type(id) == "number" and ids[id] and house:IsA("Model") then
-				local rect = if rule.Gardens then houseRect(house) else nil
-				if rect then
-					local plan: GardenPlan = { name = `Casa_{id}`, rect = rect }
-					local door = house:FindFirstChild("Puerta_Principal")
-					local vano = door and door:FindFirstChild("Vano")
-					local interior = door and door:GetAttribute("Interior")
-					if vano and vano:IsA("BasePart") and typeof(interior) == "Vector3" then
-						plan.door = vano.Position
-						plan.inward = interior
-					end
-					table.insert(pending, plan)
+			table.insert(candidates, { house = house, stored = false })
+		end
+	end
+	local storedHouses, storedPlotFolders = storedOf(rule)
+	for _, house in storedHouses do
+		table.insert(candidates, { house = house, stored = true })
+	end
+
+	local houses = 0
+	for _, entry in candidates do
+		local house = entry.house
+		local id = house:GetAttribute("CasaId")
+		if type(id) == "number" and ids[id] and house:IsA("Model") then
+			local rect = if rule.Gardens then houseRect(house) else nil
+			if rect then
+				local plan: GardenPlan = { name = `Casa_{id}`, rect = rect }
+				local door = house:FindFirstChild("Puerta_Principal")
+				local vano = door and door:FindFirstChild("Vano")
+				local interior = door and door:GetAttribute("Interior")
+				if vano and vano:IsA("BasePart") and typeof(interior) == "Vector3" then
+					plan.door = vano.Position
+					plan.inward = interior
 				end
-				print(`[Funciones] {feature} apagado: se quita {house.Name} (CasaId {id}, {house:GetAttribute("Plantilla") or "?"})`)
+				table.insert(pending, plan)
+			end
+			print(`[Funciones] {feature} apagado: {if entry.stored then "guardada" else "se quita"} {house.Name} (CasaId {id}, {house:GetAttribute("Plantilla") or "?"})`)
+			if not entry.stored then
 				house:Destroy()
-				houses += 1
+			end
+			houses += 1
+		end
+	end
+	-- Sembríos de esas casas: también se quitan (y se vuelven jardín).
+	local plotParts: { { part: Instance, stored: boolean } } = {}
+	for _, part in Tagged.Get(PLOT_TAG) do
+		table.insert(plotParts, { part = part, stored = false })
+	end
+	for _, folder in storedPlotFolders do
+		for _, part in folder:GetDescendants() do
+			if CollectionService:HasTag(part, PLOT_TAG) then
+				table.insert(plotParts, { part = part, stored = true })
 			end
 		end
 	end
-
-	-- Sembríos de esas casas: también se quitan (y se vuelven jardín).
 	local plotRects: { [number]: Rect } = {}
 	local plots = 0
-	for _, part in Tagged.Get(PLOT_TAG) do
+	for _, entry in plotParts do
+		local part = entry.part
 		local id = part:GetAttribute("CasaId")
-		if type(id) == "number" and ids[id] and part:IsA("BasePart") and part:IsDescendantOf(Workspace) then
+		if type(id) == "number" and ids[id] and part:IsA("BasePart") then
 			plotRects[id] = addBox(plotRects[id], part.CFrame, part.Size)
-			part:Destroy()
+			if not entry.stored then
+				part:Destroy()
+			end
 			plots += 1
 		end
 	end
@@ -156,7 +254,7 @@ local function removeHouses(feature: string, rule: any)
 		end
 	end
 	if houses < #(rule.HouseIds or {}) then
-		warn(`[Funciones] {feature}: solo encontré {houses} de {#(rule.HouseIds or {})} casas en Workspace.Casas`)
+		warn(`[Funciones] {feature}: solo encontré {houses} de {#(rule.HouseIds or {})} casas (Workspace.Casas o ServerStorage)`)
 	end
 	print(`[Funciones] {feature} apagado: {houses} casas y {plots} sembríos quitados`)
 end
@@ -644,7 +742,9 @@ end
 function FeatureWorldService.Init()
 	removeTagged()
 	for feature, rule in Features.World do
-		if not Features.IsOn(feature) then
+		if Features.IsOn(feature) then
+			restoreStored(feature, rule)
+		else
 			removeHouses(feature, rule)
 		end
 	end

@@ -71,6 +71,10 @@ local World: { [string]: WorldRule } = {
 	-- Max 13-dic: los 4 palacios de las calzadas (los de los Elite, con jardín
 	-- privado y sembríos) quedan como jardines hasta que salgan los Elite.
 	-- 72 = A (calzada sur), 73 = B (norte), 74 = C y 75 = D (poniente).
+	-- Max 15-dic: para que tampoco se vean en modo Edit, las 4 casas (Models
+	-- Casa_72_A a Casa_75_D) y sus 4 carpetas de sembríos (Casa_72 a Casa_75)
+	-- están sueltas en ServerStorage. Con EliteCitizens = true, al arrancar el
+	-- servidor las regresa a Workspace.Casas y Workspace.Sembrios.
 	EliteCitizens = { HouseIds = { 72, 73, 74, 75 }, Gardens = true },
 }
 

@@ -47,10 +47,21 @@ function ItemIcon.new(parent: GuiObject): Icon
 			return
 		end
 		local copy = template:Clone()
+		-- Piezas armadas con varias partes (la antorcha): en el ViewportFrame no
+		-- hay física, así que las soldaduras no las mueven; se mueven a mano.
+		local inner: { { part: BasePart, offset: CFrame } } = {}
+		for _, d in copy:GetDescendants() do
+			if d:IsA("BasePart") then
+				table.insert(inner, { part = d, offset = copy.CFrame:ToObjectSpace(d.CFrame) })
+			end
+		end
 		-- Las piezas largas (la coa) se ven en diagonal para que llenen la casilla.
 		local size = copy.Size
 		local long = size.Y > 2.5 * math.max(size.X, size.Z)
 		copy.CFrame = if long then CFrame.Angles(0, 0, math.rad(-40)) else CFrame.new()
+		for _, entry in inner do
+			entry.part.CFrame = copy.CFrame * entry.offset
+		end
 		copy.Parent = frame
 		piece = copy
 		-- Encuadre: de frente y un poco desde arriba, a la distancia que

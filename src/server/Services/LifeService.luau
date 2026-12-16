@@ -11,8 +11,9 @@
 --   * Al morir por cualquier causa, o al salir y volver, empiezas una vida
 --     nueva: 13 años y barras al 100. Solo el cacao se conserva siempre;
 --     la sabiduría se conserva al salir y volver, pero no al morir.
---   * Cada barra en rojo quita vida. Estar sucio mucho tiempo o nadar en
---     el lago enferma; la enfermedad quita vida hasta que te curan.
+--   * Cada barra en rojo quita vida. Estar sucio mucho tiempo enferma; la
+--     enfermedad quita vida hasta que te curan. El agua del lago ya no
+--     enferma (Max, 15-dic; Config.Needs.Sickness.Lake).
 --   * Los muebles del lugar (SistemaMuebles) rellenan las barras: comer,
 --     beber, lavarse, dormir en el petate, estudiar en la mesa del tlacuilo.
 --
@@ -370,7 +371,7 @@ local function tickPlayer(player: Player, state: LifeState, dt: number)
 		state.dirtyTime = 0
 	end
 	local root = character:FindFirstChild("HumanoidRootPart")
-	if root and root:IsA("BasePart") and isInWater(root) then
+	if Needs.Sickness.Lake and root and root:IsA("BasePart") and isInWater(root) then
 		state.swimTime += dt
 		if state.swimTime >= Needs.Sickness.SwimSeconds then
 			state.swimTime = 0

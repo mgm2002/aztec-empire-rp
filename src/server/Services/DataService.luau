@@ -54,6 +54,7 @@ local TEMPLATE = {
 	CrownStyle = 1, -- tocado del Emperador: 1 = diadema, 2 = penacho
 	SkinTone = 0, -- 0 = no ha elegido; 1..n = Config.Outfits.SkinTones
 	Face = 0, -- 0 = no ha elegido; 1..n = Config.Outfits.Faces
+	IntroSeen = 0, -- 1 = ya vio la intro completa (IntroService; Config/Intro)
 	Passes = {} :: { [string]: boolean },
 	Stats = {
 		Playtime = 0, -- segundos jugados en total
@@ -391,7 +392,7 @@ function DataService.IncrementStat(player: Player, statName: string, amount: num
 end
 
 -- Valores simples del perfil que otros servicios guardan (no el cacao).
-local SAVED_KEYS = { Wisdom = true, Gender = true, CrownStyle = true, SkinTone = true, Face = true }
+local SAVED_KEYS = { Wisdom = true, Gender = true, CrownStyle = true, SkinTone = true, Face = true, IntroSeen = true }
 
 function DataService.GetSaved(player: Player, key: string): number?
 	assert(SAVED_KEYS[key], `DataService: {key} no se puede leer con GetSaved`)

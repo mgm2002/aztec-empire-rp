@@ -26,6 +26,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Tagged = require(Shared.Util.Tagged)
 local Tags = require(Shared.Tags)
 local Posts = require(Shared.Config.GuardPosts)
+local Strings = require(Shared.Strings)
 local OutfitService = require(script.Parent.OutfitService)
 
 local GuardPostService = {
@@ -290,7 +291,7 @@ local function build(spot: Spot): Guard?
 		end
 	end
 
-	humanoid.DisplayName = "Guardia"
+	humanoid.DisplayName = Strings.Get("GUARD_NPC_NAME")
 	humanoid.DisplayDistanceType = if Posts.ShowName
 		then Enum.HumanoidDisplayDistanceType.Viewer
 		else Enum.HumanoidDisplayDistanceType.None

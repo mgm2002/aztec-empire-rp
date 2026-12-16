@@ -298,8 +298,9 @@ local Lighting = {
 		AutoCycle = true,
 		-- Un fuego con este atributo en true nunca se apaga solo (p. ej. el fuego del templo).
 		AlwaysOnAttribute = "SiempreEncendido",
-		ActionOn = "Encender fuego",
-		ActionOff = "Apagar fuego",
+		-- Claves de Strings del aviso [E] (inglés: "Light fire" / "Put out fire").
+		ActionOn = "FIRE_LIGHT",
+		ActionOff = "FIRE_PUT_OUT",
 		-- Titileo de la luz (solo en el cliente, solo fuegos cercanos).
 		FlickerDistance = 160,
 		FlickerAmount = 0.14, -- ±14 % del brillo

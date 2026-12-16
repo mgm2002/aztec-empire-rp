@@ -5,7 +5,7 @@
 -- ProximityPrompt, etiqueta MuebleInteractivo) dentro del modelo del mueble.
 -- Al arrancar, este servicio cambia Tipo a "fuego_auto" para que el script
 -- SistemaMuebles del lugar ya no lo maneje, y se encarga de:
---   * [E] para encender o apagar; el aviso dice "Encender fuego" / "Apagar fuego".
+--   * [E] para encender o apagar; el aviso sale de Strings (FIRE_LIGHT / FIRE_PUT_OUT).
 --   * Ciclo automático: se prenden solos al oscurecer y se apagan al amanecer.
 --   * Si un jugador apaga uno, se queda apagado (ignora el ciclo) hasta que
 --     alguien lo vuelva a prender; entonces regresa al ciclo automático.
@@ -21,6 +21,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Tagged = require(Shared.Util.Tagged)
 local Config = require(Shared.Config)
 local Clock = require(Shared.Clock)
+local Strings = require(Shared.Strings)
 local TimeService = require(script.Parent.TimeService)
 
 local FireConfig = Config.Lighting.Fires
@@ -104,7 +105,7 @@ local function setLit(unit: Unit, lit: boolean)
 		end
 	end
 	point:SetAttribute("Apagado", not lit)
-	unit.prompt.ActionText = if lit then FireConfig.ActionOff else FireConfig.ActionOn
+	unit.prompt.ActionText = Strings.Get(if lit then FireConfig.ActionOff else FireConfig.ActionOn)
 end
 
 local function alwaysOn(unit: Unit): boolean

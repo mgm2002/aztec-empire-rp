@@ -183,6 +183,12 @@ local NPCS: { [string]: NpcOutfit } = {
 		Replace = {},
 		Extras = { { Name = "Sahumador", Chance = 0.7 } },
 	},
+	-- Sirvientes del Séquito (SequitoService): manta blanca de ciudadano, sin capa.
+	Sirviente = {
+		Roles = { "Citizen" },
+		Genders = { "H", "H", "H", "H", "M" }, -- 80% hombres (Max, 15-dic)
+		Replace = { Capa_Corta_Blanca = "" },
+	},
 }
 
 return {

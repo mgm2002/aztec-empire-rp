@@ -12,6 +12,12 @@
 --   * Se abre y se cierra aunque haya alguien en la entrada (decisión de Max).
 --   * Puertas de un solo rol (Config.Doors.OnlyRoleByName, atributo SoloRol):
 --     solo ese rol las abre y las cierra; empiezan abiertas.
+--   * Las 2 de la barda además obedecen la ley "Recinto imperial abierto al
+--     pueblo" (Config.Doors.LawByName, atributo LeyPuerta): con la ley apagada
+--     las usan el Emperador, los Nobles, los Sumos Sacerdotes y los Guerreros;
+--     con la ley encendida, cualquiera. Además siguen a la ley (Max, 14-dic):
+--     al decretarla se abren solas y al derogarla se cierran solas; al
+--     arrancar el servidor quedan como diga la ley (apagada = cerradas).
 --
 -- Para probar en Studio (chat):
 --   /dueno          te hace dueño de la casa más cercana (se cierra su puerta)
@@ -32,6 +38,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Tagged = require(Shared.Util.Tagged)
 local Tags = require(Shared.Tags)
 local DoorRules = require(Shared.DoorRules)
+local LawState = require(Shared.LawState)
 local DoorsConfig = require(Shared.Config:WaitForChild("Doors"))
 local Net = require(script.Parent.Parent.Util.Net)
 
@@ -123,7 +130,7 @@ local function onTriggered(door: Instance, player: Player)
 	local open = DoorRules.IsOpen(door)
 	local roleId = DoorRules.RoleIdOf(player)
 	if DoorRules.OnlyRole(door) and not DoorRules.CanUse(door, player.UserId, root.Position, roleId) then
-		Net.Fire(player, "Notify", "DOOR_ONLY_EMPEROR")
+		Net.Fire(player, "Notify", if DoorRules.GateLaw(door) then "DOOR_ONLY_GROUNDS" else "DOOR_ONLY_EMPEROR")
 		return
 	end
 	if DoorRules.CanUse(door, player.UserId, root.Position, roleId) then
@@ -147,7 +154,13 @@ local function onTriggered(door: Instance, player: Player)
 end
 
 -- Estado según el dueño: sin dueño abierta (si la config lo pide), con dueño cerrada.
+-- Las puertas de la barda (LeyPuerta) siguen a su ley: encendida = abiertas.
 local function applyOwnerState(door: Instance)
+	local gateLaw = DoorRules.GateLaw(door)
+	if gateLaw then
+		DoorService.SetOpen(door, LawState.IsOn(gateLaw), true)
+		return
+	end
 	local hasOwner = DoorRules.GetOwner(door) ~= nil
 	local open = if hasOwner then false else DoorsConfig.OpenWithoutOwner
 	DoorService.SetOpen(door, open, true)
@@ -200,6 +213,10 @@ local function setupDoor(door: Instance)
 	local onlyRole = DoorsConfig.OnlyRoleByName[door.Name]
 	if onlyRole and not DoorRules.OnlyRole(door) then
 		door:SetAttribute("SoloRol", onlyRole)
+	end
+	local gateLaw = DoorsConfig.LawByName[door.Name]
+	if gateLaw and not DoorRules.GateLaw(door) then
+		door:SetAttribute("LeyPuerta", gateLaw)
 	end
 	local aviso = door:FindFirstChild("Aviso")
 	local prompt = aviso and aviso:FindFirstChildOfClass("ProximityPrompt")
@@ -266,6 +283,21 @@ function DoorService.Start()
 	-- Solo puertas en Workspace; Tagged.Each también avisa cuando una casa de
 	-- ServerStorage se mueve al mundo.
 	Tagged.Each(Tags.HouseDoor, setupDoor)
+	-- Puertas de la barda: al decretar la ley se abren y al derogarla se cierran.
+	local gateLaws: { [string]: boolean } = {}
+	for _, lawId in DoorsConfig.LawByName do
+		gateLaws[lawId] = true
+	end
+	for lawId in gateLaws do
+		LawState.Changed(lawId):Connect(function()
+			local open = LawState.IsOn(lawId)
+			for door in readyDoors do
+				if DoorRules.GateLaw(door) == lawId then
+					DoorService.SetOpen(door, open)
+				end
+			end
+		end)
+	end
 	CollectionService:GetInstanceRemovedSignal(Tags.HouseDoor):Connect(function(door)
 		local connection = readyDoors[door]
 		if connection then

@@ -31,6 +31,9 @@ export type RightDock = {
 	-- Botón "Gobierno" junto al marco: solo lo ve el Emperador.
 	SetGovernVisible: (visible: boolean) -> (),
 	OnGovern: (callback: () -> ()) -> (),
+	-- Botón "Séquito" debajo de Gobierno: roles que pueden tener sirvientes y guardias.
+	SetRetinueVisible: (visible: boolean) -> (),
+	OnRetinue: (callback: () -> ()) -> (),
 }
 
 local WIDTH = 300
@@ -395,6 +398,37 @@ function RightDock.new(): RightDock
 		end
 	end)
 
+	-- Séquito (Max, 14-dic): mismo estilo que Gobierno, debajo de él (o en su
+	-- lugar si no eres el Emperador).
+	local retinue = make("TextButton", {
+		Name = "Retinue",
+		AnchorPoint = Vector2.new(1, 0),
+		AutoButtonColor = true,
+		BackgroundColor3 = Theme.TurquoiseDark,
+		BorderSizePixel = 0,
+		FontFace = Theme.FontTitle,
+		Position = UDim2.new(0, -6, 0, 8),
+		Size = UDim2.fromOffset(150, 34),
+		Text = Strings.Get("SEQ_BUTTON"),
+		TextColor3 = Theme.Gold,
+		TextSize = 20,
+		Visible = false,
+		ZIndex = 5,
+	}, {
+		Kit.corner(6),
+		make("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = Theme.Gold, Thickness = 2 }),
+	} :: { any })
+	retinue.Parent = slide
+	local retinueCallbacks: { () -> () } = {}
+	retinue.Activated:Connect(function()
+		for _, callback in retinueCallbacks do
+			callback()
+		end
+	end)
+	local function placeRetinue()
+		retinue.Position = UDim2.new(0, -6, 0, if govern.Visible then 48 else 8)
+	end
+
 	local voteCallbacks: { (number) -> () } = {}
 	cards.Minus.Activated:Connect(function()
 		for _, callback in voteCallbacks do
@@ -436,9 +470,17 @@ function RightDock.new(): RightDock
 		end,
 		SetGovernVisible = function(visible: boolean)
 			govern.Visible = visible
+			placeRetinue()
 		end,
 		OnGovern = function(callback: () -> ())
 			table.insert(governCallbacks, callback)
+		end,
+		SetRetinueVisible = function(visible: boolean)
+			retinue.Visible = visible
+			placeRetinue()
+		end,
+		OnRetinue = function(callback: () -> ())
+			table.insert(retinueCallbacks, callback)
 		end,
 	}
 end
