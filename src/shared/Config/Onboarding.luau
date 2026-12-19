@@ -69,20 +69,36 @@ local Onboarding = {
 		Emperor = { "ThroneSpawn" },
 	} :: { [string]: { string } },
 
+	-- Puntos de aparición que pone el servidor al arrancar (pieza invisible con
+	-- esa etiqueta) cuando el mapa no tiene ninguna pieza con ella. Si Max pone
+	-- piezas a mano con la etiqueta en Studio, mandan las suyas.
+	-- Facing = hacia dónde mira el jugador al aparecer; Size = área (al azar
+	-- dentro de ella, ±3 studs) para que varios no aparezcan encimados.
+	SpawnPoints = {
+		-- Ciudadano (Max, 19-dic): en la galería del mercado al pie de la
+		-- escalinata que sube al piso superior (escalones x 826-866, z 799-814),
+		-- mirando hacia la plaza. Suelo Y 61.1.
+		MarketSpawn = {
+			Position = Vector3.new(846, 61.1, 821),
+			Facing = Vector3.new(0, 0, 1),
+			Size = Vector3.new(14, 1, 3),
+		},
+	} :: { [string]: { Position: Vector3, Facing: Vector3, Size: Vector3 } },
+
 	-- Si el cliente no responde (error de pantalla), el servidor termina la
 	-- creación solo con Campesino y lo que ya hubiera elegido.
 	FallbackSeconds = 600,
 }
 
--- Precio que ve el jugador con el índice de precios de ahora (mismo
--- redondeo que EconomyService.Price).
-function Onboarding.PriceOf(choice: RoleChoice, priceIndex: number): number
+-- Precio del rol. Max (19-dic): los precios de rol son FIJOS (50, 250...);
+-- la inflación (PriceIndex) no los toca.
+function Onboarding.PriceOf(choice: RoleChoice): number
 	local Economy = require(script.Parent.Economy)
 	local base = if choice.PriceKey then (Economy :: any)[choice.PriceKey] else 0
 	if type(base) ~= "number" or base <= 0 then
 		return 0
 	end
-	return math.max(1, math.floor(base * priceIndex + 0.5))
+	return math.floor(base)
 end
 
 function Onboarding.Choice(roleId: string): RoleChoice?

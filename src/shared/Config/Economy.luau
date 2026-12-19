@@ -62,11 +62,12 @@ local Economy = {
 	-- menos jugadores vale 1; con 40 o más, 4.
 	CityDemand = { PlayersPerStep = 10, Min = 1, Max = 4 },
 
-	-- Compras grandes (se multiplican por el índice de precios).
+	-- Precios de rol: FIJOS (Max, 19-dic), la inflación no los toca.
 	Citizenship = 50,
 	-- Alistarse como Guerrero (Max, 13-dic): menú de roles o letrero del cuartel.
 	Warrior = 250,
 	WarriorMinAge = 16,
+	-- Compras grandes (se multiplican por el índice de precios).
 	Houses = { 150, 500, 1500 }, -- básica, media, alta
 	Exams = { Jaguar = 300, Eagle = 600, Sage = 1000 },
 	BailPerMinute = 25,

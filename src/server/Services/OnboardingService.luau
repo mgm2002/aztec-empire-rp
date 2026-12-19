@@ -22,6 +22,7 @@
 -- PreviewRole (rol que mira), OnboardingMsg ("CLAVE|n" con el último error;
 -- el cliente lo muestra), OnboardingCrowned (true si subió al trono al terminar).
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -30,6 +31,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local LawState = require(Shared.LawState)
+local Tagged = require(Shared.Util.Tagged)
 local Net = require(script.Parent.Parent.Util.Net)
 local Spawns = require(script.Parent.Parent.Util.Spawns)
 local DataService = require(script.Parent.DataService)
@@ -237,10 +239,7 @@ local function confirm(player: Player, roleId: any)
 		return
 	end
 	busy[player] = true
-	local price = 0
-	if choice.PriceKey then
-		price = EconomyService.Price((Config.Economy :: any)[choice.PriceKey])
-	end
+	local price = Settings.PriceOf(choice) -- fijo: la inflación no toca los roles
 	if price > 0 then
 		if not DataService.SpendCacao(player, price, `Creacion_{roleId}`) then
 			busy[player] = nil
@@ -322,8 +321,43 @@ local function onPlayerAdded(player: Player)
 	end)
 end
 
+-- Puntos de aparición de Config.Onboarding.SpawnPoints que el mapa no trae
+-- (pieza invisible con la etiqueta; RoleSpawnService y Spawns los usan igual
+-- que los que se ponen a mano).
+local function createSpawnPoints()
+	local folder: Folder? = nil
+	for tag, point in Settings.SpawnPoints or {} do
+		if #Tagged.Get(tag) > 0 then
+			continue -- el mapa ya tiene los suyos
+		end
+		if not folder then
+			local newFolder = Instance.new("Folder")
+			newFolder.Name = "Apariciones_Codigo"
+			newFolder.Parent = Workspace
+			folder = newFolder
+		end
+		local facing = Vector3.new(point.Facing.X, 0, point.Facing.Z)
+		facing = if facing.Magnitude > 1e-3 then facing.Unit else Vector3.new(0, 0, 1)
+		local part = Instance.new("Part")
+		part.Name = tag
+		part.Anchored = true
+		part.CanCollide = false
+		part.CanQuery = false
+		part.CanTouch = false
+		part.CastShadow = false
+		part.Transparency = 1
+		part.Size = point.Size
+		-- La cara de arriba de la pieza queda al ras del suelo.
+		local center = point.Position - Vector3.yAxis * (point.Size.Y / 2)
+		part.CFrame = CFrame.lookAt(center, center + facing)
+		CollectionService:AddTag(part, tag)
+		part.Parent = folder
+	end
+end
+
 function OnboardingService.Init()
 	Net.OnAction("Onboarding", onAction)
+	createSpawnPoints()
 end
 
 function OnboardingService.Start()

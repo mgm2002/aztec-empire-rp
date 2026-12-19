@@ -129,7 +129,7 @@ end
 -- la línea de precio de su tarjeta.
 local function roleStatus(choice: any): (string?, string)
 	local role = Config.Roles.ById[choice.Id]
-	local price = Settings.PriceOf(choice, GameState.Get("PriceIndex") or 1)
+	local price = Settings.PriceOf(choice)
 	local priceText = if price > 0 then Strings.Get("ONB_PRICE", { price = price }) else Strings.Get("ONB_FREE")
 	if choice.Locked then
 		return Strings.Get("ONB_LOCKED_PASS"), priceText

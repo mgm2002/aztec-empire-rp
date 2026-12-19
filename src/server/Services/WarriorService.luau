@@ -38,8 +38,9 @@ local function notify(player: Player, key: string, args: { [string]: any }?)
 	Net.Fire(player, "Notify", key, args)
 end
 
+-- Fijo (Max, 19-dic): la inflación no cambia el precio de los roles.
 function WarriorService.Price(): number
-	return EconomyService.Price(Config.Economy.Warrior)
+	return Config.Economy.Warrior
 end
 
 -- Cuántos Guerreros hay ahorita.
