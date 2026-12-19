@@ -175,6 +175,7 @@ function Onboarding.new(playerGui: Instance): Onboarding
 		TextSize = 30,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		TextColor3 = GOLD_LIGHT,
+		Text = "",
 		Position = UDim2.fromOffset(16, 16),
 		Size = UDim2.new(1, -32, 0, 40),
 		Parent = panel,
@@ -194,6 +195,7 @@ function Onboarding.new(playerGui: Instance): Onboarding
 		TextSize = 15,
 		TextColor3 = Theme.TextDim,
 		TextXAlignment = Enum.TextXAlignment.Center,
+		Text = "",
 		Position = UDim2.fromOffset(20, 66),
 		Size = UDim2.new(1, -40, 0, 34),
 		Parent = panel,
@@ -218,6 +220,7 @@ function Onboarding.new(playerGui: Instance): Onboarding
 		TextSize = 14,
 		TextColor3 = Theme.Bad,
 		TextXAlignment = Enum.TextXAlignment.Center,
+		Text = "",
 		Position = UDim2.new(0, 20, 1, -132),
 		Size = UDim2.new(1, -40, 0, 18),
 		Parent = panel,
@@ -346,23 +349,24 @@ end
 -- Pasos ---------------------------------------------------------------------
 
 function Onboarding._buildGender(self: Onboarding)
-	local row = make("Frame", {
-		Name = "Fila",
-		BackgroundTransparency = 1,
-		Size = UDim2.fromScale(1, 1),
-		ZIndex = 3,
+	-- Dos tarjetas anchas una sobre otra (como las de rol); caben sin scroll.
+	self._content.CanvasSize = UDim2.new()
+	self._content.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	make("UIListLayout", {
+		FillDirection = Enum.FillDirection.Vertical,
+		HorizontalAlignment = Enum.HorizontalAlignment.Center,
+		Padding = UDim.new(0, 12),
+		SortOrder = Enum.SortOrder.LayoutOrder,
 		Parent = self._content,
-	}, {
-		make("UIListLayout", {
-			FillDirection = Enum.FillDirection.Horizontal,
-			HorizontalAlignment = Enum.HorizontalAlignment.Center,
-			Padding = UDim.new(0, 12),
-			SortOrder = Enum.SortOrder.LayoutOrder,
-		}),
 	})
-	-- Las dos cartas llenan el área visible (lienzo = tamaño de la ventana, sin scroll).
-	self._content.AutomaticCanvasSize = Enum.AutomaticSize.None
-	self._content.CanvasSize = UDim2.fromScale(1, 1)
+	make("UIPadding", {
+		PaddingTop = UDim.new(0, 6),
+		PaddingBottom = UDim.new(0, 6),
+		PaddingLeft = UDim.new(0, 4),
+		PaddingRight = UDim.new(0, 8),
+		Parent = self._content,
+	})
+	local row = self._content
 	local buttons: { [string]: TextButton } = {}
 	local function makeCard(code: string, key: string, color: Color3, order: number)
 		local card = make("TextButton", {
@@ -372,10 +376,10 @@ function Onboarding._buildGender(self: Onboarding)
 			BorderSizePixel = 0,
 			FontFace = Theme.FontTitle,
 			LayoutOrder = order,
-			Size = UDim2.new(0.5, -6, 1, -8),
+			Size = UDim2.new(1, 0, 0, 104),
 			Text = Strings.Get(key),
 			TextColor3 = Theme.Text,
-			TextSize = 28,
+			TextSize = 30,
 			TextStrokeColor3 = Theme.StoneEdge,
 			TextStrokeTransparency = 0.3,
 			ZIndex = 3,
@@ -386,9 +390,9 @@ function Onboarding._buildGender(self: Onboarding)
 			-- Franja de color de la carta (azul / rosa), como en la referencia.
 			make("Frame", {
 				BackgroundColor3 = color,
-				BackgroundTransparency = 0.25,
+				BackgroundTransparency = 0.15,
 				BorderSizePixel = 0,
-				Size = UDim2.new(1, 0, 0, 10),
+				Size = UDim2.new(0, 10, 1, 0),
 				ZIndex = 3,
 			}, { Kit.corner(8) }),
 		}) :: TextButton
@@ -470,13 +474,16 @@ end
 
 function Onboarding._buildFace(self: Onboarding)
 	local grid = self:_grid(96)
+	local tones = Config.Outfits.SkinTones
+	local skin: Color3 = tones[self._sel.Skin or 0] or tones[math.max(1, math.ceil(#tones / 2))] or CARD
 	local buttons: { [number]: ImageButton } = {}
 	for index, entry in Config.Outfits.Faces do
 		local id = entry.Id or entry.Head
 		local face = make("ImageButton", {
 			Name = `Rostro{index}`,
 			AutoButtonColor = true,
-			BackgroundColor3 = CARD,
+			-- Fondo del tono de piel elegido: el rostro se ve como quedará.
+			BackgroundColor3 = skin,
 			BorderSizePixel = 0,
 			Image = `rbxthumb://type=Asset&id={id}&w=150&h=150`,
 			LayoutOrder = index,
@@ -498,7 +505,13 @@ function Onboarding._buildFace(self: Onboarding)
 	end
 	self._refresh = function()
 		for index, button in buttons do
-			setSelected(button, self._sel.Face == index)
+			-- Solo el borde: el fondo se queda del tono de piel.
+			local selected = self._sel.Face == index
+			local stroke = button:FindFirstChildOfClass("UIStroke")
+			if stroke then
+				stroke.Color = if selected then Theme.Gold else Theme.GoldDark
+				stroke.Thickness = if selected then 5 else 2
+			end
 		end
 		self:_updateConfirm()
 	end
@@ -778,7 +791,7 @@ local function stageCamera(root: BasePart): (CFrame, number)
 	local aspect = view.X / math.max(view.Y, 1)
 	local look = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z)
 	look = if look.Magnitude > 1e-3 then look.Unit else Vector3.new(-1, 0, 0)
-	local focus = root.Position + Vector3.new(0, 0.7, 0)
+	local focus = root.Position + Vector3.new(0, cam.FocusUp or 0.2, 0)
 	local position = focus + look * cam.Distance + Vector3.new(0, cam.Height, 0)
 	local base = CFrame.lookAt(position, focus)
 	local halfH = cam.Distance * math.tan(math.rad(cam.Fov / 2))

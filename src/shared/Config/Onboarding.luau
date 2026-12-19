@@ -21,22 +21,28 @@ local Onboarding = {
 	-- false = como antes (aparece Campesino sin menú).
 	Enabled = true,
 
-	-- Escenario: el personaje se queda quieto aquí mientras elige. Es el patio
-	-- frente al Templo Mayor, de cara al poniente; la cámara lo ve de frente
-	-- con el templo detrás. El servidor busca el suelo con un rayo hacia abajo
-	-- desde Position.Y + RaycastUp (si no encuentra, usa Position.Y).
+	-- Escenario: el personaje se queda quieto aquí mientras elige. Es la
+	-- plataforma al pie de la escalinata del Templo Mayor (suelo Y 68.6, entre
+	-- los dos braseros y delante de las cabezas de serpiente), de cara al
+	-- poniente; la cámara lo ve de frente con la escalinata detrás.
+	-- El servidor busca el suelo con un rayo hacia abajo desde
+	-- Position.Y + RaycastUp y solo lo acepta si queda a menos de MaxGroundDiff
+	-- de Position.Y (si no, usa Position.Y): así un techo o una malla rara no lo
+	-- suben ni lo entierran.
 	-- Para moverlo: ponerse donde se quiere, mirar hacia donde mirará la cámara
-	-- y cambiar Position / Facing.
+	-- y cambiar Position (con la Y del suelo) / Facing.
 	Stage = {
-		Position = Vector3.new(1425, 56, 550),
+		Position = Vector3.new(1378, 68.6, 544.5),
 		Facing = Vector3.new(-1, 0, 0), -- hacia donde mira el personaje (hacia la cámara)
-		RaycastUp = 60,
+		RaycastUp = 30,
+		MaxGroundDiff = 6,
 	},
 
 	-- Cámara del escenario (cliente).
 	Camera = {
-		Distance = 11, -- studs entre la cámara y el personaje
-		Height = 0.4, -- altura de la cámara sobre el pecho del personaje
+		Distance = 14, -- studs entre la cámara y el personaje (cuerpo entero con la tarima)
+		FocusUp = 0.2, -- a qué altura sobre la cintura apunta la cámara (centro del cuerpo)
+		Height = 0.6, -- cuánto más arriba que ese punto va la cámara (mira apenas hacia abajo)
 		Fov = 38,
 		-- Cuánto del ancho de la pantalla se corre el personaje hacia la derecha
 		-- (el panel de elección queda a la izquierda). En pantallas altas (celular

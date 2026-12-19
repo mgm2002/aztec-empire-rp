@@ -24,6 +24,7 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -76,13 +77,21 @@ local function stageCFrame(): CFrame
 	local ok, hit = pcall(function()
 		return Workspace:Raycast(origin, Vector3.new(0, -(stage.RaycastUp + 80), 0), params)
 	end)
-	if ok and hit then
+	-- El rayo solo cuenta si cae cerca del suelo esperado: si empezó dentro de
+	-- una malla (no la ve) o pegó en un toldo, se queda con Position.Y.
+	local maxDiff = stage.MaxGroundDiff or 6
+	local accepted = ok and hit ~= nil and math.abs(hit.Position.Y - stage.Position.Y) <= maxDiff
+	if accepted and hit then
 		groundY = hit.Position.Y
+	end
+	if RunService:IsStudio() then
+		local rayText = if ok and hit then hit.Instance:GetFullName() .. " y=" .. tostring(hit.Position.Y) else "sin choque"
+		print(`[Onboarding] suelo del escenario y={groundY} (rayo: {rayText}, {if accepted then "aceptado" else "se usa Position.Y"})`)
 	end
 	local facing = Vector3.new(stage.Facing.X, 0, stage.Facing.Z)
 	facing = if facing.Magnitude > 1e-3 then facing.Unit else Vector3.new(-1, 0, 0)
-	local position = Vector3.new(stage.Position.X, groundY + 3.1, stage.Position.Z) -- 3 = del suelo a la cintura (R15)
-	stageCache = CFrame.lookAt(position, position + facing)
+	local position = Vector3.new(stage.Position.X, groundY, stage.Position.Z)
+	stageCache = CFrame.lookAt(position, position + facing) -- en el suelo; la altura de la cadera la pone placeOnStage
 	-- El suelo se publica para que el cliente dibuje su tarima justo debajo.
 	Workspace:SetAttribute("OnboardingGroundY", groundY)
 	return stageCache :: CFrame
@@ -100,9 +109,40 @@ local function placeOnStage(player: Player, character: Model)
 	if player:GetAttribute("Onboarding") ~= true or player.Character ~= character then
 		return
 	end
-	character:PivotTo(cf)
+	-- De pie sobre el suelo: la cadera cambia con el cuerpo (hombre/mujer, escalas
+	-- de la descripción), así que se vuelve a acomodar cada vez que cambia.
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	local function snap()
+		if player:GetAttribute("Onboarding") ~= true or player.Character ~= character or not root.Parent then
+			return
+		end
+		local hip = if humanoid and humanoid.RigType == Enum.HumanoidRigType.R15 then humanoid.HipHeight else 2
+		character:PivotTo(cf + Vector3.yAxis * (hip + root.Size.Y / 2))
+	end
+	snap()
 	root.Anchored = true
 	player:SetAttribute("OnboardingStage", cf.Position)
+	if humanoid then
+		local hipConnection: RBXScriptConnection? = nil
+		hipConnection = humanoid:GetPropertyChangedSignal("HipHeight"):Connect(function()
+			if player:GetAttribute("Onboarding") ~= true then
+				if hipConnection then
+					hipConnection:Disconnect()
+				end
+				return
+			end
+			snap()
+		end)
+	end
+	if RunService:IsStudio() then
+		task.delay(4, function()
+			local foot = character:FindFirstChild("LeftFoot")
+			local footText = if foot and foot:IsA("BasePart") then tostring(foot.Position) else "?"
+			local hipText = if humanoid then tostring(humanoid.HipHeight) else "?"
+			local stateText = if humanoid then humanoid:GetState().Name else "?"
+			print(`[Onboarding] raíz {root.Position} anclada={root.Anchored} pie={footText} cadera={hipText} estado={stateText}`)
+		end)
+	end
 end
 
 -- Terminar ------------------------------------------------------------------
