@@ -534,10 +534,15 @@ local function buildDocks()
 	docks.Name = "Muelles_Barquero_Provisional"
 	-- Cantera: muelle de tablas en la orilla del final de la calzada sur.
 	buildPier(docks, "Cantera", Spots.QuarryDock, Spots.QuarryDockWater)
-	-- Mercado: sobre el embarcadero más cercano; si no hay, muelle de tablas.
-	local deck = nearestEmbarcadero(Spots.MarketPoint)
+	-- Mercado: en el muelle del mercado (Spots.MarketDock, medido en el mapa). Si
+	-- no está configurado, sobre el embarcadero más cercano; si no hay, muelle de tablas.
+	local market = Spots.MarketDock
+	local deck = if market then nil else nearestEmbarcadero(Spots.MarketPoint)
 	local water = if deck then waterDirection(deck.Position) else nil
-	if deck and water then
+	if market then
+		local facing = Vector3.new(market.Facing.X, 0, market.Facing.Z).Unit
+		dockSpot(docks, "Mercado", market.Spot, market.Spot + facing * 10, market.Arrival)
+	elseif deck and water then
 		local top = deck.Position + Vector3.new(0, deck.Size.Y / 2, 0)
 		local _, waterMaterial = ground(top.X + water.X * 12, top.Z + water.Z * 12)
 		local waterHit = ground(top.X + water.X * 12, top.Z + water.Z * 12)
@@ -578,7 +583,7 @@ end
 function MiningPlaceholders.Point(which: string): Vector3?
 	local at: Vector3? = nil
 	if which == "cantera" then
-		at = Spots.QuarryCenter + Vector3.new(-Spots.QuarryRadius - 14, 0, 0)
+		at = Spots.QuarryEntry
 	elseif which == "pozas" then
 		at = Spots.Pools[1]
 	elseif which == "puesto" then

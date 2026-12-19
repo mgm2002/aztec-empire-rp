@@ -125,6 +125,7 @@ local function buildShop(): Menu
 		close(menu)
 	end)
 	menu = { window = win, refreshers = {}, prompt = nil, maxDistance = Mining.Shop.MaxDistance } :: Menu
+	CodexMenu.glyph(win, "Minerales", Strings.Get("MINE_SHOP_SUB"))
 	CodexMenu.footer(win)
 	local body = CodexMenu.list(win, win.Top, CodexMenu.footerSpace(win), 2)
 	local order = 0
@@ -134,7 +135,7 @@ local function buildShop(): Menu
 	end
 
 	CodexMenu.section(body, nextOrder(), Strings.Get("MINE_SHOP_SECTION"))
-	local header = CodexMenu.row(body, nextOrder(), 20)
+	local header = CodexMenu.headings(body, nextOrder(), 22)
 	for index, key in
 		{ "MINE_COL_MINERAL", "MINE_COL_FROM", "MINE_COL_PAYS", "MINE_COL_STOCK", "MINE_COL_HAVE", "MINE_COL_SELL" }
 	do
@@ -152,7 +153,7 @@ local function buildShop(): Menu
 		nameLabel.Size = UDim2.new(SHOP_COLUMNS[2], -4, 1, -6)
 		local fromLabel = cell(line, 2, Strings.Get(from), Theme.TextDim)
 		fromLabel.Size = UDim2.new(SHOP_COLUMNS[3] - SHOP_COLUMNS[2], -4, 1, -6)
-		local payLabel = cell(line, 3, "", Theme.Good)
+		local payLabel = CodexMenu.priceLabel(cell(line, 3, "", Theme.Good))
 		payLabel.Size = UDim2.new(SHOP_COLUMNS[4] - SHOP_COLUMNS[3], -4, 1, -6)
 		local stockLabel = cell(line, 4, "")
 		stockLabel.Size = UDim2.new(SHOP_COLUMNS[5] - SHOP_COLUMNS[4], -4, 1, -6)
@@ -167,7 +168,7 @@ local function buildShop(): Menu
 			local amount = stock and stock:GetAttribute(mineral.Id)
 			local value = if type(amount) == "number" then amount else 0
 			local full = value >= mineral.Cap * Mining.Shop.WarnFraction
-			payLabel.Text = Strings.Get("GRANERO_CACAO", { amount = price(mineral.Price) })
+			payLabel.Text = CodexMenu.amount(price(mineral.Price))
 			stockLabel.Text = Strings.Get("GRANERO_STOCK", { sacks = value, cap = mineral.Cap })
 			stockLabel.TextColor3 = if full then Theme.Bad else Codex.INK
 			local have = countOf(mineral.Id)

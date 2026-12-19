@@ -32,6 +32,7 @@ local Strings = require(Shared.Strings)
 local Net = require(script.Parent.Parent.Util.Net)
 local DataService = require(script.Parent.DataService)
 local EconomyService = require(script.Parent.EconomyService)
+local ArtesaniaService = require(script.Parent.ArtesaniaService)
 
 local A = Config.Altars
 
@@ -145,6 +146,14 @@ local function onOffer(altar: Instance, aviso: BasePart, player: Player)
 		Net.Fire(player, "Notify", "ALTAR_BUSY")
 		return
 	end
+	-- Cada ofrenda gasta 1 copal; las de los altares grandes piden además una joya
+	-- en la mano o una pieza de cerámica (Maxi, 17-dic; Config.Crafts). Se revisa
+	-- antes de marcar las esperas para que no se gasten sin ofrendar.
+	local okOffer, whyNot = ArtesaniaService.OfferCheck(player, god.Main)
+	if not okOffer then
+		Net.Fire(player, "Notify", whyNot or "ALTAR_NEED_COPAL")
+		return
+	end
 	mine[altar] = now
 	lastAltarOffering[altar] = now
 
@@ -153,12 +162,19 @@ local function onOffer(altar: Instance, aviso: BasePart, player: Player)
 	if wanted then
 		gain *= A.Offering.WantedMultiplier
 	end
+	-- Cobra el copal y la pieza (joya en la mano o cerámica) y suma su Alegría extra
+	-- (Maxi, 17-dic; Config.Jewelry y Config.Crafts).
+	local jewelJoy, jewelName, offeredKind = ArtesaniaService.OfferTake(player, god.Main)
+	gain += jewelJoy
 	addJoy(gain)
 	burst(altar)
 	Net.Fire(player, "Notify", if wanted then "ALTAR_OFFERED_WANTED" else "ALTAR_OFFERED", {
 		god = Strings.Get(god.Name),
 		amount = gain,
 	})
+	if jewelJoy > 0 and jewelName then
+		Net.Fire(player, "Notify", if offeredKind == "Craft" then "ALTAR_PIECE_OFFERED" else "JEWEL_OFFERED", { item = jewelName, amount = jewelJoy })
+	end
 
 	-- El Emperador paga al sacerdote
 	local emperor = EconomyService.GetEmperor()

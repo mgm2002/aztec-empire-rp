@@ -22,6 +22,7 @@ local PlayerState = require(Shared.PlayerState)
 local Remotes = require(Shared.Remotes)
 local Strings = require(Shared.Strings)
 local Kit = require(script.Parent.Parent.UI.Kit)
+local Device = require(script.Parent.Parent.UI.Device)
 local Theme = require(script.Parent.Parent.UI.Theme)
 
 local make = Kit.make
@@ -323,9 +324,7 @@ local function fit()
 	if not scale then
 		return
 	end
-	local camera = Workspace.CurrentCamera
-	local view = if camera then camera.ViewportSize else Vector2.new(1280, 720)
-	scale.Scale = math.clamp(math.min(view.X * 0.95 / WIDTH, view.Y * 0.9 / HEIGHT), 0.4, 1.15)
+	Device.fitWindow(gui, scale, WIDTH, HEIGHT, 0, false, fit)
 end
 
 function RoleController.Toggle()

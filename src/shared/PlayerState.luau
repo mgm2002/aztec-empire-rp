@@ -16,6 +16,7 @@ local PlayerState = {}
 
 PlayerState.Defaults = {
 	Cacao = Config.Economy.StartingCacao, -- lo escribe DataService
+	Bank = 0, -- cacao depositado en la Tesorería (lo escribe DataService)
 	Age = Config.Needs.Age.Start, -- años
 	Hunger = Config.Needs.Max, -- las necesidades van de 0 a Config.Needs.Max
 	Thirst = Config.Needs.Max,

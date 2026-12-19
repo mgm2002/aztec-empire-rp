@@ -25,6 +25,7 @@ local Remotes = require(Shared.Remotes)
 local Strings = require(Shared.Strings)
 local Codex = require(script.Parent.Parent.UI.Codex)
 local Kit = require(script.Parent.Parent.UI.Kit)
+local Device = require(script.Parent.Parent.UI.Device)
 local Theme = require(script.Parent.Parent.UI.Theme)
 
 local make = Kit.make
@@ -109,7 +110,7 @@ local function buildBanner()
 	make("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = Theme.Gold, Thickness = 1.5, Parent = label })
 	make("UIPadding", { PaddingLeft = UDim.new(0, 14), PaddingRight = UDim.new(0, 14), Parent = label })
 	label.Parent = holder
-	local appeal = Codex.button(Strings.Get("JUSTICE_APPEAL_BUTTON"), Theme.TurquoiseDark, UDim2.fromOffset(150, 34), function()
+	local appeal = Codex.button(Strings.Get("JUSTICE_APPEAL_BUTTON"), Theme.TurquoiseDark, UDim2.fromOffset(150, if Device.isTouch() then 40 else 34), function()
 		Remotes.Get("RequestAction"):FireServer("Apelar", {})
 	end)
 	appeal.LayoutOrder = 2

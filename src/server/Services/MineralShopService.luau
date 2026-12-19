@@ -6,7 +6,7 @@
 --     (con la inflación) y cobra el tributo, que va al Emperador.
 --   * Existencias reales con tope; abre con 10 %. Lleno de un mineral, ya no
 --     lo compra y avisa "Hay mucho oro, intenta otro mineral". La ciudad usa
---     un poco cada minuto.
+--     un poco cada minuto (por jugadores/10, entre 1 y 4).
 --   * Cada 100 minerales vendidos en el servidor: +1 Reputación del Imperio.
 --   * Los campesinos le venden al Capataz, que paga la mitad
 --     (MineralShopService.SellToCapataz, lo llama CapatazService).
@@ -105,6 +105,22 @@ end
 
 function MineralShopService.GetStock(id: string): number
 	return math.floor(stocks[id] or 0)
+end
+
+-- Clientes NPC (MarketNpcService, 16-dic): se llevan minerales sin bajar de
+-- `floor` (fracción del tope). Devuelve cuántos se llevaron.
+function MineralShopService.NpcTake(id: string, amount: number, floor: number): number
+	local mineral = Mining.MineralsById[id]
+	if not mineral then
+		return 0
+	end
+	local have = math.floor(stocks[id] or 0)
+	local taken = math.min(math.floor(amount), have - math.ceil(mineral.Cap * floor))
+	if taken <= 0 then
+		return 0
+	end
+	setStock(mineral, (stocks[id] or 0) - taken)
+	return taken
 end
 
 local function room(mineral: any): number
@@ -221,8 +237,11 @@ end
 function MineralShopService.SellToCapataz(player: Player): (number, number, string?)
 	local count, total, _had, full = take(player, nil, PAY_FRACTION)
 	if count > 0 then
-		DataService.AddCacao(player, total, "Capataz (minerales)")
+		-- Max, 17-dic: el tributo se cobra en toda venta, también al Capataz.
+		local net = EconomyService.ApplyTax(player, total)
+		DataService.AddCacao(player, net, "Capataz (minerales)")
 		addReputation(count)
+		total = net
 	elseif full then
 		return 0, 0, "MINE_CAPATAZ_FULL"
 	end
@@ -272,15 +291,15 @@ local function buildSign(screen: BasePart)
 		label.Parent = gui
 		return label
 	end
-	local title = line(0.03, 0.2, Color3.fromRGB(246, 222, 160), Enum.Font.Fantasy)
+	local title = line(0.03, 0.2, Color3.fromRGB(130, 30, 20), Enum.Font.Fantasy)
 	title.Text = Strings.Get("MINE_SHOP_TITLE")
 	title.TextXAlignment = Enum.TextXAlignment.Center
 	local rowHeight = 0.62 / count
 	for index, mineral in Mining.Minerals do
 		signRows[mineral.Id] =
-			line(0.24 + (index - 1) * rowHeight, rowHeight * 0.92, Color3.fromRGB(250, 240, 220), Enum.Font.GothamBold)
+			line(0.24 + (index - 1) * rowHeight, rowHeight * 0.92, Color3.fromRGB(70, 38, 22), Enum.Font.GothamBold)
 	end
-	signNote = line(0.88, 0.1, Color3.fromRGB(240, 120, 90), Enum.Font.GothamBold)
+	signNote = line(0.88, 0.1, Color3.fromRGB(150, 40, 30), Enum.Font.GothamBold)
 	gui.Parent = screen
 	refreshSign()
 end
@@ -368,11 +387,13 @@ function MineralShopService.Start()
 		end
 	end
 
-	-- Cada minuto la ciudad usa un poco de cada mineral.
+	-- Cada minuto la ciudad usa un poco de cada mineral, más con más jugadores
+	-- (Maxi, 17-dic: jugadores/10, entre 1 y 4; Config.Economy.DemandScale).
 	while true do
 		task.wait(60)
+		local scale = Config.Economy.DemandScale(#Players:GetPlayers())
 		for _, mineral in Mining.Minerals do
-			setStock(mineral, (stocks[mineral.Id] or 0) - mineral.UsePerMinute)
+			setStock(mineral, (stocks[mineral.Id] or 0) - mineral.UsePerMinute * scale)
 		end
 	end
 end

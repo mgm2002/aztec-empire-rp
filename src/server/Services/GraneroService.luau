@@ -120,6 +120,23 @@ function GraneroService.AddRaw(crop: any, amount: number): number
 	return math.max(accepted, 0)
 end
 
+-- Clientes NPC (MarketNpcService, 16-dic): se llevan porciones de comida sin
+-- bajar de `floor` (fracción del tope). Devuelve cuántas se llevaron.
+function GraneroService.NpcTake(crop: any, portions: number, floor: number): number
+	local stock = GraneroService.GetStock(crop)
+	local taken = math.min(math.floor(portions), stock - math.ceil(capPortions(crop) * floor))
+	if taken <= 0 then
+		return 0
+	end
+	setStock(crop, stock - taken)
+	return taken
+end
+
+-- Cuánto está lleno el Granero de ese cultivo (0 a 1, contando sin moler y molido).
+function GraneroService.FillOf(crop: any): number
+	return totalSacks(crop) / crop.CapSacks
+end
+
 -- El cultivo que conviene moler: tiene costales y su comida está más baja.
 local function cropToGrind(): any
 	local best: any = nil

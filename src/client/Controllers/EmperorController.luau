@@ -8,8 +8,9 @@
 -- apegue más al branding"): marco de piedra con plumas, hoja de amate, título
 -- con greca roja y tinta (UI/Codex), como el menú de casas. Tres pestañas y un
 -- pie fijo; cada tema va en su tarjeta:
---   Economía        Salario (0 a 100 cacao cada 30 s) y Tributo (0 a 100 %) con
---                   botones − y +, y lo que cuestan; Precios del imperio.
+--   Economía        Salario (0 a 100 cacao cada 30 s) con botones − y +, y lo que
+--                   cuesta; el Tributo (10 a 30 %) solo se ve: se cambia por ley en
+--                   la pestaña Leyes (17-dic); Precios del imperio.
 --   Nombramientos   4 Nobles y 4 Sumos Sacerdotes (Max, 13-dic): a quién tiene
 --                   cada puesto (con "Quitar") y a los ciudadanos que se pueden
 --                   nombrar; el nombrado acepta o rechaza con una tarjeta.
@@ -33,6 +34,7 @@ local Strings = require(Shared.Strings)
 local Assets = require(script.Parent.Parent.UI.Assets)
 local Codex = require(script.Parent.Parent.UI.Codex)
 local Kit = require(script.Parent.Parent.UI.Kit)
+local Device = require(script.Parent.Parent.UI.Device)
 local LawsController = require(script.Parent.LawsController)
 
 local Theme = Codex.Theme
@@ -480,13 +482,10 @@ local function build(): ScreenGui
 		return if bill > (PlayerState.Get(player, "Cacao") or 0) then Theme.Bad else Theme.TextDim
 	end)
 
-	local tribute = card(economy, 2, nil)
-	control(tribute, 1, "GOV_TAX", function()
-		return Strings.Get("GOV_TAX_VALUE", { percent = math.floor((GameState.Get("Tax") or 0) * 100 + 0.5) })
-	end, function(delta)
-		local percent = math.floor((GameState.Get("Tax") or 0) * 100 + 0.5) + delta
-		percent = math.clamp(percent, math.floor(Economy.Tax.Min * 100), math.floor(Economy.Tax.Max * 100))
-		send("SetTax", percent / 100)
+	-- El porcentaje del tributo es una ley (Maxi, 17-dic): se cambia en la pestaña Leyes.
+	local tribute = card(economy, 2, "GOV_TAX")
+	info(tribute, 1, function()
+		return Strings.Get("GOV_TAX_BY_LAW", { percent = math.floor((GameState.Get("Tax") or 0) * 100 + 0.5) })
 	end)
 	info(tribute, 2, function()
 		return Strings.Get("GOV_TRIBUTE", { amount = GameState.Get("TributeRecent") or 0 })
@@ -592,11 +591,9 @@ local function fit()
 	if not scale then
 		return
 	end
-	local camera = Workspace.CurrentCamera
-	local view = if camera then camera.ViewportSize else Vector2.new(1280, 720)
-	-- Las plumas sobresalen STONE_OUT por cada lado: también deben caber en pantalla.
-	local fullWidth, fullHeight = WIDTH + Kit.STONE_OUT * 2, HEIGHT + Kit.STONE_OUT * 2
-	scale.Scale = math.clamp(math.min(view.X * 0.95 / fullWidth, view.Y * 0.92 / fullHeight), 0.4, 1.15)
+	-- Las plumas sobresalen STONE_OUT por cada lado: también deben caber en
+	-- pantalla. Cuerpo = lista con scroll: en pantallas bajas se hace menos alta.
+	Device.fitWindow(gui, scale, WIDTH, HEIGHT, Kit.STONE_OUT, true, fit)
 end
 
 function EmperorController.Toggle()

@@ -3,6 +3,7 @@
 -- (InventoryService) en dos atributos del Player:
 --   Inventario  texto JSON: { ["1"] = { i = "Coa", n = 1 }, ... } por casilla
 --   Sostiene    número de la casilla que tiene en la mano (0 = nada)
+--   Casillas    cuántas casillas tiene ahora (las base + las de la canasta)
 --
 -- Cliente: Inventory.Read(player) --> { [casilla] = { Id = "Coa", Count = 1 } }
 
@@ -12,6 +13,7 @@ local Inventory = {}
 
 Inventory.Attribute = "Inventario"
 Inventory.HeldAttribute = "Sostiene"
+Inventory.SlotsAttribute = "Casillas"
 
 export type Stack = { Id: string, Count: number }
 
@@ -43,6 +45,12 @@ end
 
 function Inventory.Read(player: Player): { [number]: Stack }
 	return Inventory.Decode(player:GetAttribute(Inventory.Attribute))
+end
+
+-- Cuántas casillas tiene el jugador (las base si el servidor aún no lo dice).
+function Inventory.Slots(player: Player, base: number): number
+	local slots = player:GetAttribute(Inventory.SlotsAttribute)
+	return if type(slots) == "number" then slots else base
 end
 
 function Inventory.Held(player: Player): number

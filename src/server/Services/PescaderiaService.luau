@@ -15,6 +15,10 @@
 -- El cliente abre la ventana con el [E] del mostrador (PescaderiaController) y
 -- pide RequestAction("Pescaderia", { op = "vender" | "comprar" | "permiso", item = Id, n = número }).
 --
+-- Consumo de la ciudad: CityEatsPerMinute x Config.Economy.DemandScale(jugadores)
+-- (Maxi, 17-dic: jugadores/10, entre 1 y 4), con resto acumulado para no perder
+-- los decimales.
+--
 -- Existencias: atributos de ReplicatedStorage.Pescaderia (uno por pescado,
 -- con el Id del objeto), para que el cliente y el letrero las lean.
 --
@@ -434,7 +438,8 @@ local function buyPermit(player: Player)
 		notify(player, "FISH_PERMIT_FREE")
 		return
 	end
-	if player:GetAttribute("PermisoPesca") == true then
+	-- El Emperador no necesita permiso (el cacao sería suyo): ya cuenta como tenerlo.
+	if player:GetAttribute("PermisoPesca") == true or EconomyService.GetEmperor() == player then
 		notify(player, "FISH_PERMIT_HAVE")
 		return
 	end
@@ -516,11 +521,19 @@ function PescaderiaService.Start()
 		end
 	end
 
-	-- La ciudad se come un poco cada minuto.
+	-- La ciudad se come un poco cada minuto, más con más jugadores. Las
+	-- existencias son enteras: el resto decimal se acumula por pescado.
+	local leftover: { [string]: number } = {}
 	while true do
 		task.wait(60)
+		local scale = Config.Economy.DemandScale(#Players:GetPlayers())
 		for _, fish in Market.Fish do
-			setStock(fish, PescaderiaService.Stock(fish.Id) - Market.CityEatsPerMinute)
+			local eats = Market.CityEatsPerMinute * scale + (leftover[fish.Id] or 0)
+			local whole = math.floor(eats)
+			leftover[fish.Id] = eats - whole
+			if whole > 0 then
+				setStock(fish, PescaderiaService.Stock(fish.Id) - whole)
+			end
 		end
 	end
 end

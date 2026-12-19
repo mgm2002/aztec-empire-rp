@@ -115,13 +115,16 @@ local function sellAll(player: Player, spot: BasePart)
 		notify(player, "CAPATAZ_NO_SACKS")
 		return
 	end
+	-- Max, 17-dic: el tributo se cobra en toda venta, también al Capataz.
 	if count > 0 then
-		DataService.AddCacao(player, total, "Capataz")
-		notify(player, "CAPATAZ_SOLD", { count = count, price = total })
+		local net = EconomyService.ApplyTax(player, total)
+		DataService.AddCacao(player, net, "Capataz")
+		notify(player, "CAPATAZ_SOLD", { count = count, price = net })
 	end
 	if fishCount > 0 then
-		DataService.AddCacao(player, fishTotal, "Capataz (pescado)")
-		notify(player, "CAPATAZ_SOLD_FISH", { count = fishCount, price = fishTotal })
+		local net = EconomyService.ApplyTax(player, fishTotal)
+		DataService.AddCacao(player, net, "Capataz (pescado)")
+		notify(player, "CAPATAZ_SOLD_FISH", { count = fishCount, price = net })
 	end
 	if mineralCount > 0 then
 		notify(player, "CAPATAZ_SOLD_MINERALS", { count = mineralCount, price = mineralTotal })

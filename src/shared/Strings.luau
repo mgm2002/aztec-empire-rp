@@ -23,6 +23,38 @@ local RunService = game:GetService("RunService")
 local en: { [string]: string } = require(script.Parent.StringsEn)
 local es: { [string]: string } = require(script.Parent.StringsEs)
 
+-- Textos de la economía v2 (tributo por ley, Tesorería, canasta, inventario): un
+-- archivo aparte, sumado aquí (17-dic). Una clave de StringsEn/StringsEs gana.
+do
+	local eco: { en: { [string]: string }, es: { [string]: string } } = require(script.Parent.StringsEco)
+	for key, text in eco.en do
+		if en[key] == nil then
+			en[key] = text
+		end
+	end
+	for key, text in eco.es do
+		if es[key] == nil then
+			es[key] = text
+		end
+	end
+end
+
+-- Textos de la artesanía (Cerámica, Textiles, Copal y Plumería; 17-dic): archivo
+-- aparte, sumado aquí. Una clave de StringsEn/StringsEs gana.
+do
+	local crafts: { en: { [string]: string }, es: { [string]: string } } = require(script.Parent.StringsArtesania)
+	for key, text in crafts.en do
+		if en[key] == nil then
+			en[key] = text
+		end
+	end
+	for key, text in crafts.es do
+		if es[key] == nil then
+			es[key] = text
+		end
+	end
+end
+
 local Strings = {}
 
 -- Pasar a true cuando el español esté completo y probado en el mundo.

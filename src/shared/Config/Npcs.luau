@@ -58,6 +58,39 @@ return {
 	-- comerciantes (sin cacaxtli).
 	TravelerShare = 0.35,
 
+	-- Economía de los NPC (Max, 16-dic): los compradores del mercado van a los
+	-- mostradores de verdad y compran o venden (MarketNpcService). Los precios
+	-- NO cambian (fijos por inflación, decisión de Max): solo se mueven las
+	-- existencias, con topes que protegen a los jugadores.
+	Economy = {
+		Enabled = true,
+		ShopShare = 0.85, -- de las paradas de un comprador, fracción que va a un mostrador
+		-- Los NPC nunca dejan una existencia por debajo de Floor ni la llenan
+		-- arriba de Ceiling (fracciones del tope): siempre queda para los
+		-- jugadores y siempre hay espacio para que vendan.
+		Floor = 0.08, -- menor que lo que tienen al abrir (10-15 %), si no nunca compran
+		Ceiling = 0.35,
+		-- A qué mostrador prefieren ir (peso). Los puestos de comida sin dueño
+		-- ni platillos pesan InactiveFood veces menos.
+		Weights = { Comida = 3, Granero = 2, Pescaderia = 2, Minerales = 1.5, Joyeria = 1, Corral = 1.5, Herramientas = 1, Herbolaria = 1, Codices = 1 },
+		InactiveFood = 0.25,
+		-- Puestos de comida de jugadores: la ciudad paga como hoy, pero con tope
+		-- de frecuencia por puesto y menos cuantos más jugadores hay.
+		FoodCooldown = 20, -- segundos entre dos ventas a NPC en el mismo puesto
+		FoodChanceFew = 0.9, -- con 1 jugador
+		FoodChanceMany = 0.25, -- con FewPlayers o más (Config.Agriculture.Stalls.Npc)
+		-- Cuánto se llevan por visita (min, max).
+		Take = { Granero = { 1, 3 }, Pescaderia = { 1, 3 }, Minerales = { 1, 2 }, Joyeria = { 1, 1 }, Corral = { 1, 2 }, Herbolaria = { 1, 2 }, Codices = { 1, 1 } },
+		-- Cargadores: probabilidad de que su descarga sea de verdad, y cuánto dejan.
+		DeliverChance = 0.5,
+		Deliver = { Granero = { 1, 1 }, Pescaderia = { 2, 5 } }, -- costales / pescados
+		-- Dónde se paran los clientes frente a cada mostrador.
+		SpotsPerStall = 2,
+		SpotRadii = { 4.5, 6.5, 9, 12, 15, 18 },
+		SpotMinApart = 4,
+		LinkStuds = 60, -- cada punto se une con los 2 puntos del mercado más cercanos
+	},
+
 	-- Velocidad al caminar (studs por segundo; un jugador corre a 16).
 	Speed = {
 		Default = { 6, 7.5 },

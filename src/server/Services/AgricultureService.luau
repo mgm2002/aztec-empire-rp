@@ -320,7 +320,7 @@ local function sow(player: Player, entry: Entry)
 		return
 	end
 	local held = InventoryService.Held(player)
-	local crop = held and held.Kind == "Seed" and Agriculture.CropsById[held.Crop]
+	local crop = held and held.Kind == "Seed" and Agriculture.PlantsById[held.Crop]
 	if not crop then
 		notify(player, "FARM_NEED_SEED")
 		return
@@ -413,7 +413,7 @@ local function setupPlot(part: Instance)
 	local casaId = part:GetAttribute("CasaId")
 	local comunal = part:GetAttribute("Comunal")
 	local autoId = part:GetAttribute(Campesinos.Attribute)
-	local auto = if type(autoId) == "string" then Agriculture.CropsById[autoId] else nil
+	local auto = if type(autoId) == "string" then Agriculture.PlantsById[autoId] else nil
 	if type(casaId) ~= "number" and type(comunal) ~= "string" and not auto then
 		return -- sembrío sin dueño (p. ej. el de prueba): no se usa
 	end

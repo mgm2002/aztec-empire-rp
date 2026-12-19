@@ -67,7 +67,7 @@ local Minerals: { Mineral } = {
 		Id = "Oro",
 		Name = "MINERAL_ORO",
 		Much = "MINERAL_ORO_MUCH",
-		Price = 4,
+		Price = 6, -- Max 17-dic: oro 4 -> 6 (Joya_Oro sube a 36 para conservar el margen)
 		Cap = 80,
 		UsePerMinute = 2,
 		Color = Color3.fromRGB(236, 186, 58),
@@ -119,7 +119,7 @@ return {
 		Tag = "Veta",
 		Tool = "Pico",
 		HoldSeconds = 8,
-		RegrowSeconds = 90,
+		RegrowSeconds = 60, -- Max 17-dic: veta vuelve en 60 s (antes 90)
 		PromptDistance = 9,
 		-- La veta sortea qué trae cuando aparece y lo muestra: 70 % obsidiana,
 		-- 22 % cobre, 8 % turquesa (Maxi). Partes "Mineral_<Id>" = se ve solo la
@@ -170,10 +170,14 @@ return {
 	-- busca con un rayo hacia el suelo. Coordenadas medidas en el terreno.
 	Placeholders = {
 		Enabled = true,
-		-- Cantera de Iztapalapa: al final de la calzada sur, donde toca tierra.
-		QuarryCenter = Vector3.new(1470, 0, 4020),
-		QuarryRadius = 22,
+		-- Gran Cantera de Iztapalapa (Terrain construido 16-dic): piso en óvalo
+		-- 520x420 a Y 52 centrado aquí; las vetas van en los bancos del sur y el
+		-- este (radio 260 a 400; puntos exactos en /mnt/project-files/cantera/puntos_vetas.json).
+		QuarryCenter = Vector3.new(2000, 0, 4220),
+		QuarryRadius = 290,
 		QuarryVetas = 12,
+		-- Campamento de canteros (plataforma a Y 64): donde aparece /mina tp cantera.
+		QuarryEntry = Vector3.new(1650, 0, 4120),
 		-- Pozas del Arroyo del Oro, junto a la cantera (bajan hacia el lago).
 		Pools = {
 			Vector3.new(1440, 0, 3985),
@@ -186,11 +190,20 @@ return {
 		-- la deja libre el plano B de los puestos de comida), mirando al oriente.
 		Shop = Vector3.new(729, 0, 891),
 		ShopFacing = Vector3.new(1, 0, 0),
-		-- Muelle de la cantera: orilla oriente del final de la calzada sur.
-		QuarryDock = Vector3.new(1324, 0, 3962),
+		-- Muelle de la cantera (Plaza del Muelle, Y 52); el agua queda hacia -X.
+		QuarryDock = Vector3.new(1352, 0, 3884),
 		QuarryDockWater = Vector3.new(-1, 0, 0), -- hacia dónde está el agua
-		-- Muelle del mercado: el embarcadero (TenochtitlanDetalles) más cercano
-		-- a este punto; si no hay, aquí mismo.
+		-- Punto de referencia del mercado (comandos de prueba).
 		MarketPoint = Vector3.new(822, 0, 996),
+		-- Muelle del barquero en el embarcadero DEL MERCADO (Workspace.Model.Embarcadero:
+		-- el muelle largo de la plaza, con 3 rampas en z 1247). Spot = donde se para
+		-- el barquero (punta del muelle central, cubierta a Y 49.5); mira hacia la
+		-- plaza (-Z). Arrival = donde bajan los pasajeros que llegan. La canoa de
+		-- comercio espera en el agua justo al sur de la punta (Canoes.Ferry.Berths).
+		MarketDock = {
+			Spot = Vector3.new(840.3, 49.5, 1244),
+			Facing = Vector3.new(0, 0, -1),
+			Arrival = Vector3.new(840.3, 49.5, 1234),
+		},
 	},
 }

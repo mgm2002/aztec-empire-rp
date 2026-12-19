@@ -220,7 +220,7 @@ local function labelSign(spot: BasePart)
 	label.Size = UDim2.fromScale(1, 1)
 	label.Font = Enum.Font.Fantasy
 	label.TextScaled = true
-	label.TextColor3 = Color3.fromRGB(246, 230, 196)
+	label.TextColor3 = Color3.fromRGB(130, 30, 20)
 	label.Text = Strings.Get("BARQ_TITLE")
 	label.Parent = gui
 	gui.Parent = board

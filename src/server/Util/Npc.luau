@@ -6,6 +6,9 @@
 -- estorba a los rayos. Si la pieza ya tiene un hijo con ese nombre, no hace nada.
 
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Outfits = require(ReplicatedStorage:WaitForChild("Shared").Config).Outfits
 
 local Npc = {}
 
@@ -16,16 +19,30 @@ function Npc.Spawn(spot: BasePart, name: string, displayName: string, torsoColor
 	if spot:FindFirstChild(name) then
 		return nil
 	end
-	local description = Instance.new("HumanoidDescription")
-	description.HeadColor = SKIN
-	description.LeftArmColor = SKIN
-	description.RightArmColor = SKIN
-	description.LeftLegColor = SKIN
-	description.RightLegColor = SKIN
-	description.TorsoColor = torsoColor or MANTA
-	local ok, npc = pcall(function()
-		return Players:CreateHumanoidModelFromDescription(description, Enum.HumanoidRigType.R15)
-	end)
+	-- Cara seria (Max, 16-dic): una cabeza seria del catálogo; si no carga, una clásica.
+	local rng = Random.new(math.floor(spot.Position.X * 7 + spot.Position.Z * 13))
+	local function build(face: { Id: number?, Head: number? })
+		local description = Instance.new("HumanoidDescription")
+		description.HeadColor = SKIN
+		description.LeftArmColor = SKIN
+		description.RightArmColor = SKIN
+		description.LeftLegColor = SKIN
+		description.RightLegColor = SKIN
+		description.TorsoColor = torsoColor or MANTA
+		if face.Head then
+			description.Head = face.Head
+			description.Face = 0
+		else
+			description.Face = face.Id or 0
+		end
+		return pcall(function()
+			return Players:CreateHumanoidModelFromDescription(description, Enum.HumanoidRigType.R15)
+		end)
+	end
+	local ok, npc = build(Outfits.PickNpcFace(rng))
+	if not ok or not npc then
+		ok, npc = build(Outfits.PickNpcFallbackFace(rng))
+	end
 	if not ok or not npc then
 		warn(`[Npc] No se pudo crear {name}:`, npc)
 		return nil

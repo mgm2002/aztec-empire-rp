@@ -110,6 +110,16 @@ end
 local berthCache: { [string]: CFrame } = {}
 
 local function findBerthFor(dock: Dock): CFrame?
+	local fixed = Ferry.Berths[dock.name]
+	if fixed then
+		local look = flat(fixed.Look)
+		local surface = BoatDrive.WaterY(fixed.Position.X, fixed.Position.Z, Canoes.WaterY)
+		if surface then
+			local at = Vector3.new(fixed.Position.X, surface, fixed.Position.Z)
+			return CFrame.lookAt(at, at + look)
+		end
+		warn(`[CanoaComercio] El lugar fijo del muelle {dock.name} no tiene agua; busco otro`)
+	end
 	for _, marker in Tagged.Get(Ferry.BerthTag) do
 		if marker:IsA("BasePart") and marker:GetAttribute("Muelle") == dock.name then
 			local look = flat(marker.CFrame.LookVector)

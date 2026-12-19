@@ -17,6 +17,11 @@
 --   Config.Laws     las leyes del Imperio (interruptores del Emperador)
 --   Config.Crime    golpes, delitos, arrestos, prisión y justicia (apagado hasta el 1 ene)
 --   Config.Fishing  pesca, Pescadería y mostrador del local de Herramientas
+--   Config.Jewelry  taller de joyería del Local Minerales (joyas, existencias, distintivo)
+--   Config.Livestock Corral y cría de animales en casa (guajolote, pato, conejo, codorniz)
+--   Config.Herbolaria hierbas de chinampa y remedios de la Herbolaria
+--   Config.Codices  Puesto de Códices: materias del Calmécac y libros
+--   Config.Crafts   Cerámica, Textiles, Copal y Plumería (tiendas, torno y telar en casa, ofrendas)
 -- Cambiar números aquí no requiere tocar el código de los sistemas.
 
 local Config = {
@@ -76,6 +81,11 @@ local Config = {
 	Laws = require(script.Laws),
 	Crime = require(script.Crime),
 	Fishing = require(script.Fishing),
+	Jewelry = require(script.Jewelry),
+	Livestock = require(script.Livestock),
+	Herbolaria = require(script.Herbolaria),
+	Codices = require(script.Codices),
+	Crafts = require(script.Crafts),
 }
 
 return Config

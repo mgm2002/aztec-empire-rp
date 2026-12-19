@@ -7,9 +7,11 @@
 --   * Si no le alcanza, paga a quien pueda; los demás reciben un aviso.
 --   * Sin Emperador (no debería pasar), el tesoro del imperio paga el
 --     salario normal y el salario y el tributo vuelven a sus valores normales.
---   * Solo el Emperador cambia el salario y el tributo (remote
---     EmperorCommand: "SetWage", número / "SetTax", 0 a 1). El servidor
---     revisa los números antes de aceptarlos.
+--   * Solo el Emperador cambia el salario (remote EmperorCommand: "SetWage",
+--     número). El servidor revisa el número antes de aceptarlo.
+--   * El tributo de las ventas es una LEY (Maxi, 17-dic): de 10 a 30 %, lo
+--     cambia el Emperador en la pestaña Leyes con la misma espera de las demás
+--     leyes (LawService, acción "Tributo"). EmperorCommand "SetTax" ya no existe.
 --
 -- API para otros sistemas:
 --   EconomyService.ApplyTax(vendedor, 100)  --> 90, 10 (lo que recibe y el tributo,
@@ -101,12 +103,9 @@ function EconomyService.ApplyTax(seller: Player, gross: number): (number, number
 		return 0, 0
 	end
 	local whole = math.floor(gross)
-	-- Si una ley exenta a su rol, el vendedor se queda con todo.
-	local team = teamName(seller)
-	local lawId = if team then TRIBUTE_LAW_BY_TEAM[team] else nil
-	if lawId and not LawState.IsOn(lawId) then
-		return whole, 0
-	end
+	-- Max, 17-dic: el tributo se cobra SIEMPRE, en toda venta de cualquier rol
+	-- (ya no hay exenciones por ley; las leyes de Tributo de Config.Laws quedan
+	-- sin efecto). Solo el Emperador no se cobra a sí mismo (abajo).
 	local tax = math.floor(whole * GameState.Get("Tax"))
 	local emperor = EconomyService.GetEmperor()
 	if tax <= 0 or not emperor or emperor == seller then
@@ -118,7 +117,12 @@ function EconomyService.ApplyTax(seller: Player, gross: number): (number, number
 end
 
 function EconomyService.Price(base: number): number
-	return math.ceil(base * GameState.Get("PriceIndex"))
+	-- Redondeo normal (Max, 19-dic): antes era ceil y con el índice apenas sobre 1 todo subía +1.
+	local price = math.floor(base * GameState.Get("PriceIndex") + 0.5)
+	if base > 0 and price < 1 then
+		price = 1
+	end
+	return price
 end
 
 -- Paga el salario a todos (lo llama el bucle cada 30 s).
@@ -186,11 +190,8 @@ local function onEmperorCommand(player: Player, command: any, value: any)
 	if command == "SetWage" and isValidNumber(value) then
 		EconomyService.SetWage(value)
 		EconomyService.EmperorActive:Fire(player)
-	elseif command == "SetTax" and isValidNumber(value) then
-		EconomyService.SetTax(value)
-		EconomyService.EmperorActive:Fire(player)
 	end
-	-- Los demás comandos del Emperador (nombrar, decretos) los atiende su propio servicio.
+	-- El tributo se cambia por ley (LawService); los demás comandos del Emperador (nombrar, decretos) los atiende su propio servicio.
 end
 
 -- Ciclo de vida -------------------------------------------------------------

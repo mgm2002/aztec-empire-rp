@@ -10,6 +10,8 @@
 -- El cliente abre la ventana (HerramientasController) y pide
 -- RequestAction("Herramientas", { op = "comprar", item = Id }).
 -- Cada herramienta ocupa una casilla; si ya traes una, no te vende otra.
+-- También vende la canasta (op = "canasta", Config.Economy.Basket): +5 casillas de
+-- inventario hasta que mueras (Maxi, 17-dic). Una sola a la vez.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -152,15 +154,39 @@ local function buy(player: Player, id: any)
 	handOver(player)
 end
 
+local function buyBasket(player: Player)
+	if InventoryService.HasBasket(player) then
+		notify(player, "BASKET_HAVE")
+		return
+	end
+	local basket = Config.Economy.Basket
+	local price = EconomyService.Price(basket.Price)
+	if not DataService.SpendCacao(player, price, "Canasta") then
+		notify(player, "NOT_ENOUGH_CACAO")
+		return
+	end
+	if not InventoryService.GrantBasket(player) then
+		-- No debería pasar (ya se revisó arriba); si pasa, el cacao se devuelve.
+		DataService.AddCacao(player, price, "Canasta (devuelto)")
+		return
+	end
+	notify(player, "BASKET_BOUGHT", { price = price, extra = basket.Extra })
+	handOver(player)
+end
+
 local function onRequest(player: Player, data: any)
-	if type(data) ~= "table" or data.op ~= "comprar" then
+	if type(data) ~= "table" or (data.op ~= "comprar" and data.op ~= "canasta") then
 		return
 	end
 	if not nearCounter(player) then
 		notify(player, "TOOLS_FAR")
 		return
 	end
-	buy(player, data.item)
+	if data.op == "canasta" then
+		buyBasket(player)
+	else
+		buy(player, data.item)
+	end
 end
 
 function ToolShopService.Start()

@@ -255,16 +255,50 @@ end
 -- Jugadores ----------------------------------------------------------------------
 
 -- Siempre se aplica el cuerpo: el pelo cambia con el rol (sacerdotes, General).
-local function dressPlayer(player: Player)
+-- Varias partes piden vestir casi a la vez (aparecer, cargar el perfil, cambiar de Team,
+-- elegir género/piel/rostro). ApplyDescriptionAsync cede el hilo; si dos corren juntas,
+-- la más lenta puede terminar al final con datos viejos (el jugador "se resetea" o el
+-- Emperador queda sin pelo). Por eso solo hay UNA vestida a la vez por jugador y, si
+-- llegan más pedidos mientras tanto, se repite una vez leyendo el estado más nuevo.
+local dressing: { [Player]: boolean } = {}
+local dressAgain: { [Player]: boolean } = {}
+
+local function dressPlayerOnce(player: Player)
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	if not character or not humanoid or not character.Parent then
 		return
 	end
 	local look = lookOf(player)
-	applyBody(humanoid, genderOf(player), roleOf(player), look)
+	local roleId = roleOf(player)
+	local gender = genderOf(player)
+	applyBody(humanoid, gender, roleId, look)
+	-- Si el personaje cambió mientras se aplicaba el cuerpo (murió o reapareció), lo
+	-- vestirá la vuelta del nuevo personaje.
+	if player.Character ~= character or not character.Parent then
+		return
+	end
 	local crown = player:GetAttribute("CrownStyle")
-	dress(character, roleOf(player), genderOf(player), look, if type(crown) == "number" then crown else 1)
+	dress(character, roleId, gender, look, if type(crown) == "number" then crown else 1)
+end
+
+local function dressPlayer(player: Player)
+	if dressing[player] then
+		dressAgain[player] = true
+		return
+	end
+	dressing[player] = true
+	local rounds = 0
+	repeat
+		dressAgain[player] = nil
+		rounds += 1
+		local ok, err = pcall(dressPlayerOnce, player)
+		if not ok then
+			warnOnce("dress", `No se pudo vestir al jugador: {err}`)
+		end
+	until not dressAgain[player] or rounds >= 4 or not player.Parent
+	dressing[player] = nil
+	dressAgain[player] = nil
 end
 
 local function onCharacterAdded(player: Player, character: Model)
@@ -380,13 +414,8 @@ function OutfitService.DressNpc(model: Model, npcType: string, seed: number?)
 			end
 		end
 	end
-	local classic = {}
-	for i, face in Outfits.Faces do
-		if face.Id then
-			table.insert(classic, i)
-		end
-	end
-	local look = lookFrom(rng:NextInteger(1, #Outfits.SkinTones), classic[rng:NextInteger(1, #classic)])
+	-- Cara seria siempre (Max, 16-dic): cabeza seria del catálogo, nunca la sonrisa clásica.
+	local look = lookFrom(rng:NextInteger(1, #Outfits.SkinTones), Outfits.PickNpcFaceIndex(rng))
 	applyBody(humanoid, gender, roleId, look)
 	dress(model, roleId, gender, look, 1, spec.Replace, extras)
 	model:SetAttribute("NpcGender", gender)

@@ -32,6 +32,7 @@ local Remotes = require(Shared.Remotes)
 local Strings = require(Shared.Strings)
 local Codex = require(script.Parent.Parent.UI.Codex)
 local Kit = require(script.Parent.Parent.UI.Kit)
+local Device = require(script.Parent.Parent.UI.Device)
 
 local Theme = Codex.Theme
 local label = Codex.label
@@ -239,7 +240,7 @@ local function addTipsCard(parent: Instance, order: number, refreshers: { () -> 
 		for _, entry in TRIBUTE_ROLES do
 			table.insert(if LawState.IsOn(entry.law) then pays else exempt, Strings.Get(entry.name))
 		end
-		lines[1].Text = Strings.Get("LAW_TIP_TRIBUTE")
+		lines[1].Text = Strings.Get("LAW_TIP_TRIBUTE_RATE", { percent = math.floor((GameState.Get("Tax") or 0) * 100 + 0.5) })
 		lines[2].Text = if #pays > 0 then Strings.Get("LAW_TIP_PAYERS", { roles = joinNames(pays) }) else Strings.Get("LAW_TIP_NOBODY_PAYS")
 		lines[3].Text = if #exempt > 0 then Strings.Get("LAW_TIP_EXEMPT", { roles = joinNames(exempt) }) else ""
 		lines[3].Visible = #exempt > 0
@@ -248,6 +249,80 @@ local function addTipsCard(parent: Instance, order: number, refreshers: { () -> 
 		lines[6].Text = Strings.Get(if LawState.IsOn("OpenImperialGrounds") then "LAW_TIP_GROUNDS_ON" else "LAW_TIP_GROUNDS_OFF")
 		lines[7].Text = Strings.Get(if LawState.IsOn("Curfew") then "LAW_TIP_CURFEW_ON" else "LAW_TIP_CURFEW_OFF")
 		lines[8].Text = Strings.Get(if LawState.IsOn("LegalProtest") then "LAW_TIP_PROTEST_ON" else "LAW_TIP_PROTEST_OFF")
+	end)
+end
+
+-- Tarjeta "Tributo sobre las ventas" (Maxi, 17-dic): el porcentaje que cobra el
+-- Emperador lo fija una ley, de 10 a 30 % (Config.Economy.Tax.Steps). Todos ven el
+-- porcentaje; el Emperador ve los botones (comparten la espera de las demás leyes).
+local function addTaxCard(parent: Instance, order: number, editable: boolean, refreshers: { () -> () })
+	local steps = Config.Economy.Tax.Steps
+	local card = paperBox(order, if editable then 104 else 66)
+	label({
+		FontFace = Theme.FontRegular,
+		Position = UDim2.fromOffset(12, 6),
+		Size = UDim2.new(1, -150, 0, 18),
+		Text = Strings.Get("LAW_TAX_RATE"),
+		TextColor3 = Theme.TextDim,
+		TextSize = 13,
+		ZIndex = 3,
+		Parent = card,
+	})
+	local value = label({
+		AnchorPoint = Vector2.new(1, 0),
+		FontFace = Theme.FontTitle,
+		Position = UDim2.new(1, -12, 0, 2),
+		Size = UDim2.fromOffset(130, 30),
+		TextColor3 = Codex.SEAL_RED,
+		TextSize = 26,
+		TextXAlignment = Enum.TextXAlignment.Right,
+		ZIndex = 3,
+		Parent = card,
+	})
+	label({
+		FontFace = Theme.FontRegular,
+		Position = UDim2.fromOffset(12, 26),
+		Size = UDim2.new(1, -150, 0, 34),
+		Text = Strings.Get("LAW_TAX_RATE_DESC"),
+		TextColor3 = Theme.TextDim,
+		TextSize = 13,
+		TextTruncate = Enum.TextTruncate.None,
+		TextWrapped = true,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		ZIndex = 3,
+		Parent = card,
+	})
+	local buttons: { [number]: TextButton } = {}
+	if editable then
+		local strip = make("Frame", {
+			BackgroundTransparency = 1,
+			Position = UDim2.fromOffset(12, 68),
+			Size = UDim2.new(1, -24, 0, 28),
+			ZIndex = 3,
+		})
+		strip.Parent = card
+		for index, rate in steps do
+			local percent = math.floor(rate * 100 + 0.5)
+			local hit = Codex.button(`{percent}%`, Theme.TurquoiseDark, UDim2.new(1 / #steps, -6, 1, 0), function()
+				Remotes.Get("RequestAction"):FireServer("Tributo", { percent = percent })
+			end)
+			hit.Position = UDim2.new((index - 1) / #steps, 0, 0, 0)
+			hit.TextSize = 15
+			hit.Parent = strip
+			buttons[index] = hit
+		end
+	end
+	card.Parent = parent
+	table.insert(refreshers, function()
+		local current = math.floor((GameState.Get("Tax") or 0) * 100 + 0.5)
+		value.Text = `{current}%`
+		local waiting = secondsLeft() > 0
+		for index, hit in buttons do
+			local isCurrent = math.floor(steps[index] * 100 + 0.5) == current
+			local fill = if isCurrent then Codex.SEAL_RED elseif waiting then Codex.PAPER_DARK else Theme.TurquoiseDark
+			hit.BackgroundColor3 = fill
+			hit.TextColor3 = if waiting and not isCurrent then Theme.TextDim else Codex.inkOn(fill)
+		end
 	end)
 end
 
@@ -441,6 +516,10 @@ function LawsController.BuildList(parent: Instance, editable: boolean, isShown: 
 	for _, group in Laws.Groups do
 		order += 1
 		addGroupHeader(parent, order, group, refreshers)
+		if group == "LAW_GROUP_TRIBUTE" then
+			order += 1
+			addTaxCard(parent, order, editable, refreshers)
+		end
 		for _, law in Laws.List do
 			if law.Group == group then
 				order += 1
@@ -466,7 +545,7 @@ function LawsController.BuildList(parent: Instance, editable: boolean, isShown: 
 				end
 			end)
 		end
-		for _, name in { "LawsNextChange", "EmperorUserId" } do
+		for _, name in { "LawsNextChange", "EmperorUserId", "Tax" } do
 			GameState.Changed(name):Connect(function()
 				if isShown() then
 					refresh()
@@ -542,11 +621,9 @@ local function fit()
 	if not scale then
 		return
 	end
-	local camera = Workspace.CurrentCamera
-	local view = if camera then camera.ViewportSize else Vector2.new(1280, 720)
-	-- Las plumas sobresalen STONE_OUT por cada lado: también deben caber en pantalla.
-	local fullWidth, fullHeight = WIDTH + Kit.STONE_OUT * 2, HEIGHT + Kit.STONE_OUT * 2
-	scale.Scale = math.clamp(math.min(view.X * 0.95 / fullWidth, view.Y * 0.92 / fullHeight), 0.4, 1.15)
+	-- Las plumas sobresalen STONE_OUT por cada lado: también deben caber en
+	-- pantalla. Cuerpo = lista con scroll: en pantallas bajas se hace menos alta.
+	Device.fitWindow(gui, scale, WIDTH, HEIGHT, Kit.STONE_OUT, true, fit)
 end
 
 function LawsController.Toggle()

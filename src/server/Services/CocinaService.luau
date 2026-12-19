@@ -611,6 +611,37 @@ function CocinaService.SetHelper(player: Player, name: string?)
 	end
 end
 
+-- Clientes NPC de verdad (MarketNpcService, 16-dic): los NPC del mercado
+-- caminan hasta el mostrador y compran 1 platillo.
+function CocinaService.NpcStalls(): { { number: number, part: BasePart, model: Instance } }
+	local list = {}
+	for number, stall in stalls do
+		if stall.part:IsDescendantOf(Workspace) then
+			table.insert(list, { number = number, part = stall.part, model = stall.model })
+		end
+	end
+	return list
+end
+
+-- true si el puesto tiene dueño y algo que vender (los NPC prefieren esos).
+function CocinaService.NpcActive(number: number): boolean
+	local stall = stalls[number]
+	return stall ~= nil and stall.owner ~= nil and stallTotal(stall) > 0
+end
+
+-- Un cliente NPC compra 1 platillo (paga la ciudad; el tributo igual). true si vendió.
+function CocinaService.NpcBuy(number: number): boolean
+	local stall = stalls[number]
+	if not stall or not stall.owner or stallTotal(stall) <= 0 then
+		return false
+	end
+	local ids = {}
+	for id in stall.stock do
+		table.insert(ids, id)
+	end
+	return sell(stall, ids[math.random(1, #ids)], 1, nil) > 0
+end
+
 ---------------------------------------------------------------- clientes NPC
 
 local function npcLoop()
