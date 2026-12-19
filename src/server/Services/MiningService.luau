@@ -92,9 +92,9 @@ local function roll(odds: { { Id: string, Weight: number } }): string
 	return odds[#odds].Id
 end
 
-local function mineralText(id: string): string
+local function mineralText(id: string): any
 	local mineral = Mining.MineralsById[id]
-	return if mineral then string.lower(Strings.Get(mineral.Name)) else id
+	return if mineral then Strings.Ref(mineral.Name, nil, "lower") else id
 end
 
 -- true si en la barra cabe al menos 1 de alguno de esos minerales (sin "" ).
@@ -374,7 +374,7 @@ local function paintVein(vein: Vein)
 	vein.model:SetAttribute("Mineral", vein.mineral)
 	vein.model:SetAttribute("Rota", vein.broken)
 	vein.prompt.Enabled = not vein.broken
-	vein.prompt.ObjectText = Strings.Get("MINE_VEIN_OF", { mineral = mineralText(vein.mineral) })
+	Strings.Bind(vein.prompt, "ObjectText", "MINE_VEIN_OF", { mineral = mineralText(vein.mineral) })
 end
 
 local function regrow(vein: Vein)
@@ -494,7 +494,7 @@ local function setupVein(instance: Instance)
 
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "VetaPrompt"
-	prompt.ActionText = Strings.Get("MINE_PICK")
+	Strings.Bind(prompt, "ActionText", "MINE_PICK")
 	prompt.HoldDuration = Quarry.HoldSeconds
 	prompt.MaxActivationDistance = Quarry.PromptDistance
 	prompt.RequiresLineOfSight = false
@@ -605,8 +605,8 @@ function MiningService.Start()
 		mineral = Quarry.MineralWord,
 		rubble = Quarry.RubbleWord,
 		sign = "Letrero_Minerales",
-		quarryName = Strings.Get("MINE_QUARRY_NAME"),
-		creekName = Strings.Get("MINE_CREEK_NAME"),
+		quarryName = "MINE_QUARRY_NAME",
+		creekName = "MINE_CREEK_NAME",
 	})
 	Tagged.Each(Placer.Tag, addPool)
 	Tagged.Each(Quarry.Tag, setupVein)

@@ -98,7 +98,7 @@ function WarriorService.Enlist(player: Player): boolean
 end
 
 local function refreshText(prompt: ProximityPrompt)
-	prompt.ObjectText = Strings.Get("WARRIOR_OBJECT", { price = WarriorService.Price() })
+	Strings.Bind(prompt, "ObjectText", "WARRIOR_OBJECT", { price = WarriorService.Price() })
 end
 
 local function setupSign(instance: Instance)
@@ -108,7 +108,7 @@ local function setupSign(instance: Instance)
 	local sign = instance :: BasePart
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = PROMPT_NAME
-	prompt.ActionText = Strings.Get("WARRIOR_ACTION")
+	Strings.Bind(prompt, "ActionText", "WARRIOR_ACTION")
 	prompt.HoldDuration = 1
 	prompt.MaxActivationDistance = 12
 	prompt.RequiresLineOfSight = false

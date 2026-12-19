@@ -162,9 +162,9 @@ local function nearCounter(player: Player): boolean
 	return false
 end
 
-local function bookName(book: any): string
+local function bookName(book: any): any
 	local item = Agriculture.ItemsById[book.Id]
-	return string.lower(if item then Strings.Get(item.Name) else book.Id)
+	return if item then Strings.Ref(item.Name, nil, "lower") else book.Id
 end
 
 ---------------------------------------------------------------- comprar y leer
@@ -231,7 +231,7 @@ local function read(player: Player, book: any)
 		LifeService.AddNeed(player, "Wisdom", C.WisdomGain)
 	end
 	notify(player, "CODEX_READ", {
-		subject = string.lower(Strings.Get(C.SubjectsById[book.Subject].Name)),
+		subject = Strings.Ref(C.SubjectsById[book.Subject].Name, nil, "lower"),
 		gained = gained,
 		total = have + gained,
 	})
@@ -324,8 +324,8 @@ local function setupCounter(instance: Instance)
 	end
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "CodicesPrompt"
-	prompt.ActionText = Strings.Get("CODEX_ACTION")
-	prompt.ObjectText = Strings.Get("CODEX_TITLE")
+	Strings.Bind(prompt, "ActionText", "CODEX_ACTION")
+	Strings.Bind(prompt, "ObjectText", "CODEX_TITLE")
 	prompt.MaxActivationDistance = C.PromptDistance
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = counter

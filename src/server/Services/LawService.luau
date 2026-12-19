@@ -66,7 +66,7 @@ function LawService.Apply(id: string, value: boolean): boolean
 	end
 	GameState.Set(Laws.Attribute(id), value)
 	GameState.Set("LawsNextChange", Workspace:GetServerTimeNow() + Laws.ChangeCooldown)
-	Net.FireAll("Notify", if value then "LAW_CHANGED_ON" else "LAW_CHANGED_OFF", { law = Strings.Get(law.Key) })
+	Net.FireAll("Notify", if value then "LAW_CHANGED_ON" else "LAW_CHANGED_OFF", { law = Strings.Ref(law.Key) })
 	return true
 end
 

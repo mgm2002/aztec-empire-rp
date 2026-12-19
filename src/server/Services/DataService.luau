@@ -164,7 +164,7 @@ local function onPlayerAdded(player: Player)
 	if not storeReady then
 		-- El guardado no arrancó (ver el error de DataService.Init en la
 		-- consola). Sin perfil no se puede ganar ni gastar cacao.
-		player:Kick(Strings.Get("DATA_LOAD_FAILED"))
+		player:Kick(Strings.Get("DATA_LOAD_FAILED", nil, player))
 		return
 	end
 	local profile = store:StartSessionAsync(`Player_{player.UserId}`, {
@@ -174,7 +174,7 @@ local function onPlayerAdded(player: Player)
 	})
 
 	if profile == nil then
-		player:Kick(Strings.Get("DATA_LOAD_FAILED"))
+		player:Kick(Strings.Get("DATA_LOAD_FAILED", nil, player))
 		return
 	end
 
@@ -187,7 +187,7 @@ local function onPlayerAdded(player: Player)
 		-- En los dos casos se cierra la sesión SIN cambiar los datos.
 		warn(`[DataService] Perfil de {player.UserId} no se usa ({status}): {detail}`)
 		profile:EndSession()
-		player:Kick(Strings.Get(if status == "future" then "DATA_OLD_SERVER" else "DATA_LOAD_FAILED"))
+		player:Kick(Strings.Get(if status == "future" then "DATA_OLD_SERVER" else "DATA_LOAD_FAILED", nil, player))
 		return
 	end
 	profile.Data = migrated
@@ -200,7 +200,7 @@ local function onPlayerAdded(player: Player)
 		profiles[player] = nil
 		joinTimes[player] = nil
 		if player.Parent == Players then
-			player:Kick(Strings.Get("DATA_SESSION_ENDED"))
+			player:Kick(Strings.Get("DATA_SESSION_ENDED", nil, player))
 		end
 	end)
 

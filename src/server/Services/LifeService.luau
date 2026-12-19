@@ -505,8 +505,8 @@ local function hookBath(instance: Instance)
 	end
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "BathPrompt"
-	prompt.ActionText = Strings.Get("BATH_ACTION")
-	prompt.ObjectText = Strings.Get("BATH_OBJECT")
+	Strings.Bind(prompt, "ActionText", "BATH_ACTION")
+	Strings.Bind(prompt, "ObjectText", "BATH_OBJECT")
 	prompt.HoldDuration = Needs.Bath.Seconds
 	prompt.MaxActivationDistance = 10
 	prompt.RequiresLineOfSight = false

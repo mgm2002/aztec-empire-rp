@@ -3,14 +3,18 @@
 -- Se pone en la cabeza del personaje: al reaparecer hay que volver a ponerlo
 -- (quien lo usa lo hace en CharacterAdded).
 --
---   Sign.Set(player, "Buscado", "BUSCADO", Color3.fromRGB(200, 40, 30), 3)
+--   Sign.Set(player, "Buscado", "CRIME_WANTED_SIGN", Color3.fromRGB(200, 40, 30), 3)  -- el texto va por clave: cada jugador lo ve en su idioma
 --   Sign.Clear(player, "Buscado")
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Strings = require(ReplicatedStorage:WaitForChild("Shared").Strings)
 
 local Sign = {}
 
 local PREFIX = "Letrero_"
 
-function Sign.Set(player: Player, name: string, text: string, color: Color3, height: number)
+function Sign.Set(player: Player, name: string, textKey: string, color: Color3, height: number)
 	local character = player.Character
 	local head = character and character:FindFirstChild("Head")
 	if not (head and head:IsA("BasePart")) then
@@ -33,7 +37,7 @@ function Sign.Set(player: Player, name: string, text: string, color: Color3, hei
 	label.BorderSizePixel = 0
 	label.FontFace = Font.fromEnum(Enum.Font.GothamBold)
 	label.Size = UDim2.fromScale(1, 1)
-	label.Text = text
+	Strings.Bind(label, "Text", textKey)
 	label.TextColor3 = Color3.new(1, 1, 1)
 	label.TextScaled = true
 	label.TextStrokeTransparency = 0.4

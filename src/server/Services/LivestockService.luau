@@ -103,13 +103,13 @@ local function notify(player: Player, key: string, args: { [string]: any }?)
 	Net.Fire(player, "Notify", key, args)
 end
 
-local function animalName(species: Species): string
-	return string.lower(Strings.Get(species.Name))
+local function animalName(species: Species): any
+	return Strings.Ref(species.Name, nil, "lower")
 end
 
-local function itemName(id: string): string
+local function itemName(id: string): any
 	local item = Agriculture.ItemsById[id]
-	return string.lower(if item then Strings.Get(item.Name) else id)
+	return if item then Strings.Ref(item.Name, nil, "lower") else id
 end
 
 local function animalsFolder(): Folder
@@ -811,7 +811,7 @@ local function sellAll(player: Player)
 			local room = math.max(0, math.floor(species.Cap - (stocks[species.Id] or 0)))
 			local amount = math.min(have, room)
 			if amount < 1 then
-				notify(player, "CORRAL_TOO_MUCH", { much = Strings.Get(species.Much) })
+				notify(player, "CORRAL_TOO_MUCH", { much = Strings.Ref(species.Much) })
 			elseif InventoryService.Remove(player, species.Meat, amount) then
 				setStock(species, (stocks[species.Id] or 0) + amount)
 				count += amount
@@ -891,7 +891,7 @@ local function buildSign(board: BasePart)
 	title.Size = UDim2.fromScale(0.92, 0.62)
 	title.TextColor3 = Color3.fromRGB(130, 30, 20)
 	title.TextScaled = true
-	title.Text = string.upper(Strings.Get("CORRAL_TITLE"))
+	Strings.Bind(title, "Text", "CORRAL_TITLE", nil, "upper")
 	title.Parent = gui
 	gui.Parent = board
 end
@@ -933,8 +933,8 @@ local function setupCounter(model: Instance)
 	end
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "CorralPrompt"
-	prompt.ActionText = Strings.Get("CORRAL_ACTION")
-	prompt.ObjectText = Strings.Get("CORRAL_TITLE")
+	Strings.Bind(prompt, "ActionText", "CORRAL_ACTION")
+	Strings.Bind(prompt, "ObjectText", "CORRAL_TITLE")
 	prompt.MaxActivationDistance = L.PromptDistance
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = found

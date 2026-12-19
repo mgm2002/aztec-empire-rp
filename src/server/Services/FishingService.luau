@@ -95,9 +95,9 @@ local function stopPose(target: Instance, name: string?)
 	end
 end
 
-local function itemName(id: string): string
+local function itemName(id: string): any
 	local item = Agriculture.ItemsById[id]
-	return string.lower(if item then Strings.Get(item.Name) else id)
+	return if item then Strings.Ref(item.Name, nil, "lower") else id
 end
 
 local function rootOf(player: Player): BasePart?

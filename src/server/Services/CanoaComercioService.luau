@@ -199,7 +199,7 @@ local function spawnPilot(built: CanoeModels.Built): Model?
 	marker.Anchored = true
 	marker.CFrame = built.root.CFrame * CFrame.new(Ferry.PilotPos + Vector3.new(0, 0.1, 0))
 	marker.Parent = Workspace
-	local npc = DressedNpc.Spawn(marker, "Barquero_Canoa", "Cargador", built.model, Strings.Get("BARQ_TITLE"))
+	local npc = DressedNpc.Spawn(marker, "Barquero_Canoa", "Cargador", built.model, Strings.Ref("BARQ_TITLE"))
 	marker:Destroy()
 	if not npc then
 		return nil
@@ -251,7 +251,7 @@ local function unload(current: State, name: string)
 				if char and dock then
 					char:PivotTo(dock.arrival)
 				end
-				notify(player, "BARQ_ARRIVED", { dock = Strings.Get("BARQ_DOCK_" .. string.upper(name)) })
+				notify(player, "BARQ_ARRIVED", { dock = Strings.Ref("BARQ_DOCK_" .. string.upper(name)) })
 			end)
 		end
 	end
@@ -433,7 +433,7 @@ local function depart(current: State)
 	current.passengers = seated
 	local to = otherDock(from)
 	for _, player in seated do
-		notify(player, "BARQ_FERRY_SAILING", { dock = Strings.Get("BARQ_DOCK_" .. string.upper(to)) })
+		notify(player, "BARQ_FERRY_SAILING", { dock = Strings.Ref("BARQ_DOCK_" .. string.upper(to)) })
 	end
 	task.spawn(sail, current, from, to)
 end

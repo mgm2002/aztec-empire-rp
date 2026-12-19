@@ -51,7 +51,7 @@ function CitizenshipService.Buy(player: Player): boolean
 		notify(player, "CITIZEN_NO_CRIMINALS")
 		return false
 	elseif role.Id ~= "Peasant" then
-		notify(player, "CITIZEN_HIGHER_ROLE", { role = Strings.Get(role.Name) })
+		notify(player, "CITIZEN_HIGHER_ROLE", { role = Strings.Ref(role.Name) })
 		return false
 	end
 	-- Ley "Los Campesinos pueden comprar la ciudadanía" (Config.Laws).
@@ -78,7 +78,7 @@ function CitizenshipService.Buy(player: Player): boolean
 end
 
 local function refreshText(prompt: ProximityPrompt)
-	prompt.ObjectText = Strings.Get("CITIZEN_OBJECT", { price = CitizenshipService.Price() })
+	Strings.Bind(prompt, "ObjectText", "CITIZEN_OBJECT", { price = CitizenshipService.Price() })
 end
 
 local function setupSpot(instance: Instance)
@@ -88,7 +88,7 @@ local function setupSpot(instance: Instance)
 	local spot = instance :: BasePart
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = PROMPT_NAME
-	prompt.ActionText = Strings.Get("CITIZEN_ACTION")
+	Strings.Bind(prompt, "ActionText", "CITIZEN_ACTION")
 	prompt.HoldDuration = 1
 	prompt.MaxActivationDistance = 12
 	prompt.RequiresLineOfSight = false
@@ -101,7 +101,7 @@ local function setupSpot(instance: Instance)
 		end
 	end)
 	prompt.Parent = spot
-	task.spawn(Npc.Spawn, spot, "SenorCiudadania", Strings.Get("CITIZEN_NPC"), Color3.fromRGB(214, 190, 120))
+	task.spawn(Npc.Spawn, spot, "SenorCiudadania", Strings.Ref("CITIZEN_NPC"), Color3.fromRGB(214, 190, 120))
 end
 
 function CitizenshipService.Start()

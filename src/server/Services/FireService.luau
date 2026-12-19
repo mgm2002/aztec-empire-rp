@@ -105,7 +105,7 @@ local function setLit(unit: Unit, lit: boolean)
 		end
 	end
 	point:SetAttribute("Apagado", not lit)
-	unit.prompt.ActionText = Strings.Get(if lit then FireConfig.ActionOff else FireConfig.ActionOn)
+	Strings.Bind(unit.prompt, "ActionText", if lit then FireConfig.ActionOff else FireConfig.ActionOn)
 end
 
 local function alwaysOn(unit: Unit): boolean

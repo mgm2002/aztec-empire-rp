@@ -705,7 +705,7 @@ local function buildClosed(place: any, root: Folder)
 	label.Font = Enum.Font.Fantasy
 	label.TextScaled = true
 	label.TextColor3 = SIGN_INK
-	label.Text = Strings.Get("COMING_SOON")
+	Strings.Bind(label, "Text", "COMING_SOON")
 	label.Parent = paper
 	local padding = Instance.new("UIPadding")
 	padding.PaddingTop = UDim.new(0.15, 0)

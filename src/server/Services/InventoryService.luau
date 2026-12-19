@@ -119,7 +119,7 @@ local function eat(player: Player, state: State)
 	if item.Thirst then
 		LifeService.AddNeed(player, "Thirst", item.Thirst)
 	end
-	Net.Fire(player, "Notify", "FOOD_EATEN", { item = string.lower(Strings.Get(item.Name)) })
+	Net.Fire(player, "Notify", "FOOD_EATEN", { item = Strings.Ref(item.Name, nil, "lower") })
 end
 
 -- Pone en la mano del personaje la pieza del objeto elegido.

@@ -152,8 +152,8 @@ local function setupSeat(entry: Entry, seat: Seat)
 	attachment.Parent = seat
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "CanoaAsiento"
-	prompt.ActionText = Strings.Get(if role == "Remero" then "CANOA_ROW" else "CANOA_RIDE")
-	prompt.ObjectText = Strings.Get("CANOA_OBJECT", { owner = entry.owner.DisplayName })
+	Strings.Bind(prompt, "ActionText", if role == "Remero" then "CANOA_ROW" else "CANOA_RIDE")
+	Strings.Bind(prompt, "ObjectText", "CANOA_OBJECT", { owner = entry.owner.DisplayName })
 	prompt.MaxActivationDistance = Personal.SeatDistance
 	prompt.RequiresLineOfSight = false
 	prompt.HoldDuration = 0
@@ -317,8 +317,8 @@ local function setupDock(instance: Instance)
 	attachment.Parent = deck
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "CanoaPrompt"
-	prompt.ActionText = Strings.Get("CANOA_ACTION")
-	prompt.ObjectText = Strings.Get("CANOA_DOCK")
+	Strings.Bind(prompt, "ActionText", "CANOA_ACTION")
+	Strings.Bind(prompt, "ObjectText", "CANOA_DOCK")
 	prompt.MaxActivationDistance = Personal.PromptDistance
 	prompt.RequiresLineOfSight = false
 	prompt.HoldDuration = 0
