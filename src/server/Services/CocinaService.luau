@@ -71,10 +71,9 @@ local tokens = 0
 
 ---------------------------------------------------------------- fogones
 
-local function itemName(id: string, lower: boolean?): string
+local function itemName(id: string, lower: boolean?): any
 	local item = Agriculture.ItemsById[id]
-	local text = if item then Strings.Get(item.Name) else id
-	return if lower then string.lower(text) else text
+	return if item then Strings.Ref(item.Name, nil, if lower then "lower" else nil) else id
 end
 
 -- Pieza del fogón donde va el [E] (y desde donde se mide la distancia).
@@ -156,8 +155,8 @@ local function addPrompt(stove: Instance)
 	anchor.WorldPosition = top
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "CocinarPrompt"
-	prompt.ActionText = Strings.Get("COOK_ACTION")
-	prompt.ObjectText = Strings.Get("COOK_OBJECT")
+	Strings.Bind(prompt, "ActionText", "COOK_ACTION")
+	Strings.Bind(prompt, "ObjectText", "COOK_OBJECT")
 	prompt.HoldDuration = 0.3
 	prompt.MaxActivationDistance = Cooking.PromptDistance
 	prompt.RequiresLineOfSight = false
@@ -295,12 +294,13 @@ type Stall = {
 	helper: string?, -- nombre del sirviente del Séquito que lo atiende
 }
 
-local function sellsList(stall: Stall): string
+-- Lista de Strings.Ref: Strings.Get la une con ", " en el idioma de quien la ve.
+local function sellsList(stall: Stall): any
 	local names = {}
 	for _, id in (stall.kind and stall.kind.Sells or {}) do
-		table.insert(names, string.lower(itemName(id)))
+		table.insert(names, itemName(id, true))
 	end
-	return table.concat(names, ", ")
+	return names
 end
 
 local function sells(stall: Stall, id: string): boolean
@@ -324,10 +324,13 @@ local function publish(stall: Stall)
 	model:SetAttribute("Existencias", HttpService:JSONEncode(stall.stock))
 	local prompt = stall.part:FindFirstChild("PuestoComidaPrompt", true)
 	if prompt and prompt:IsA("ProximityPrompt") then
-		prompt.ObjectText = if stall.owner and stall.helper
-			then Strings.Get("STALL_OBJECT_HELPER", { name = stall.owner.DisplayName, helper = stall.helper })
-			elseif stall.owner then Strings.Get("STALL_OBJECT_OWNER", { name = stall.owner.DisplayName })
-			else Strings.Get("STALL_OBJECT_FREE")
+		if stall.owner and stall.helper then
+			Strings.Bind(prompt, "ObjectText", "STALL_OBJECT_HELPER", { name = stall.owner.DisplayName, helper = stall.helper })
+		elseif stall.owner then
+			Strings.Bind(prompt, "ObjectText", "STALL_OBJECT_OWNER", { name = stall.owner.DisplayName })
+		else
+			Strings.Bind(prompt, "ObjectText", "STALL_OBJECT_FREE")
+		end
 	end
 end
 
@@ -502,7 +505,7 @@ local function signText(model: Instance, kind: any)
 	label.FontFace = Font.new(Font.fromEnum(Enum.Font.Fondamento).Family, Enum.FontWeight.Bold)
 	label.TextScaled = true
 	label.TextColor3 = Color3.fromRGB(130, 30, 20)
-	label.Text = string.upper(Strings.Get(kind.Sign))
+	Strings.Bind(label, "Text", kind.Sign, nil, "upper")
 	label.Parent = gui
 	gui.Parent = board
 end
@@ -525,7 +528,7 @@ local function addStall(model: Instance)
 	end
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "PuestoComidaPrompt"
-	prompt.ActionText = Strings.Get("STALL_ACTION")
+	Strings.Bind(prompt, "ActionText", "STALL_ACTION")
 	prompt.MaxActivationDistance = Stalls.PromptDistance
 	prompt.RequiresLineOfSight = false
 	prompt:SetAttribute("Puesto", number)
@@ -533,7 +536,7 @@ local function addStall(model: Instance)
 	local kind = Agriculture.StallKind(model:GetAttribute("Tipo"), number)
 	if kind then
 		model:SetAttribute("Tipo", kind.Id)
-		prompt.ActionText = Strings.Get(kind.Name)
+		Strings.Bind(prompt, "ActionText", kind.Name)
 		signText(model, kind)
 	end
 	local stall: Stall = { model = model, part = part, owner = nil, stock = {}, kind = kind }
@@ -721,8 +724,8 @@ local function addNopalera(nopalera: Instance)
 	anchor.WorldPosition = top
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "NopalPrompt"
-	prompt.ActionText = Strings.Get("NOPAL_ACTION")
-	prompt.ObjectText = Strings.Get("NOPAL_OBJECT")
+	Strings.Bind(prompt, "ActionText", "NOPAL_ACTION")
+	Strings.Bind(prompt, "ObjectText", "NOPAL_OBJECT")
 	prompt.HoldDuration = Nopaleras.HoldSeconds
 	prompt.MaxActivationDistance = Nopaleras.PromptDistance
 	prompt.RequiresLineOfSight = false

@@ -62,7 +62,7 @@ local function sellAll(player: Player, spot: BasePart)
 			had += have
 			local amount = math.min(have, GraneroService.Room(crop))
 			if amount < 1 then
-				notify(player, "CAPATAZ_FULL", { crop = Strings.Get(crop.Name) })
+				notify(player, "CAPATAZ_FULL", { crop = Strings.Ref(crop.Name) })
 			elseif InventoryService.Remove(player, crop.Sack, amount) then
 				local accepted = GraneroService.AddRaw(crop, amount)
 				if accepted < amount then
@@ -82,7 +82,7 @@ local function sellAll(player: Player, spot: BasePart)
 			had += have
 			local amount = math.min(have, PescaderiaService.Room(fish.Id))
 			if amount < 1 then
-				notify(player, "CAPATAZ_FULL_FISH", { much = Strings.Get(fish.Much) })
+				notify(player, "CAPATAZ_FULL_FISH", { much = Strings.Ref(fish.Much) })
 			elseif InventoryService.Remove(player, fish.Id, amount) then
 				local accepted = PescaderiaService.AddStock(fish.Id, amount)
 				if accepted < amount then
@@ -138,15 +138,15 @@ local function setupSpot(instance: Instance)
 	local spot = instance :: BasePart
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "CapatazPrompt"
-	prompt.ActionText = Strings.Get("CAPATAZ_ACTION")
-	prompt.ObjectText = Strings.Get("CAPATAZ_TITLE")
+	Strings.Bind(prompt, "ActionText", "CAPATAZ_ACTION")
+	Strings.Bind(prompt, "ObjectText", "CAPATAZ_TITLE")
 	prompt.MaxActivationDistance = 12
 	prompt.RequiresLineOfSight = false
 	prompt.Triggered:Connect(function(player)
 		sellAll(player, spot)
 	end)
 	prompt.Parent = spot
-	task.spawn(Npc.Spawn, spot, "CapatazPersonaje", Strings.Get("CAPATAZ_TITLE"))
+	task.spawn(Npc.Spawn, spot, "CapatazPersonaje", Strings.Ref("CAPATAZ_TITLE"))
 end
 
 function CapatazService.Start()

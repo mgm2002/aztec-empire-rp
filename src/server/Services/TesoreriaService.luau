@@ -72,8 +72,8 @@ local function makeCounter(at: Vector3, facing: Vector3)
 	part.Parent = Workspace
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "TesoreriaPrompt"
-	prompt.ActionText = Strings.Get("TREASURY_ACTION")
-	prompt.ObjectText = Strings.Get("SHOP_TESORERIA")
+	Strings.Bind(prompt, "ActionText", "TREASURY_ACTION")
+	Strings.Bind(prompt, "ObjectText", "SHOP_TESORERIA")
 	prompt.MaxActivationDistance = Bank.PromptDistance
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = part
@@ -104,7 +104,7 @@ local function makeProvisionalTable(at: Vector3)
 	text.TextScaled = true
 	text.TextColor3 = Color3.fromRGB(255, 236, 190)
 	text.TextStrokeTransparency = 0.3
-	text.Text = Strings.Get("TREASURY_SIGN")
+	Strings.Bind(text, "Text", "TREASURY_SIGN")
 	text.Parent = gui
 	table.insert(provisional, desk)
 end

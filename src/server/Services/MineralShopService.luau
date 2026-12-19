@@ -79,21 +79,18 @@ local function refreshSign()
 		local stock = math.floor(stocks[mineral.Id] or 0)
 		local row = signRows[mineral.Id]
 		if row then
-			row.Text = Strings.Get("MINE_SHOP_SIGN_ROW", {
-				mineral = Strings.Get(mineral.Name),
-				stock = stock,
-				cap = mineral.Cap,
-				price = EconomyService.Price(mineral.Price),
-			})
+			Strings.Bind(row, "Text", "MINE_SHOP_SIGN_ROW", { mineral = Strings.Ref(mineral.Name), stock = stock, cap = mineral.Cap, price = EconomyService.Price(mineral.Price) })
 		end
 		if stock >= mineral.Cap * Shop.WarnFraction then
 			fullest = mineral
 		end
 	end
 	if signNote then
-		signNote.Text = if fullest
-			then Strings.Get("MINE_SHOP_TOO_MUCH", { much = Strings.Get(fullest.Much) })
-			else Strings.Get("MINE_SHOP_SIGN_HEADER")
+		if fullest then
+			Strings.Bind(signNote, "Text", "MINE_SHOP_TOO_MUCH", { much = Strings.Ref(fullest.Much) })
+		else
+			Strings.Bind(signNote, "Text", "MINE_SHOP_SIGN_HEADER")
+		end
 	end
 end
 
@@ -223,7 +220,7 @@ local function sell(player: Player, onlyId: string?)
 		local key = if count > 0 then "MINE_SHOP_TOO_MUCH_LATER" else "MINE_SHOP_TOO_MUCH"
 		task.delay(if count > 0 then 2.5 else 0, function()
 			if player.Parent then
-				notify(player, key, { much = Strings.Get(full.Much) })
+				notify(player, key, { much = Strings.Ref(full.Much) })
 			end
 		end)
 	end
@@ -292,7 +289,7 @@ local function buildSign(screen: BasePart)
 		return label
 	end
 	local title = line(0.03, 0.2, Color3.fromRGB(130, 30, 20), Enum.Font.Fantasy)
-	title.Text = Strings.Get("MINE_SHOP_TITLE")
+	Strings.Bind(title, "Text", "MINE_SHOP_TITLE")
 	title.TextXAlignment = Enum.TextXAlignment.Center
 	local rowHeight = 0.62 / count
 	for index, mineral in Mining.Minerals do
@@ -326,8 +323,8 @@ local function setupShop(instance: Instance)
 	end
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "MineralesPrompt"
-	prompt.ActionText = Strings.Get("MINE_SHOP_ACTION")
-	prompt.ObjectText = Strings.Get("MINE_SHOP_TITLE")
+	Strings.Bind(prompt, "ActionText", "MINE_SHOP_ACTION")
+	Strings.Bind(prompt, "ObjectText", "MINE_SHOP_TITLE")
 	prompt.MaxActivationDistance = Shop.PromptDistance
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = counter

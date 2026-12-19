@@ -95,7 +95,7 @@ local function part(
 	return p
 end
 
-local function sign(parent: Instance, name: string, cframe: CFrame, size: Vector3, text: string): Part
+local function sign(parent: Instance, name: string, cframe: CFrame, size: Vector3, textKey: string): Part
 	local board = part(parent, name, size, cframe, WOOD, Enum.Material.WoodPlanks)
 	local gui = Instance.new("SurfaceGui")
 	gui.Name = "Texto"
@@ -110,7 +110,7 @@ local function sign(parent: Instance, name: string, cframe: CFrame, size: Vector
 	label.Font = Enum.Font.Fantasy
 	label.TextScaled = true
 	label.TextColor3 = Color3.fromRGB(246, 230, 196)
-	label.Text = text
+	Strings.Bind(label, "Text", textKey)
 	label.Parent = gui
 	gui.Parent = board
 	return board
@@ -484,7 +484,7 @@ local function buildPier(parent: Instance, dockName: string, shore: Vector3, wat
 			Vector3.new(shore.X, shoreY + 5, shore.Z) - side * 5 - dir
 		),
 		Vector3.new(8, 2.4, 0.4),
-		Strings.Get("BARQ_TITLE")
+		"BARQ_TITLE"
 	)
 end
 

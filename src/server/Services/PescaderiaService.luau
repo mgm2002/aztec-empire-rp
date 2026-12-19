@@ -127,21 +127,18 @@ local function refreshSign()
 		local row = signRows[fish.Id]
 		local item = Agriculture.ItemsById[fish.Id]
 		if row and item then
-			row.Text = Strings.Get("FISH_SIGN_ROW", {
-				item = Strings.Get(item.Name),
-				stock = stock,
-				cap = fish.Cap,
-				price = EconomyService.Price(fish.Pays),
-			})
+			Strings.Bind(row, "Text", "FISH_SIGN_ROW", { item = Strings.Ref(item.Name), stock = stock, cap = fish.Cap, price = EconomyService.Price(fish.Pays) })
 		end
 		if stock >= fish.Cap * Market.WarnFraction then
 			fullest = fish
 		end
 	end
 	if signNote then
-		signNote.Text = if fullest
-			then Strings.Get("FISH_TOO_MUCH", { much = Strings.Get(fullest.Much) })
-			else Strings.Get("FISH_SIGN_HEADER")
+		if fullest then
+			Strings.Bind(signNote, "Text", "FISH_TOO_MUCH", { much = Strings.Ref(fullest.Much) })
+		else
+			Strings.Bind(signNote, "Text", "FISH_SIGN_HEADER")
+		end
 	end
 end
 
@@ -185,7 +182,7 @@ local function buildSign(board: BasePart)
 	if board.Size.X > board.Size.Y * 3 then
 		local title = line(0.19, 0.62, Color3.fromRGB(130, 30, 20))
 		title.FontFace = Font.new(Font.fromEnum(Enum.Font.Fondamento).Family, Enum.FontWeight.Bold)
-		title.Text = string.upper(Strings.Get("FISH_MARKET_TITLE"))
+		Strings.Bind(title, "Text", "FISH_MARKET_TITLE", nil, "upper")
 		gui.PixelsPerStud = 40
 		gui.LightInfluence = 1
 		gui.MaxDistance = 220
@@ -194,7 +191,7 @@ local function buildSign(board: BasePart)
 	end
 	local title = line(0.03, 0.24, red)
 	title.Font = Enum.Font.Fantasy
-	title.Text = string.upper(Strings.Get("FISH_MARKET_TITLE"))
+	Strings.Bind(title, "Text", "FISH_MARKET_TITLE", nil, "upper")
 	signNote = line(0.28, 0.12, red)
 	for index, fish in Market.Fish do
 		signRows[fish.Id] = line(0.42 + (index - 1) * 0.18, 0.15, ink)
@@ -237,8 +234,8 @@ local function setupMarket(model: Instance)
 	end
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "PescaderiaPrompt"
-	prompt.ActionText = Strings.Get("FISH_MARKET_ACTION")
-	prompt.ObjectText = Strings.Get("FISH_MARKET_TITLE")
+	Strings.Bind(prompt, "ActionText", "FISH_MARKET_ACTION")
+	Strings.Bind(prompt, "ObjectText", "FISH_MARKET_TITLE")
 	prompt.MaxActivationDistance = Market.PromptDistance
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = part
@@ -369,9 +366,9 @@ local function notify(player: Player, key: string, args: { [string]: any }?)
 	Net.Fire(player, "Notify", key, args)
 end
 
-local function itemName(id: string): string
+local function itemName(id: string): any
 	local item = Agriculture.ItemsById[id]
-	return string.lower(if item then Strings.Get(item.Name) else id)
+	return if item then Strings.Ref(item.Name, nil, "lower") else id
 end
 
 local function sellAll(player: Player)
@@ -387,7 +384,7 @@ local function sellAll(player: Player)
 			had += have
 			local amount = math.min(have, PescaderiaService.Room(fish.Id))
 			if amount < 1 then
-				notify(player, "FISH_TOO_MUCH", { much = Strings.Get(fish.Much) })
+				notify(player, "FISH_TOO_MUCH", { much = Strings.Ref(fish.Much) })
 			elseif InventoryService.Remove(player, fish.Id, amount) then
 				setStock(fish, PescaderiaService.Stock(fish.Id) + amount)
 				count += amount

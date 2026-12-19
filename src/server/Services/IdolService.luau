@@ -50,11 +50,11 @@ local function roleIdOf(player: Player): string?
 	return nil
 end
 
--- Texto de lo que da el dios: "+1% Hidratación" o "+1 Sabiduría".
-function IdolService.GiftText(god: IdolGod): string
-	local need = Strings.Get("NEED_" .. string.upper(god.Need))
+-- Texto de lo que da el dios: "+1% Hidratación" o "+1 Sabiduría" (un Strings.Ref).
+function IdolService.GiftText(god: IdolGod): Strings.Ref
+	local need = Strings.Ref("NEED_" .. string.upper(god.Need))
 	local key = if god.Need == "Wisdom" then "IDOL_GIFT_POINTS" else "IDOL_GIFT_PERCENT"
-	return Strings.Get(key, { amount = god.Amount, need = need })
+	return Strings.Ref(key, { amount = god.Amount, need = need })
 end
 
 local function idolPosition(idol: Instance): Vector3?
@@ -223,7 +223,7 @@ local function onPray(idol: Instance, aviso: Instance, player: Player)
 	end
 	LifeService.AddNeed(player, god.Need, god.Amount)
 	Net.Fire(player, "NeedGain", god.Need, god.Amount)
-	Net.Fire(player, "Notify", "IDOL_PRAYED", { god = Strings.Get(god.Name), gift = IdolService.GiftText(god) })
+	Net.Fire(player, "Notify", "IDOL_PRAYED", { god = Strings.Ref(god.Name), gift = IdolService.GiftText(god) })
 end
 
 local function setupIdol(idol: Instance)
@@ -250,8 +250,8 @@ local function setupIdol(idol: Instance)
 		prompt = p
 	end
 	local pp = prompt :: ProximityPrompt
-	pp.ActionText = Strings.Get("IDOL_PRAY")
-	pp.ObjectText = Strings.Get(god.Name)
+	Strings.Bind(pp, "ActionText", "IDOL_PRAY")
+	Strings.Bind(pp, "ObjectText", god.Name)
 	pp.HoldDuration = I.HoldDuration
 	pp.MaxActivationDistance = I.MaxDistance
 	pp.RequiresLineOfSight = false

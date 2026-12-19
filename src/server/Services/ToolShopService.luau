@@ -69,8 +69,8 @@ local function makeCounter(at: Vector3, facing: Vector3)
 	part.Parent = Workspace
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "HerramientasPrompt"
-	prompt.ActionText = Strings.Get("TOOLS_ACTION")
-	prompt.ObjectText = Strings.Get("SHOP_HERRAMIENTAS")
+	Strings.Bind(prompt, "ActionText", "TOOLS_ACTION")
+	Strings.Bind(prompt, "ObjectText", "SHOP_HERRAMIENTAS")
 	prompt.MaxActivationDistance = Shop.PromptDistance
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = part
@@ -135,7 +135,7 @@ local function buy(player: Player, id: any)
 	if not (entry and item) then
 		return
 	end
-	local name = string.lower(Strings.Get(item.Name))
+	local name = Strings.Ref(item.Name, nil, "lower")
 	if InventoryService.Count(player, entry.Id) > 0 then
 		notify(player, "TOOLS_HAVE", { item = name })
 		return

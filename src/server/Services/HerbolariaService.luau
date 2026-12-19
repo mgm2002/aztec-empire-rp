@@ -151,9 +151,9 @@ local function nearCounter(player: Player): boolean
 	return false
 end
 
-local function itemName(id: string): string
+local function itemName(id: string): any
 	local item = Agriculture.ItemsById[id]
-	return string.lower(if item then Strings.Get(item.Name) else id)
+	return if item then Strings.Ref(item.Name, nil, "lower") else id
 end
 
 local function allowed(player: Player): boolean
@@ -227,7 +227,7 @@ local function sellHerbs(player: Player, onlyId: string?)
 		local key = if count > 0 then "HERB_TOO_MUCH_LATER" else "HERB_TOO_MUCH"
 		task.delay(if count > 0 then 2.5 else 0, function()
 			if player.Parent then
-				notify(player, key, { much = Strings.Get(full.Much) })
+				notify(player, key, { much = Strings.Ref(full.Much) })
 			end
 		end)
 	end
@@ -372,8 +372,8 @@ local function setupCounter(instance: Instance)
 	end
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "HerbolariaPrompt"
-	prompt.ActionText = Strings.Get("HERB_ACTION")
-	prompt.ObjectText = Strings.Get("HERB_TITLE")
+	Strings.Bind(prompt, "ActionText", "HERB_ACTION")
+	Strings.Bind(prompt, "ObjectText", "HERB_TITLE")
 	prompt.MaxActivationDistance = H.PromptDistance
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = counter

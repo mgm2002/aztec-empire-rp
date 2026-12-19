@@ -116,9 +116,9 @@ function CrimeService.IsPrisoner(player: Player): boolean
 	return roleIdOf(player) == "Criminal"
 end
 
-local function crimeName(kind: string): string
+local function crimeName(kind: string): any
 	local info = (Crime.Crimes :: any)[kind]
-	return Strings.Get(if info then info.Name else "CRIME_SENTENCED")
+	return Strings.Ref(if info then info.Name else "CRIME_SENTENCED")
 end
 
 -- Avisa a quienes pueden arrestar o juzgar.
@@ -132,7 +132,7 @@ local function tellAuthorities(key: string, args: { [string]: any })
 end
 
 local function showWantedSign(player: Player)
-	Sign.Set(player, WANTED_SIGN, Strings.Get("CRIME_WANTED_SIGN"), WANTED_COLOR, 3)
+	Sign.Set(player, WANTED_SIGN, "CRIME_WANTED_SIGN", WANTED_COLOR, 3)
 end
 
 local function clearWanted(player: Player)

@@ -149,9 +149,9 @@ local function nearestCounter(player: Player, maxDistance: number): BasePart?
 	return nil
 end
 
-local function itemName(id: string): string
+local function itemName(id: string): any
 	local item = Agriculture.ItemsById[id]
-	return string.lower(if item then Strings.Get(item.Name) else id)
+	return if item then Strings.Ref(item.Name, nil, "lower") else id
 end
 
 ---------------------------------------------------------------- fabricar
@@ -175,7 +175,7 @@ local function craft(player: Player, jewel: any, count: number)
 	if InventoryService.Count(player, jewel.Mineral) < needed then
 		notify(player, "JEWEL_NEED_MINERALS", {
 			count = needed,
-			mineral = string.lower(Strings.Get(Mining.MineralsById[jewel.Mineral].Name)),
+			mineral = Strings.Ref(Mining.MineralsById[jewel.Mineral].Name, nil, "lower"),
 		})
 		return
 	end
@@ -290,7 +290,7 @@ local function sell(player: Player, onlyId: string?)
 		local key = if count > 0 then "JEWEL_TOO_MUCH_LATER" else "JEWEL_TOO_MUCH"
 		task.delay(if count > 0 then 2.5 else 0, function()
 			if player.Parent then
-				notify(player, key, { much = Strings.Get(full.Much) })
+				notify(player, key, { much = Strings.Ref(full.Much) })
 			end
 		end)
 	end
@@ -380,7 +380,7 @@ local function drawTitle(character: Model, jewel: any)
 	label.TextStrokeColor3 = Color3.fromRGB(40, 24, 10)
 	label.TextStrokeTransparency = 0.3
 	label.TextScaled = true
-	label.Text = Strings.Get("JEWEL_NOBLE_TAG", { item = Strings.Get(jewel.Name) })
+	Strings.Bind(label, "Text", "JEWEL_NOBLE_TAG", { item = Strings.Ref(jewel.Name) })
 	label.Parent = gui
 	gui.Adornee = head
 	gui.Parent = head
@@ -429,7 +429,7 @@ end
 
 -- AltarService lo llama cuando un Sumo Sacerdote ofrenda: si trae una joya en la
 -- mano, se entrega y devuelve la Alegría extra (0 si no hay joya).
-function JewelryService.TakeOffering(player: Player): (number, string?)
+function JewelryService.TakeOffering(player: Player): (number, any)
 	if not (J.Enabled and J.Offering.Enabled) then
 		return 0, nil
 	end
@@ -510,8 +510,8 @@ local function setupWorkshop(instance: Instance)
 	end
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "JoyeriaPrompt"
-	prompt.ActionText = Strings.Get("JEWEL_ACTION")
-	prompt.ObjectText = Strings.Get("JEWEL_TITLE")
+	Strings.Bind(prompt, "ActionText", "JEWEL_ACTION")
+	Strings.Bind(prompt, "ObjectText", "JEWEL_TITLE")
 	prompt.MaxActivationDistance = J.PromptDistance
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = counter

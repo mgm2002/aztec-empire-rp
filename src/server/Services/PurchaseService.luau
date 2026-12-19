@@ -118,7 +118,7 @@ local function grantFor(player: Player, name: string): () -> boolean
 			ok = DataService.AddCacao(player, product.Cacao, `Robux: {name}`)
 		end
 		if ok and product then
-			notify(player, "PURCHASE_THANKS", { item = Strings.Get(product.LabelKey) })
+			notify(player, "PURCHASE_THANKS", { item = Strings.Ref(product.LabelKey) })
 		end
 		return ok
 	end
@@ -211,7 +211,7 @@ function PurchaseService.Start()
 		setOwned(player, name, true)
 		local pass = Monetization.GamePasses[name]
 		if pass then
-			notify(player, "PURCHASE_PASS_THANKS", { item = Strings.Get(pass.LabelKey) })
+			notify(player, "PURCHASE_PASS_THANKS", { item = Strings.Ref(pass.LabelKey) })
 		end
 	end)
 

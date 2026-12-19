@@ -6,12 +6,16 @@
 -- empujar la pértiga...). Lo mismo que hace LocalesService con los vendedores.
 --
 --   local npc = DressedNpc.Spawn(spot, "Vendedor_Minerales", "Comerciante", folder)
+--
+-- displayName puede ser un texto o un Strings.Ref("CLAVE"): con Ref, cada jugador
+-- ve el nombre en su idioma.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
+local Strings = require(Shared.Strings)
 local OutfitService = require(script.Parent.Parent.Services.OutfitService)
 
 local DressedNpc = {}
@@ -39,7 +43,7 @@ local function newRig(): Model?
 	return created :: Model
 end
 
-function DressedNpc.Spawn(spot: BasePart, name: string, npcType: string, parent: Instance, displayName: string?): Model?
+function DressedNpc.Spawn(spot: BasePart, name: string, npcType: string, parent: Instance, displayName: (string | Strings.Ref)?): Model?
 	local model = newRig()
 	if not model then
 		return nil
@@ -66,7 +70,11 @@ function DressedNpc.Spawn(spot: BasePart, name: string, npcType: string, parent:
 	humanoid.BreakJointsOnDeath = false
 	humanoid.EvaluateStateMachine = false
 	if displayName then
-		humanoid.DisplayName = displayName
+		if type(displayName) == "table" then
+			Strings.Bind(humanoid, "DisplayName", displayName.k, displayName.a, displayName.c)
+		else
+			humanoid.DisplayName = displayName
+		end
 		humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.Viewer
 		humanoid.NameDisplayDistance = 40
 	else

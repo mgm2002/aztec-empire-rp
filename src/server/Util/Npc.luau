@@ -3,11 +3,12 @@
 --
 -- Npc.Spawn(spot, name, displayName, torsoColor?) pone un personaje R15
 -- anclado, de pie sobre la pieza y mirando hacia su LookVector. No choca ni
--- estorba a los rayos. Si la pieza ya tiene un hijo con ese nombre, no hace nada.
+-- estorba a los rayos. displayName puede ser un texto o un Strings.Ref("CLAVE"). Si la pieza ya tiene un hijo con ese nombre, no hace nada.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Strings = require(ReplicatedStorage:WaitForChild("Shared").Strings)
 local Outfits = require(ReplicatedStorage:WaitForChild("Shared").Config).Outfits
 
 local Npc = {}
@@ -15,7 +16,7 @@ local Npc = {}
 local SKIN = Color3.fromRGB(150, 100, 66)
 local MANTA = Color3.fromRGB(226, 214, 186)
 
-function Npc.Spawn(spot: BasePart, name: string, displayName: string, torsoColor: Color3?): Model?
+function Npc.Spawn(spot: BasePart, name: string, displayName: string | Strings.Ref, torsoColor: Color3?): Model?
 	if spot:FindFirstChild(name) then
 		return nil
 	end
@@ -51,7 +52,11 @@ function Npc.Spawn(spot: BasePart, name: string, displayName: string, torsoColor
 	model.Name = name
 	local humanoid = model:FindFirstChildOfClass("Humanoid")
 	if humanoid then
-		humanoid.DisplayName = displayName
+		if type(displayName) == "table" then
+			Strings.Bind(humanoid, "DisplayName", displayName.k, displayName.a, displayName.c)
+		else
+			humanoid.DisplayName = displayName
+		end
 		humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.Viewer
 		humanoid.NameDisplayDistance = 40
 	end

@@ -93,9 +93,9 @@ local function roleIdOf(player: Player): string
 	return Config.Roles.StartingRole
 end
 
-local function itemName(id: string): string
+local function itemName(id: string): any
 	local item = Agriculture.ItemsById[id]
-	return string.lower(if item then Strings.Get(item.Name) else id)
+	return if item then Strings.Ref(item.Name, nil, "lower") else id
 end
 
 local function stockKey(shopId: string, id: string): string
@@ -237,8 +237,8 @@ local function addPrompt(part: BasePart, shop: any)
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "ArtesaniaTienda"
 	prompt:SetAttribute("Tienda", shop.Id)
-	prompt.ActionText = Strings.Get(shop.Action)
-	prompt.ObjectText = Strings.Get(shop.Title)
+	Strings.Bind(prompt, "ActionText", shop.Action)
+	Strings.Bind(prompt, "ObjectText", shop.Title)
 	prompt.MaxActivationDistance = Crafts.PromptDistance
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = part
@@ -381,7 +381,7 @@ local function buildStall(shop: any)
 	label.Font = Enum.Font.Fantasy
 	label.TextScaled = true
 	label.TextColor3 = Color3.fromRGB(120, 34, 24)
-	label.Text = Strings.Get(shop.Title)
+	Strings.Bind(label, "Text", shop.Title)
 	label.Parent = gui
 	gui.Parent = board
 	model:SetAttribute("Provisional", true)
@@ -577,8 +577,8 @@ local function addStation(instance: Instance, kind: string, communal: boolean)
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "ArtesaniaTallerPrompt"
 	prompt:SetAttribute("Estacion", kind)
-	prompt.ActionText = Strings.Get(def.Action)
-	prompt.ObjectText = Strings.Get(def.Title)
+	Strings.Bind(prompt, "ActionText", def.Action)
+	Strings.Bind(prompt, "ObjectText", def.Title)
 	prompt.HoldDuration = 0.3
 	prompt.MaxActivationDistance = Home.PromptDistance
 	prompt.RequiresLineOfSight = false
@@ -936,7 +936,7 @@ end
 -- mano o la pieza de cerámica más barata). Una joya en la mano en un altar chico
 -- también se entrega, como antes (Config.Jewelry). Devuelve (Alegría extra,
 -- nombre de lo ofrendado o nil, "Jewel" | "Craft" | nil).
-function ArtesaniaService.OfferTake(player: Player, large: boolean): (number, string?, string?)
+function ArtesaniaService.OfferTake(player: Player, large: boolean): (number, any, string?)
 	if not Crafts.Enabled then
 		return 0, nil, nil
 	end
