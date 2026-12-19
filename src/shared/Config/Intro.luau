@@ -42,10 +42,14 @@ export type Key = {
 local V = Vector3.new
 
 return {
-	-- false = nadie ve la intro ni el menú (entra directo al juego).
-	-- SUSPENDIDA (Maxi, 16-dic) hasta después del lanzamiento: alarga mucho las
-	-- pruebas en Studio. El código sigue intacto: poner true para reactivarla.
-	Enabled = false,
+	-- false = nadie ve la intro ni el menú (entra directo al juego, sin crear personaje).
+	-- Max (19-dic): el menú de inicio y la creación de personaje salen siempre;
+	-- el vuelo largo de 30 s sigue suspendido (FullEnabled = false): todos ven
+	-- el vuelo corto de ~6 s y el título.
+	Enabled = true,
+
+	-- true = quien entra por primera vez ve el vuelo completo de 30 s (la Full).
+	FullEnabled = false,
 
 	-- Para probar en Studio: "Full", "Short" o "Off" fuerzan esa versión
 	-- solo en Studio; nil = como en el juego publicado (según IntroSeen).
@@ -300,9 +304,6 @@ return {
 
 	-- Tarjeta de rol al entrar (Strings: INTRO_ROLE_LABEL, ROLE_*, ROLE_INFO_*).
 	RoleCardSeconds = 6,
-	-- A los nuevos les sale "Elige tu personaje" al entrar: la tarjeta espera
-	-- a que elijan (máximo estos segundos; si tardan más, no sale).
-	OutfitWaitSeconds = 180,
 
 	-- Distancia de la cámara al personaje al final (la de Roblox es 12.5).
 	EndDistance = 12.5,

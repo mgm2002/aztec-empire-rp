@@ -161,7 +161,7 @@ local function chooseVersion(seen: number): string
 	if isStudio and (forced == "Full" or forced == "Short" or forced == "Off") then
 		return forced
 	end
-	return if seen >= 1 then "Short" else "Full"
+	return if seen >= 1 or not Settings.FullEnabled then "Short" else "Full"
 end
 
 local function onProfileLoaded(player: Player)

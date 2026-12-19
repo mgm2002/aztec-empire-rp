@@ -6,9 +6,11 @@
 --   y aquí se le pone el cuerpo único de hombre o mujer, la piel, la base 2D
 --   del rol (Shirt/Pants) y los accesorios de ServerStorage > Vestimenta.
 -- * Al cambiar de Team solo se cambia la ropa (el cuerpo se queda).
--- * El jugador elige hombre o mujer una vez (se guarda en su perfil) y el
---   Emperador elige diadema o penacho. Ambas cosas llegan por
---   RequestAction "Outfit" con { Gender = "H"|"M" } o { Crown = 1|2 }.
+-- * El jugador elige hombre o mujer, piel y rostro en la creación de personaje
+--   (OnboardingService; Max 19-dic: NADA de eso se guarda, solo el cacao) y el
+--   Emperador elige diadema o penacho. Llegan por RequestAction "Outfit" con
+--   { Gender = "H"|"M" } o { Crown = 1|2 }; piel y rostro solo mientras el
+--   jugador tiene el atributo Onboarding.
 -- * NPC: cualquier modelo R15 con la etiqueta "Npc" y el atributo NpcType
 --   (Campesino, Cargador, Comerciante, Guardia, Sacerdote) se viste solo.
 --   Otros servicios también pueden llamar OutfitService.DressNpc(modelo, tipo, semilla).
@@ -18,7 +20,8 @@
 --   Los NPC sacan tono y rostro al azar con su semilla.
 --
 -- Atributos del Player: Gender ("H", "M" o "" si no ha elegido), CrownStyle (1 o 2),
--- SkinTone y Face (0 = no ha elegido).
+-- SkinTone y Face (0 = no ha elegido), PreviewRole (Id de rol: la ropa que se
+-- ve mientras elige su rol en la creación de personaje, sin cambiar de Team).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -31,7 +34,6 @@ local Tagged = require(Shared.Util.Tagged)
 local Config = require(Shared.Config)
 local Tags = require(Shared.Tags)
 local Net = require(script.Parent.Parent.Util.Net)
-local DataService = require(script.Parent.DataService)
 
 local Outfits = Config.Outfits
 
@@ -39,8 +41,6 @@ type Gender = "H" | "M"
 
 local OutfitService = {}
 
-local GENDER_CODE: { [number]: Gender } = { [1] = "H", [2] = "M" }
-local CODE_OF: { [string]: number } = { H = 1, M = 2 }
 local OUTFIT_TAG = "_Vestimenta" -- marca las piezas que pone este servicio
 
 local warned: { [string]: boolean } = {}
@@ -58,6 +58,11 @@ for _, role in Config.Roles.List do
 end
 
 local function roleOf(player: Player): string
+	-- Creación de personaje: se ve la ropa del rol que está mirando.
+	local preview = player:GetAttribute("PreviewRole")
+	if type(preview) == "string" and player:GetAttribute("Onboarding") == true and Config.Roles.ById[preview] then
+		return preview
+	end
 	local team = player.Team
 	return (team and roleIdByTeam[team.Name]) or Config.Roles.StartingRole
 end
@@ -310,24 +315,12 @@ local function onCharacterAdded(player: Player, character: Model)
 	dressPlayer(player)
 end
 
-local function loadChoices(player: Player)
-	DataService.WaitForProfile(player, 30)
-	local code = DataService.GetSaved(player, "Gender")
-	player:SetAttribute("Gender", if code then GENDER_CODE[code] or "" else "")
-	player:SetAttribute("CrownStyle", DataService.GetSaved(player, "CrownStyle") or 1)
-	local skin = DataService.GetSaved(player, "SkinTone")
-	local face = DataService.GetSaved(player, "Face")
-	player:SetAttribute("SkinTone", if type(skin) == "number" and Outfits.SkinTones[skin] then skin else 0)
-	player:SetAttribute("Face", if type(face) == "number" and Outfits.Faces[face] then face else 0)
-	-- Si ya apareció con el cuerpo por defecto y eligió otro, se corrige.
-	if
-		genderOf(player) ~= Outfits.DefaultGender
-		or player:GetAttribute("CrownStyle") ~= 1
-		or player:GetAttribute("SkinTone") ~= 0
-		or player:GetAttribute("Face") ~= 0
-	then
-		dressPlayer(player)
-	end
+-- Nada se guarda (Max, 19-dic): cada entrada empieza sin elegir.
+local function resetChoices(player: Player)
+	player:SetAttribute("Gender", "")
+	player:SetAttribute("CrownStyle", 1)
+	player:SetAttribute("SkinTone", 0)
+	player:SetAttribute("Face", 0)
 end
 
 local function onPlayerAdded(player: Player)
@@ -337,7 +330,10 @@ local function onPlayerAdded(player: Player)
 	player:GetPropertyChangedSignal("Team"):Connect(function()
 		dressPlayer(player)
 	end)
-	task.spawn(loadChoices, player)
+	player:GetAttributeChangedSignal("PreviewRole"):Connect(function()
+		dressPlayer(player)
+	end)
+	resetChoices(player)
 	if player.Character then
 		task.spawn(onCharacterAdded, player, player.Character)
 	end
@@ -348,7 +344,6 @@ local function setGender(player: Player, gender: Gender)
 		return
 	end
 	player:SetAttribute("Gender", gender)
-	DataService.SetSaved(player, "Gender", CODE_OF[gender])
 	dressPlayer(player)
 end
 
@@ -356,18 +351,19 @@ local function onOutfitAction(player: Player, data: any)
 	if type(data) ~= "table" then
 		return
 	end
+	local creating = player:GetAttribute("Onboarding") == true
 	if data.Gender == "H" or data.Gender == "M" then
-		setGender(player, data.Gender)
+		if creating then
+			setGender(player, data.Gender)
+		end
 	elseif type(data.Skin) == "number" and Outfits.SkinTones[data.Skin] then
-		if player:GetAttribute("SkinTone") ~= data.Skin then
+		if creating and player:GetAttribute("SkinTone") ~= data.Skin then
 			player:SetAttribute("SkinTone", data.Skin)
-			DataService.SetSaved(player, "SkinTone", data.Skin)
 			dressPlayer(player)
 		end
 	elseif type(data.Face) == "number" and Outfits.Faces[data.Face] then
-		if player:GetAttribute("Face") ~= data.Face then
+		if creating and player:GetAttribute("Face") ~= data.Face then
 			player:SetAttribute("Face", data.Face)
-			DataService.SetSaved(player, "Face", data.Face)
 			dressPlayer(player)
 		end
 	elseif data.Crown == 1 or data.Crown == 2 then
@@ -375,7 +371,6 @@ local function onOutfitAction(player: Player, data: any)
 			return
 		end
 		player:SetAttribute("CrownStyle", data.Crown)
-		DataService.SetSaved(player, "CrownStyle", data.Crown)
 		dressPlayer(player)
 	end
 end

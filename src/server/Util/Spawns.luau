@@ -40,7 +40,8 @@ end
 
 function Spawns.Move(player: Player, target: CFrame)
 	local character = player.Character
-	if not character then
+	if not character or player:GetAttribute("Onboarding") == true then
+		-- Quien aún crea su personaje está en el escenario: nada lo mueve.
 		return
 	end
 	pcall(function()

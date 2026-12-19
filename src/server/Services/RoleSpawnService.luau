@@ -68,6 +68,11 @@ function RoleSpawnService.RoleOf(player: Player): any
 end
 
 local function onCharacter(player: Player, character: Model)
+	-- Mientras crea su personaje, OnboardingService lo tiene en el escenario;
+	-- su lugar lo decide al terminar.
+	if player:GetAttribute("Onboarding") == true then
+		return
+	end
 	local role = roleOf(player)
 	local tag = role and role.SpawnTag
 	if not tag then
@@ -94,6 +99,10 @@ end
 
 function RoleSpawnService.Start()
 	local function hook(player: Player)
+		-- Creación de personaje (Config.Onboarding): cada entrada empieza con ella.
+		if Config.Onboarding.Enabled and player:GetAttribute("Onboarding") == nil then
+			player:SetAttribute("Onboarding", true)
+		end
 		if not player.Team then
 			player.Team = teamFor(Config.Roles.ById[Config.Roles.StartingRole])
 		end

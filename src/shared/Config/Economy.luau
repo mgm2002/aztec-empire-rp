@@ -65,7 +65,7 @@ local Economy = {
 	-- Compras grandes (se multiplican por el índice de precios).
 	Citizenship = 50,
 	-- Alistarse como Guerrero (Max, 13-dic): menú de roles o letrero del cuartel.
-	Warrior = 200,
+	Warrior = 250,
 	WarriorMinAge = 16,
 	Houses = { 150, 500, 1500 }, -- básica, media, alta
 	Exams = { Jaguar = 300, Eagle = 600, Sage = 1000 },

@@ -8,8 +8,8 @@
 --     suma sus puntos a la materia (0 a 100): hay que saber Min y no pasar de
 --     Ceiling. Las materias son del Calmécac (las clases darán el resto); otros
 --     servicios las leen con CodicesService.GetSubject(player, "Leyes").
---   * Las materias se guardan al salir (DataService.GetSubject / SetSubject) y
---     vuelven a 0 al morir, como la Sabiduría. Se publican como atributo
+--   * Las materias NO se conservan entre sesiones (Max, 19-dic: solo el cacao se
+--     guarda) y vuelven a 0 al morir, como la Sabiduría. Se publican como atributo
 --     Materia_<Id> del Player para el cliente.
 --
 -- En el mapa: Model o pieza con la etiqueta PuestoCodices; el [E] va en la pieza

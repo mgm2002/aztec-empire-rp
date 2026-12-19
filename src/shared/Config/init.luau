@@ -22,6 +22,7 @@
 --   Config.Herbolaria hierbas de chinampa y remedios de la Herbolaria
 --   Config.Codices  Puesto de Códices: materias del Calmécac y libros
 --   Config.Crafts   Cerámica, Textiles, Copal y Plumería (tiendas, torno y telar en casa, ofrendas)
+--   Config.Onboarding creación de personaje al entrar (género, piel, rostro, rol) y dónde aparece cada rol
 -- Cambiar números aquí no requiere tocar el código de los sistemas.
 
 local Config = {
@@ -86,6 +87,7 @@ local Config = {
 	Herbolaria = require(script.Herbolaria),
 	Codices = require(script.Codices),
 	Crafts = require(script.Crafts),
+	Onboarding = require(script.Onboarding),
 }
 
 return Config

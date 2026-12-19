@@ -2,7 +2,7 @@
 -- WarriorService: alistarse como Guerrero (Max, 13-dic).
 --
 -- Un Ciudadano de Config.Economy.WarriorMinAge años o más paga
--- Config.Economy.Warrior (200 cacao, con la inflación) y pasa al rol
+-- Config.Economy.Warrior (250 cacao, con la inflación) y pasa al rol
 -- Warrior, si hay lugar en el cupo (Config.Roles: Quota). El pago va al
 -- Emperador si hay uno; si no, se pierde.
 --
