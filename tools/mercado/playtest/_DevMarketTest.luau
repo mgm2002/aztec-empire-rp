@@ -329,7 +329,9 @@ local function run(P)
 end
 
 function M.Start()
-	if not RunService:IsStudio() then
+	-- Apagado por defecto: para correrlo, en la barra de comandos del servidor:
+	-- workspace:SetAttribute("RunMarketTest", true) y luego Play (antes de Play, en edicion).
+	if not RunService:IsStudio() or not Workspace:GetAttribute("RunMarketTest") then
 		return
 	end
 	local S = script.Parent
