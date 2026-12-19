@@ -13,6 +13,10 @@
 --   votación aprobada; el modo de gobierno decidirá si el pedido del Emperador
 --   se aplica al instante o pasa a votación.
 --
+-- * El tributo de las ventas (10 a 30 %, Config.Economy.Tax.Steps) también es una
+--   ley (Maxi, 17-dic): RequestAction "Tributo" { percent = 20 }. Comparte la
+--   espera de las demás leyes.
+--
 -- API para otros sistemas:
 --   LawService.IsOn("TributeNobles")    --> true / false
 --   LawService.SecondsLeft()            --> segundos para el próximo cambio
@@ -62,8 +66,52 @@ function LawService.Apply(id: string, value: boolean): boolean
 	end
 	GameState.Set(Laws.Attribute(id), value)
 	GameState.Set("LawsNextChange", Workspace:GetServerTimeNow() + Laws.ChangeCooldown)
-	Net.FireAll("Notify", if value then "LAW_CHANGED_ON" else "LAW_CHANGED_OFF", { law = Strings.Get(law.Key) })
+	Net.FireAll("Notify", if value then "LAW_CHANGED_ON" else "LAW_CHANGED_OFF", { law = Strings.Ref(law.Key) })
 	return true
+end
+
+-- Cambia el tributo de las ventas y arranca la espera para el siguiente cambio.
+function LawService.ApplyTax(rate: number): boolean
+	if type(rate) ~= "number" or rate ~= rate then
+		return false
+	end
+	EconomyService.SetTax(rate)
+	GameState.Set("LawsNextChange", Workspace:GetServerTimeNow() + Laws.ChangeCooldown)
+	return true
+end
+
+-- Porcentaje pedido -> tasa (0.10 a 0.30) si es uno de los valores permitidos.
+local function allowedRate(percent: any): number?
+	if type(percent) ~= "number" or percent ~= percent then
+		return nil
+	end
+	for _, step in Config.Economy.Tax.Steps do
+		if math.abs(step * 100 - percent) < 0.01 then
+			return step
+		end
+	end
+	return nil
+end
+
+local function onTax(player: Player, data: any)
+	if type(data) ~= "table" then
+		return
+	end
+	if EconomyService.GetEmperor() ~= player then
+		notify(player, "LAW_NOT_EMPEROR")
+		return
+	end
+	EconomyService.EmperorActive:Fire(player)
+	local rate = allowedRate(data.percent)
+	if not rate or math.abs(GameState.Get("Tax") - rate) < 0.001 then
+		return
+	end
+	local left = LawService.SecondsLeft()
+	if left > 0 then
+		notify(player, "LAW_WAIT", { time = formatTime(left) })
+		return
+	end
+	LawService.ApplyTax(rate)
 end
 
 local function onLaw(player: Player, data: any)
@@ -100,6 +148,7 @@ end
 
 function LawService.Start()
 	Net.OnAction("Ley", onLaw)
+	Net.OnAction("Tributo", onTax)
 end
 
 return LawService

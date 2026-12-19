@@ -191,6 +191,44 @@ local NPCS: { [string]: NpcOutfit } = {
 	},
 }
 
+-- Caras serias de los NPC (Max, 16-dic): nunca la sonrisa de Roblox. Índices de
+-- FACES (abajo); las de cicatriz pesan 1 y el resto 2. Si la cabeza del catálogo
+-- no carga, una cara clásica seria (Stare, Hmmm..., :-/).
+local FACES = {
+	{ Id = 144075659 }, -- Smile
+	{ Id = 7074764 }, -- Chill
+	{ Id = 7074786 }, -- Check It
+	{ Id = 7074864 }, -- Winky
+	{ Id = 7074991 }, -- Fearless
+	{ Id = 12145366 }, -- Freckles
+	{ Id = 8560971 }, -- Stare
+	{ Id = 7076076 }, -- Hmmm...
+	{ Id = 7075469 }, -- :-/
+	{ Head = 84057525262855 }, -- Serious Face (KelIn 44, paquete 7063489547906)
+	{ Head = 77076161382706 }, -- Serious Scar Face (Zolovian, paquete 1038697)
+	{ Head = 71492639976896 }, -- Serious Face, ojos abiertos (Dynamic Faces, paquete 78322382239336)
+	{ Head = 102381767446808 }, -- Serious Blue eyes Face (KelIn 44, paquete 156853711491158)
+	{ Head = 120890505355201 }, -- Intimidating Serious Man Face (brodtism, paquete 259997686535488)
+	{ Head = 105339214046484 }, -- Serious Scar Face (Face Galaxy, paquete 45105450777861)
+}
+local NPC_FACE_WEIGHTS: { { number } } = { { 10, 2 }, { 11, 1 }, { 12, 2 }, { 13, 2 }, { 14, 2 }, { 15, 1 } } -- { índice, peso }
+local NPC_FALLBACK_FACES: { number } = { 7, 8, 9 }
+
+local function pickWeighted(rng: Random, weights: { { number } }): number
+	local total = 0
+	for _, entry in weights do
+		total += entry[2]
+	end
+	local roll = rng:NextNumber() * total
+	for _, entry in weights do
+		roll -= entry[2]
+		if roll <= 0 then
+			return entry[1]
+		end
+	end
+	return weights[#weights][1]
+end
+
 return {
 	Bodies = BODIES,
 	SkinColor = Color3.fromRGB(150, 98, 66), -- piel por defecto (antes de elegir)
@@ -208,25 +246,20 @@ return {
 	-- creador Roblox); Head = cabeza dinámica de un paquete del catálogo (las
 	-- "caras serias" que escogió Max; traen la cara pintada y reemplazan la
 	-- cabeza). El juego las puede poner aunque el jugador no las tenga.
-	-- Ids leídos del catálogo el 14-dic. Los NPC solo usan las de Id.
-	Faces = {
-		{ Id = 144075659 }, -- Smile
-		{ Id = 7074764 }, -- Chill
-		{ Id = 7074786 }, -- Check It
-		{ Id = 7074864 }, -- Winky
-		{ Id = 7074991 }, -- Fearless
-		{ Id = 12145366 }, -- Freckles
-		{ Id = 8560971 }, -- Stare
-		{ Id = 7076076 }, -- Hmmm...
-		{ Id = 7075469 }, -- :-/
-		{ Head = 84057525262855 }, -- Serious Face (KelIn 44, paquete 7063489547906)
-		{ Head = 77076161382706 }, -- Serious Scar Face (Zolovian, paquete 1038697)
-		{ Head = 71492639976896 }, -- Serious Face, ojos abiertos (Dynamic Faces, paquete 78322382239336)
-		{ Head = 102381767446808 }, -- Serious Blue eyes Face (KelIn 44, paquete 156853711491158)
-		{ Head = 120890505355201 }, -- Intimidating Serious Man Face (brodtism, paquete 259997686535488)
-		{ Head = 105339214046484 }, -- Serious Scar Face (Face Galaxy, paquete 45105450777861)
-	},
+	-- Ids leídos del catálogo el 14-dic. Los NPC usan las caras serias (PickNpcFace).
+	Faces = FACES,
 	Face = 0, -- 0 = cara normal de Roblox (después: caras propias H y M)
+	-- Índice en Faces de una cara seria para un NPC (peso: cicatriz 1, resto 2).
+	PickNpcFaceIndex = function(rng: Random): number
+		return pickWeighted(rng, NPC_FACE_WEIGHTS)
+	end,
+	-- Lo que usa Npc.Spawn: la cara (con Head o Id) y la de respaldo clásica.
+	PickNpcFace = function(rng: Random): { Id: number?, Head: number? }
+		return FACES[pickWeighted(rng, NPC_FACE_WEIGHTS)]
+	end,
+	PickNpcFallbackFace = function(rng: Random): { Id: number?, Head: number? }
+		return FACES[NPC_FALLBACK_FACES[rng:NextInteger(1, #NPC_FALLBACK_FACES)]]
+	end,
 	Images = IMAGES,
 	Hair = HAIR,
 	RoleHair = ROLE_HAIR,

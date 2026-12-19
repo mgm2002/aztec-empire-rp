@@ -284,7 +284,7 @@ function HudController.Start()
 	local hotbar = hotbars[8]
 	for _, bar in hotbars do
 		bar.InventoryButton.Activated:Connect(function()
-			HudController.ShowToast(Strings.Get("INVENTORY_SOON"))
+			require(script.Parent.InventoryMenuController).Toggle()
 		end)
 	end
 
@@ -303,7 +303,8 @@ function HudController.Start()
 					bar.SetStack(index, nil, "", 0)
 				end
 			end
-			bar.Select(if held > 0 then held else nil, true)
+			-- Las casillas de la canasta (y las 6 y 7 en celular) no están en la barra: se eligen en el inventario.
+			bar.Select(if held > 0 and held < bar.Count then held else nil, true)
 		end
 	end
 	for _, bar in hotbars do
@@ -347,7 +348,7 @@ function HudController.Start()
 			return
 		end
 		if id == "Inventory" then -- lo mismo que la casilla "+" de la barra
-			HudController.ShowToast(Strings.Get("INVENTORY_SOON"))
+			require(script.Parent.InventoryMenuController).Toggle()
 			return
 		end
 		if id == "Report" then -- ventana "Reportar un problema"
@@ -497,7 +498,7 @@ function HudController.Start()
 		end
 		local index = numberKeys[input.KeyCode]
 		if index == hotbar.Count then -- la última tecla abre el inventario
-			HudController.ShowToast(Strings.Get("INVENTORY_SOON"))
+			require(script.Parent.InventoryMenuController).Toggle()
 		elseif index and index < hotbar.Count then
 			hotbar.Select(if hotbar.Selected() == index then nil else index)
 		end

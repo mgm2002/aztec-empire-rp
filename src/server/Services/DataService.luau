@@ -8,12 +8,19 @@
 --   DataService.AddCacao(player, 50, "Trabajo")          --> true/false
 --   DataService.SpendCacao(player, 50, "Ciudadania")     --> true si alcanzó
 --   DataService.TransferCacao(de, a, 3, "Salario")       --> true si alcanzó
+--   DataService.GetBank(player)                          --> cacao en la Tesorería
+--   DataService.Deposit(player, 50) / Withdraw(player, 50) --> cuánto se movió (0 si no se pudo)
 --   DataService.IncrementStat(player, "Deaths", 1)
 --   DataService.GetSaved(player, "Wisdom") / SetSaved(player, "Wisdom", 30)
 -- Señales: ProfileLoaded(player), CacaoChanged(player, nuevo, cambio, motivo)
 --
 -- El cacao también se muestra como atributo "Cacao" del Player y en el
 -- leaderboard. Nadie más debe escribir esos valores.
+--
+-- Tesorería (Maxi, 17-dic): el depósito vive en el campo Bank del perfil y se
+-- trata igual que el cacao: sobrevive a la muerte y a salir del juego (decisión
+-- de Maxi en la tarjeta del 17-dic). Mover cacao entre el bolsillo y el banco
+-- es una sola operación sin pausas (no hay forma de perder ni de duplicar).
 --
 -- LO QUE NUNCA SE PIERDE (Max, 2026-12-14): el cacao y lo comprado con
 -- Robux. Reglas para cualquier actualización futura:
@@ -49,12 +56,17 @@ local DataService = {
 
 local TEMPLATE = {
 	Cacao = Config.Economy.StartingCacao,
-	Wisdom = Config.Needs.Bars.Wisdom.Start, -- se conserva al salir (no al morir)
+	Bank = 0, -- cacao depositado en la Tesorería (se conserva siempre, como Cacao)
+	Wisdom = Config.Needs.Bars.Wisdom.Start,
+	-- Gender, CrownStyle, SkinTone, Face y Wisdom YA NO SE USAN (Max, 19-dic: solo el
+	-- cacao se guarda; cada entrada crea un personaje nuevo). Siguen aquí porque los
+	-- campos del perfil no se borran; nadie los lee ni los escribe.
 	Gender = 0, -- 0 = no ha elegido, 1 = hombre, 2 = mujer (Config.Outfits)
 	CrownStyle = 1, -- tocado del Emperador: 1 = diadema, 2 = penacho
 	SkinTone = 0, -- 0 = no ha elegido; 1..n = Config.Outfits.SkinTones
 	Face = 0, -- 0 = no ha elegido; 1..n = Config.Outfits.Faces
 	IntroSeen = 0, -- 1 = ya vio la intro completa (IntroService; Config/Intro)
+	Subjects = {} :: { [string]: number }, -- materias del Calmécac: puntos 0 a 100 (Config.Codices; se pierden al morir)
 	Passes = {} :: { [string]: boolean },
 	Stats = {
 		Playtime = 0, -- segundos jugados en total
@@ -73,7 +85,7 @@ type Data = typeof(TEMPLATE)
 
 -- Campos que guardan cacao o compras con Robux. Si alguien los quita del
 -- TEMPLATE, el servidor se niega a arrancar el guardado (mejor que borrar).
-local PROTECTED_KEYS = { "Cacao", "Passes", "Receipts", "Purchases", "Stats", "Version" }
+local PROTECTED_KEYS = { "Cacao", "Bank", "Passes", "Receipts", "Purchases", "Stats", "Version" }
 
 -- Cuántos PurchaseId se recuerdan (los recibos repetidos llegan pronto).
 local RECEIPT_MEMORY = 100
@@ -131,6 +143,15 @@ local function sanitize(player: Player, data: any)
 	end
 	data.Cacao = math.max(0, math.floor(cacao :: number))
 
+	local bank = tonumber(data.Bank)
+	if bank == nil or bank ~= bank or bank == math.huge or bank == -math.huge then
+		if data.Bank ~= nil then
+			warn(`[DataService] Bank inválido en el perfil de {player.UserId}: {data.Bank}; se deja en 0`)
+		end
+		bank = 0
+	end
+	data.Bank = math.max(0, math.floor(bank :: number))
+
 	if type(data.Passes) ~= "table" then
 		data.Passes = {}
 	end
@@ -146,7 +167,7 @@ local function onPlayerAdded(player: Player)
 	if not storeReady then
 		-- El guardado no arrancó (ver el error de DataService.Init en la
 		-- consola). Sin perfil no se puede ganar ni gastar cacao.
-		player:Kick(Strings.Get("DATA_LOAD_FAILED"))
+		player:Kick(Strings.Get("DATA_LOAD_FAILED", nil, player))
 		return
 	end
 	local profile = store:StartSessionAsync(`Player_{player.UserId}`, {
@@ -156,7 +177,7 @@ local function onPlayerAdded(player: Player)
 	})
 
 	if profile == nil then
-		player:Kick(Strings.Get("DATA_LOAD_FAILED"))
+		player:Kick(Strings.Get("DATA_LOAD_FAILED", nil, player))
 		return
 	end
 
@@ -169,7 +190,7 @@ local function onPlayerAdded(player: Player)
 		-- En los dos casos se cierra la sesión SIN cambiar los datos.
 		warn(`[DataService] Perfil de {player.UserId} no se usa ({status}): {detail}`)
 		profile:EndSession()
-		player:Kick(Strings.Get(if status == "future" then "DATA_OLD_SERVER" else "DATA_LOAD_FAILED"))
+		player:Kick(Strings.Get(if status == "future" then "DATA_OLD_SERVER" else "DATA_LOAD_FAILED", nil, player))
 		return
 	end
 	profile.Data = migrated
@@ -177,12 +198,16 @@ local function onPlayerAdded(player: Player)
 	profile:AddUserId(player.UserId) -- requisito de privacidad (GDPR)
 	profile:Reconcile() -- agrega campos nuevos del TEMPLATE a perfiles viejos
 	sanitize(player, profile.Data)
+	-- Max (19-dic): lo ÚNICO que se guarda para siempre es el cacao (y su depósito
+	-- en la Tesorería y las compras con Robux). Las materias del Calmécac ya no se
+	-- conservan entre sesiones: cada entrada empieza en 0, como un personaje nuevo.
+	profile.Data.Subjects = {}
 
 	profile.OnSessionEnd:Connect(function()
 		profiles[player] = nil
 		joinTimes[player] = nil
 		if player.Parent == Players then
-			player:Kick(Strings.Get("DATA_SESSION_ENDED"))
+			player:Kick(Strings.Get("DATA_SESSION_ENDED", nil, player))
 		end
 	end)
 
@@ -195,6 +220,7 @@ local function onPlayerAdded(player: Player)
 	joinTimes[player] = os.clock()
 	setupLeaderstats(player)
 	syncCacao(player, profile.Data.Cacao)
+	player:SetAttribute("Bank", profile.Data.Bank)
 	DataService.ProfileLoaded:Fire(player)
 end
 
@@ -273,6 +299,49 @@ function DataService.TransferCacao(from: Player, to: Player, amount: number, rea
 	setCacao(from, fromProfile, fromProfile.Data.Cacao - value, -value, reason)
 	setCacao(to, toProfile, toProfile.Data.Cacao + value, value, reason)
 	return true
+end
+
+-- Tesorería ------------------------------------------------------------------
+
+function DataService.GetBank(player: Player): number
+	local profile = profiles[player]
+	return if profile then profile.Data.Bank else 0
+end
+
+-- Pasa cacao del bolsillo al banco. Devuelve cuánto se movió (0 si no se pudo).
+-- Todo en un solo paso, sin esperas: o se mueve completo o no se mueve nada.
+function DataService.Deposit(player: Player, amount: number): number
+	local profile = profiles[player]
+	local value = toAmount(amount)
+	if not profile or not value then
+		return 0
+	end
+	local room = Config.Economy.Bank.MaxBalance - profile.Data.Bank
+	value = math.min(value, profile.Data.Cacao, room)
+	if value <= 0 then
+		return 0
+	end
+	profile.Data.Bank += value
+	player:SetAttribute("Bank", profile.Data.Bank)
+	setCacao(player, profile, profile.Data.Cacao - value, -value, "Tesoreria")
+	return value
+end
+
+-- Pasa cacao del banco al bolsillo. Devuelve cuánto se movió (0 si no se pudo).
+function DataService.Withdraw(player: Player, amount: number): number
+	local profile = profiles[player]
+	local value = toAmount(amount)
+	if not profile or not value then
+		return 0
+	end
+	value = math.min(value, profile.Data.Bank)
+	if value <= 0 then
+		return 0
+	end
+	profile.Data.Bank -= value
+	player:SetAttribute("Bank", profile.Data.Bank)
+	setCacao(player, profile, profile.Data.Cacao + value, value, "Tesoreria")
+	return value
 end
 
 -- Gamepasses: quien decide es Roblox (UserOwnsGamePassAsync) a través de
@@ -399,6 +468,24 @@ function DataService.GetSaved(player: Player, key: string): number?
 	local profile = profiles[player]
 	local value = profile and profile.Data[key]
 	return if type(value) == "number" then value else nil
+end
+
+-- Materias del Calmécac (CodicesService): puntos por materia, guardados con el perfil.
+function DataService.GetSubject(player: Player, subjectId: string): number
+	local profile = profiles[player]
+	local subjects = profile and profile.Data.Subjects
+	local value = if type(subjects) == "table" then subjects[subjectId] else nil
+	return if type(value) == "number" then value else 0
+end
+
+function DataService.SetSubject(player: Player, subjectId: string, value: number)
+	local profile = profiles[player]
+	if profile and type(value) == "number" and value == value then
+		if type(profile.Data.Subjects) ~= "table" then
+			profile.Data.Subjects = {}
+		end
+		profile.Data.Subjects[subjectId] = value
+	end
 end
 
 function DataService.SetSaved(player: Player, key: string, value: number)

@@ -120,6 +120,23 @@ function GraneroService.AddRaw(crop: any, amount: number): number
 	return math.max(accepted, 0)
 end
 
+-- Clientes NPC (MarketNpcService, 16-dic): se llevan porciones de comida sin
+-- bajar de `floor` (fracción del tope). Devuelve cuántas se llevaron.
+function GraneroService.NpcTake(crop: any, portions: number, floor: number): number
+	local stock = GraneroService.GetStock(crop)
+	local taken = math.min(math.floor(portions), stock - math.ceil(capPortions(crop) * floor))
+	if taken <= 0 then
+		return 0
+	end
+	setStock(crop, stock - taken)
+	return taken
+end
+
+-- Cuánto está lleno el Granero de ese cultivo (0 a 1, contando sin moler y molido).
+function GraneroService.FillOf(crop: any): number
+	return totalSacks(crop) / crop.CapSacks
+end
+
 -- El cultivo que conviene moler: tiene costales y su comida está más baja.
 local function cropToGrind(): any
 	local best: any = nil
@@ -149,26 +166,26 @@ local function refreshSign()
 		local total = totalSacks(crop)
 		local row = signRows[crop.Id]
 		if row then
-			row.Text = Strings.Get("GRANERO_SIGN_ROW", {
-				crop = Strings.Get(crop.Name),
-				sacks = math.floor(total),
-				cap = crop.CapSacks,
-			})
+			Strings.Bind(row, "Text", "GRANERO_SIGN_ROW", { crop = Strings.Ref(crop.Name), sacks = math.floor(total), cap = crop.CapSacks })
 		end
 		if total >= crop.CapSacks * Granero.WarnFraction then
 			fullest = crop
 		end
 	end
 	if signNote then
-		signNote.Text = if fullest
-			then Strings.Get("GRANERO_TOO_MUCH", { much = Strings.Get(fullest.Much) })
-			else Strings.Get("GRANERO_SIGN_HEADER")
+		if fullest then
+			Strings.Bind(signNote, "Text", "GRANERO_TOO_MUCH", { much = Strings.Ref(fullest.Much) })
+		else
+			Strings.Bind(signNote, "Text", "GRANERO_SIGN_HEADER")
+		end
 	end
 	if signJob then
 		local name = GameState.Get("GraneroEncargado")
-		signJob.Text = if name ~= ""
-			then Strings.Get("GRANERO_SIGN_JOB", { name = name })
-			else Strings.Get("GRANERO_SIGN_NO_JOB", { pay = Job.PayPerSack })
+		if name ~= "" then
+			Strings.Bind(signJob, "Text", "GRANERO_SIGN_JOB", { name = name })
+		else
+			Strings.Bind(signJob, "Text", "GRANERO_SIGN_NO_JOB", { pay = Job.PayPerSack })
+		end
 	end
 end
 
@@ -275,10 +292,12 @@ end
 local function refreshJobPrompts()
 	local current = encargado
 	if jobPrompt then
-		jobPrompt.ActionText = Strings.Get(if current then "GRANERO_JOB_LEAVE" else "GRANERO_JOB_TAKE")
-		jobPrompt.ObjectText = if current
-			then Strings.Get("GRANERO_JOB_OF", { name = current.DisplayName })
-			else Strings.Get("GRANERO_JOB_TITLE")
+		Strings.Bind(jobPrompt, "ActionText", if current then "GRANERO_JOB_LEAVE" else "GRANERO_JOB_TAKE")
+		if current then
+			Strings.Bind(jobPrompt, "ObjectText", "GRANERO_JOB_OF", { name = current.DisplayName })
+		else
+			Strings.Bind(jobPrompt, "ObjectText", "GRANERO_JOB_TITLE")
+		end
 	end
 end
 
@@ -353,9 +372,9 @@ local function onGrindPrompt(player: Player)
 	DataService.AddCacao(player, Job.PayPerSack, "Granary keeper")
 	local food = Agriculture.ItemsById[crop.Food]
 	notify(player, "GRANERO_GROUND", {
-		crop = Strings.Get(crop.Name),
+		crop = Strings.Ref(crop.Name),
 		portions = crop.Portions,
-		food = if food then Strings.Get(food.Name) else "",
+		food = if food then Strings.Ref(food.Name) else "",
 		pay = Job.PayPerSack,
 	})
 end
@@ -449,8 +468,8 @@ local function setupMetate(model: Instance)
 
 	local grind = Instance.new("ProximityPrompt")
 	grind.Name = "MolerPrompt"
-	grind.ActionText = Strings.Get("GRANERO_GRIND")
-	grind.ObjectText = Strings.Get("GRANERO_METATE")
+	Strings.Bind(grind, "ActionText", "GRANERO_GRIND")
+	Strings.Bind(grind, "ObjectText", "GRANERO_METATE")
 	grind.HoldDuration = Job.GrindSeconds
 	grind.MaxActivationDistance = Job.PromptDistance
 	grind.RequiresLineOfSight = false
@@ -480,8 +499,8 @@ local function setupGranero(model: Instance)
 	end
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "GraneroPrompt"
-	prompt.ActionText = Strings.Get("GRANERO_ACTION")
-	prompt.ObjectText = Strings.Get("GRANERO_TITLE")
+	Strings.Bind(prompt, "ActionText", "GRANERO_ACTION")
+	Strings.Bind(prompt, "ObjectText", "GRANERO_TITLE")
 	prompt.MaxActivationDistance = 12
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = spot
@@ -507,7 +526,7 @@ local function buy(player: Player, item: any, amount: number)
 	elseif item.Kind == "Food" and crop then
 		local stock = GraneroService.GetStock(crop)
 		if stock < amount then
-			notify(player, "GRANERO_NO_STOCK", { item = Strings.Get(item.Name), count = stock })
+			notify(player, "GRANERO_NO_STOCK", { item = Strings.Ref(item.Name), count = stock })
 			return
 		end
 		unitPrice = EconomyService.Price(crop.PortionPrice)
@@ -527,7 +546,7 @@ local function buy(player: Player, item: any, amount: number)
 		setStock(crop, GraneroService.GetStock(crop) - amount)
 	end
 	InventoryService.Add(player, item.Id, amount)
-	notify(player, "GRANERO_BOUGHT", { count = amount, item = Strings.Get(item.Name), price = total })
+	notify(player, "GRANERO_BOUGHT", { count = amount, item = Strings.Ref(item.Name), price = total })
 	payCommission(player, total)
 end
 
@@ -550,7 +569,7 @@ function GraneroService.ServantBuy(player: Player, itemId: string, amount: numbe
 	local unit = EconomyService.Price(crop.PortionPrice)
 	local stock = GraneroService.GetStock(crop)
 	if stock < 1 then
-		return 0, 0, "GRANERO_NO_STOCK", { item = Strings.Get(item.Name), count = 0 }
+		return 0, 0, "GRANERO_NO_STOCK", { item = Strings.Ref(item.Name), count = 0 }
 	end
 	local n = math.min(math.floor(amount), stock)
 	if unit > 0 then
@@ -575,12 +594,12 @@ local function sell(player: Player, item: any, amount: number)
 	end
 	amount = math.min(amount, InventoryService.Count(player, item.Id))
 	if amount < 1 then
-		notify(player, "GRANERO_NO_SACKS", { crop = Strings.Get(crop.Name) })
+		notify(player, "GRANERO_NO_SACKS", { crop = Strings.Ref(crop.Name) })
 		return
 	end
 	local room = roomSacks(crop)
 	if room < 1 then
-		notify(player, "GRANERO_TOO_MUCH", { much = Strings.Get(crop.Much) })
+		notify(player, "GRANERO_TOO_MUCH", { much = Strings.Ref(crop.Much) })
 		return
 	end
 	amount = math.min(amount, room)
@@ -591,7 +610,7 @@ local function sell(player: Player, item: any, amount: number)
 	local gross = EconomyService.Price(crop.SackPrice) * amount
 	local net, tax = EconomyService.ApplyTax(player, gross)
 	DataService.AddCacao(player, net, "Granary sale")
-	notify(player, "GRANERO_SOLD", { count = amount, crop = Strings.Get(crop.Name), price = net, tax = tax })
+	notify(player, "GRANERO_SOLD", { count = amount, crop = Strings.Ref(crop.Name), price = net, tax = tax })
 	payCommission(player, gross)
 end
 

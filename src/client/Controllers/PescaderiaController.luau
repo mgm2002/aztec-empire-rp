@@ -112,9 +112,21 @@ local function isPeasant(): boolean
 	return team == nil or team.Name == Config.Roles.ById.Peasant.Team
 end
 
+local function isCriminal(): boolean
+	local team = player.Team
+	return team ~= nil and team.Name == Config.Roles.ById.Criminal.Team
+end
+
+-- El Emperador no necesita permiso de pesca (el cacao del permiso sería suyo).
+local function isEmperor(): boolean
+	local team = player.Team
+	return team ~= nil and team.Name == Config.Roles.ById.Emperor.Team
+end
+
 local function build(): ScreenGui
 	local win = CodexMenu.window("Pescaderia", Strings.Get("FISH_MARKET_TITLE"), WIDTH, HEIGHT, close)
 	window = win
+	CodexMenu.glyph(win, "Pescaderia", Strings.Get("FISH_MARKET_SUB"))
 	CodexMenu.footer(win)
 	local body = CodexMenu.list(win, win.Top, CodexMenu.footerSpace(win), 4)
 	table.clear(refreshers)
@@ -148,6 +160,10 @@ local function build(): ScreenGui
 			sellText.Text = Strings.Get("FISH_MARKET_PEASANT")
 			sellText.TextColor3 = Theme.Bad
 			CodexMenu.setOn(sellButton, false)
+		elseif isCriminal() then
+			sellText.Text = Strings.Get("FISH_MARKET_ROLE")
+			sellText.TextColor3 = Theme.Bad
+			CodexMenu.setOn(sellButton, false)
 		elseif count == 0 then
 			sellText.Text = Strings.Get("FISH_MARKET_NONE_LINE")
 			sellText.TextColor3 = Theme.TextDim
@@ -161,7 +177,7 @@ local function build(): ScreenGui
 
 	-- Precios y existencias -------------------------------------------------
 	CodexMenu.section(body, nextOrder(), Strings.Get("FISH_MARKET_TABLE_TITLE"))
-	local header = CodexMenu.row(body, nextOrder(), 20)
+	local header = CodexMenu.headings(body, nextOrder(), 22)
 	for index, key in { "FISH_COL_FISH", "FISH_COL_PAYS", "FISH_COL_SELLS", "FISH_COL_STOCK", "FISH_COL_BUY" } do
 		cell(header, index, Strings.Get(key), Theme.TextDim).TextSize = 12
 	end
@@ -172,8 +188,8 @@ local function build(): ScreenGui
 		local nameLabel = cell(line, 1, Strings.Get(item.Name))
 		nameLabel.TextSize = 15
 		nameLabel.Size = UDim2.new(COLUMNS[2], -4, 1, -6)
-		local paysLabel = cell(line, 2, "", Theme.Good)
-		local sellsLabel = cell(line, 3, "")
+		local paysLabel = CodexMenu.priceLabel(cell(line, 2, "", Theme.Good))
+		local sellsLabel = CodexMenu.priceLabel(cell(line, 3, ""))
 		local stockLabel = cell(line, 4, "")
 		for _, label in { paysLabel, sellsLabel, stockLabel } do
 			label.Size = UDim2.new(label.Size.X.Scale, label.Size.X.Offset, 1, -6)
@@ -196,8 +212,8 @@ local function build(): ScreenGui
 		table.insert(refreshers, function()
 			local have = stock(fish.Id)
 			local full = have >= fish.Cap * Market.WarnFraction
-			paysLabel.Text = Strings.Get("FISH_CACAO", { amount = price(fish.Pays) })
-			sellsLabel.Text = Strings.Get("FISH_CACAO", { amount = price(fish.Sells) })
+			paysLabel.Text = CodexMenu.amount(price(fish.Pays))
+			sellsLabel.Text = CodexMenu.amount(price(fish.Sells))
 			stockLabel.Text = Strings.Get("FISH_STOCK", { stock = have, cap = fish.Cap })
 			stockLabel.TextColor3 = if full then Theme.Bad else Codex.INK
 			for amount, hit in buttons do
@@ -224,7 +240,7 @@ local function build(): ScreenGui
 			permitButton.Visible = true
 			permitText.Size = UDim2.new(0.62, -10, 1, 0)
 			permitText.Text = Strings.Get("FISH_PERMIT_LINE", { price = permitPrice })
-			local mine = player:GetAttribute("PermisoPesca") == true
+			local mine = player:GetAttribute("PermisoPesca") == true or isEmperor()
 			permitButton.Text = if mine
 				then Strings.Get("FISH_PERMIT_HAVE_BUTTON")
 				else Strings.Get("FISH_PERMIT_BUY", { price = permitPrice })

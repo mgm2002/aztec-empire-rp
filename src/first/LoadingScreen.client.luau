@@ -23,7 +23,7 @@ local ReplicatedFirst = game:GetService("ReplicatedFirst")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
-local SPANISH_ENABLED = false
+local SPANISH_ENABLED = true
 
 local TEXT_EN = {
 	Loading = "Loading the city",

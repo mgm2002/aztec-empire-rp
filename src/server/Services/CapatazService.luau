@@ -62,7 +62,7 @@ local function sellAll(player: Player, spot: BasePart)
 			had += have
 			local amount = math.min(have, GraneroService.Room(crop))
 			if amount < 1 then
-				notify(player, "CAPATAZ_FULL", { crop = Strings.Get(crop.Name) })
+				notify(player, "CAPATAZ_FULL", { crop = Strings.Ref(crop.Name) })
 			elseif InventoryService.Remove(player, crop.Sack, amount) then
 				local accepted = GraneroService.AddRaw(crop, amount)
 				if accepted < amount then
@@ -82,7 +82,7 @@ local function sellAll(player: Player, spot: BasePart)
 			had += have
 			local amount = math.min(have, PescaderiaService.Room(fish.Id))
 			if amount < 1 then
-				notify(player, "CAPATAZ_FULL_FISH", { much = Strings.Get(fish.Much) })
+				notify(player, "CAPATAZ_FULL_FISH", { much = Strings.Ref(fish.Much) })
 			elseif InventoryService.Remove(player, fish.Id, amount) then
 				local accepted = PescaderiaService.AddStock(fish.Id, amount)
 				if accepted < amount then
@@ -115,13 +115,16 @@ local function sellAll(player: Player, spot: BasePart)
 		notify(player, "CAPATAZ_NO_SACKS")
 		return
 	end
+	-- Max, 17-dic: el tributo se cobra en toda venta, también al Capataz.
 	if count > 0 then
-		DataService.AddCacao(player, total, "Capataz")
-		notify(player, "CAPATAZ_SOLD", { count = count, price = total })
+		local net = EconomyService.ApplyTax(player, total)
+		DataService.AddCacao(player, net, "Capataz")
+		notify(player, "CAPATAZ_SOLD", { count = count, price = net })
 	end
 	if fishCount > 0 then
-		DataService.AddCacao(player, fishTotal, "Capataz (pescado)")
-		notify(player, "CAPATAZ_SOLD_FISH", { count = fishCount, price = fishTotal })
+		local net = EconomyService.ApplyTax(player, fishTotal)
+		DataService.AddCacao(player, net, "Capataz (pescado)")
+		notify(player, "CAPATAZ_SOLD_FISH", { count = fishCount, price = net })
 	end
 	if mineralCount > 0 then
 		notify(player, "CAPATAZ_SOLD_MINERALS", { count = mineralCount, price = mineralTotal })
@@ -135,15 +138,15 @@ local function setupSpot(instance: Instance)
 	local spot = instance :: BasePart
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "CapatazPrompt"
-	prompt.ActionText = Strings.Get("CAPATAZ_ACTION")
-	prompt.ObjectText = Strings.Get("CAPATAZ_TITLE")
+	Strings.Bind(prompt, "ActionText", "CAPATAZ_ACTION")
+	Strings.Bind(prompt, "ObjectText", "CAPATAZ_TITLE")
 	prompt.MaxActivationDistance = 12
 	prompt.RequiresLineOfSight = false
 	prompt.Triggered:Connect(function(player)
 		sellAll(player, spot)
 	end)
 	prompt.Parent = spot
-	task.spawn(Npc.Spawn, spot, "CapatazPersonaje", Strings.Get("CAPATAZ_TITLE"))
+	task.spawn(Npc.Spawn, spot, "CapatazPersonaje", Strings.Ref("CAPATAZ_TITLE"))
 end
 
 function CapatazService.Start()

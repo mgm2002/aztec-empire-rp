@@ -232,9 +232,9 @@ local function setTask(m: Member, taskName: string)
 	end
 end
 
-local function itemName(id: string): string
+local function itemName(id: string): any
 	local item = Agriculture.ItemsById[id]
-	return if item then string.lower(Strings.Get(item.Name)) else id
+	return if item then Strings.Ref(item.Name, nil, "lower") else id
 end
 
 ---------------------------------------------------------------- piso y caminos
@@ -997,7 +997,7 @@ local function hire(player: Player, kind: string)
 		end
 	end
 	model.PrimaryPart = body
-	humanoid.DisplayName = Strings.Get("SEQ_NPC_LABEL", { name = name, owner = player.DisplayName })
+	Strings.Bind(humanoid, "DisplayName", "SEQ_NPC_LABEL", { name = name, owner = player.DisplayName })
 	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.Viewer
 	humanoid.NameDisplayDistance = 35
 	humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff

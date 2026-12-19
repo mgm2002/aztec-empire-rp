@@ -102,11 +102,17 @@ local Canoes = {
 			{ Role = "Pasajero", Pos = Vector3.new(-1.2, 0.72, 5.4) },
 		} :: { Seat },
 		PilotPos = Vector3.new(0, 0.05, 10.2), -- dónde para el barquero (pies)
+		-- Dónde espera la canoa en cada muelle (si se pone; si no, busca agua libre
+		-- junto al muelle). Mercado: agua libre al sur de la punta del muelle central
+		-- del mercado (z > 1253), de lado al muelle. Medido en el terreno de MALLAS.
+		Berths = {
+			Mercado = { Position = Vector3.new(845.6, 48, 1263), Look = Vector3.new(1, 0, 0) },
+		} :: { [string]: { Position: Vector3, Look: Vector3 } },
 		Hull = Vector3.new(6.2, 0.9, 26.6),
 		-- Ruta por el agua (se calcula una vez con el agua del terreno).
 		Route = {
 			Margin = 500, -- studs de agua que se leen alrededor de los dos muelles
-			Clearances = { 2, 1 }, -- celdas (4 studs) libres a cada lado: primero lo más ancho
+			Clearances = { 5, 4, 3, 2, 1 }, -- celdas (4 studs) libres a cada lado: primero lo más ancho (con 5 = 20 studs la canoa larga no roza las orillas al girar)
 			WaypointEvery = 18,
 			Reach = 14, -- a cuántos studs de un punto se pasa al siguiente
 		},

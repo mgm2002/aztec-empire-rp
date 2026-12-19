@@ -43,6 +43,15 @@ return {
 	Greca = "rbxassetid://138452457596030",
 	Cacao = "rbxassetid://114517371607519",
 	Calli = "rbxassetid://116232525129543",
+	-- Glifos de las tiendas del mercado en medallón rojo, junto al título de su
+	-- menú (assets/tiendas/Glifo_*.png, 256x256). Vacío = medallón sin dibujo.
+	Glyphs = {
+		Herbolaria = "", -- Glifo_herbolaria.png (flor)
+		Minerales = "", -- Glifo_minerales.png (jade)
+		Tesoreria = "", -- Glifo_tesoreria.png (cacao)
+		Pescaderia = "", -- Glifo_pescaderia.png (pez)
+		Corral = "", -- Glifo_corral.png (guajolote)
+	} :: { [string]: string },
 	-- Columna derecha: marco con Tributo/Salario/Inflación y Aprobación
 	-- (assets/ui/marco_imperio.png) y barra con - y + (barra_aprobacion.png).
 	DockFrame = "rbxassetid://90398613785817",

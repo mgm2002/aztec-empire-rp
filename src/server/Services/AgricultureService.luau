@@ -209,18 +209,20 @@ local function refreshPrompt(entry: Entry)
 	local state = entry.part:GetAttribute("Estado")
 	local crop = entry.crop
 	if state == "listo" and crop then
-		prompt.ActionText = Strings.Get("FARM_HARVEST")
-		prompt.ObjectText = Strings.Get(crop.Name)
+		Strings.Bind(prompt, "ActionText", "FARM_HARVEST")
+		Strings.Bind(prompt, "ObjectText", crop.Name)
 		prompt.HoldDuration = Plot.HarvestSeconds
 	elseif state == "creciendo" and crop then
-		prompt.ActionText = Strings.Get("FARM_CHECK")
-		prompt.ObjectText = Strings.Get("FARM_GROWING_OBJECT", { crop = Strings.Get(crop.Name) })
+		Strings.Bind(prompt, "ActionText", "FARM_CHECK")
+		Strings.Bind(prompt, "ObjectText", "FARM_GROWING_OBJECT", { crop = Strings.Ref(crop.Name) })
 		prompt.HoldDuration = 0
 	else
-		prompt.ActionText = Strings.Get("FARM_SOW")
-		prompt.ObjectText = if entry.comunal
-			then Strings.Get("FARM_PLOT_COMUNAL", { price = rentPrice() })
-			else Strings.Get("FARM_PLOT")
+		Strings.Bind(prompt, "ActionText", "FARM_SOW")
+		if entry.comunal then
+			Strings.Bind(prompt, "ObjectText", "FARM_PLOT_COMUNAL", { price = rentPrice() })
+		else
+			Strings.Bind(prompt, "ObjectText", "FARM_PLOT")
+		end
 		prompt.HoldDuration = Plot.SowSeconds
 	end
 end
@@ -320,7 +322,7 @@ local function sow(player: Player, entry: Entry)
 		return
 	end
 	local held = InventoryService.Held(player)
-	local crop = held and held.Kind == "Seed" and Agriculture.CropsById[held.Crop]
+	local crop = held and held.Kind == "Seed" and Agriculture.PlantsById[held.Crop]
 	if not crop then
 		notify(player, "FARM_NEED_SEED")
 		return
@@ -332,7 +334,7 @@ local function sow(player: Player, entry: Entry)
 		return
 	end
 	plant(player, entry, crop)
-	notify(player, "FARM_SOWN", { crop = Strings.Get(crop.Name), seconds = crop.GrowSeconds })
+	notify(player, "FARM_SOWN", { crop = Strings.Ref(crop.Name), seconds = crop.GrowSeconds })
 end
 
 -- La coa de la barra (InventoryService) o cualquier Tool con "coa" en el
@@ -387,7 +389,7 @@ local function harvest(player: Player, entry: Entry)
 	else
 		clearPlot(entry)
 	end
-	notify(player, "FARM_HARVESTED", { crop = Strings.Get(crop.Name) })
+	notify(player, "FARM_HARVESTED", { crop = Strings.Ref(crop.Name) })
 end
 
 local function onTriggered(player: Player, entry: Entry)
@@ -396,7 +398,7 @@ local function onTriggered(player: Player, entry: Entry)
 		harvest(player, entry)
 	elseif state == "creciendo" and entry.crop then
 		local left = math.max(0, math.ceil(entry.crop.GrowSeconds - (os.clock() - entry.startedAt)))
-		notify(player, "FARM_GROWING", { crop = Strings.Get(entry.crop.Name), seconds = left })
+		notify(player, "FARM_GROWING", { crop = Strings.Ref(entry.crop.Name), seconds = left })
 	elseif entry.auto then
 		autoPlant(entry)
 	else
@@ -413,7 +415,7 @@ local function setupPlot(part: Instance)
 	local casaId = part:GetAttribute("CasaId")
 	local comunal = part:GetAttribute("Comunal")
 	local autoId = part:GetAttribute(Campesinos.Attribute)
-	local auto = if type(autoId) == "string" then Agriculture.CropsById[autoId] else nil
+	local auto = if type(autoId) == "string" then Agriculture.PlantsById[autoId] else nil
 	if type(casaId) ~= "number" and type(comunal) ~= "string" and not auto then
 		return -- sembrío sin dueño (p. ej. el de prueba): no se usa
 	end

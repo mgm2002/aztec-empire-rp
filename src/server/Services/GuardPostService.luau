@@ -291,7 +291,7 @@ local function build(spot: Spot): Guard?
 		end
 	end
 
-	humanoid.DisplayName = Strings.Get("GUARD_NPC_NAME")
+	Strings.Bind(humanoid, "DisplayName", "GUARD_NPC_NAME")
 	humanoid.DisplayDistanceType = if Posts.ShowName
 		then Enum.HumanoidDisplayDistanceType.Viewer
 		else Enum.HumanoidDisplayDistanceType.None

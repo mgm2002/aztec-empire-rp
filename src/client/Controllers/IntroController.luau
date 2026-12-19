@@ -13,8 +13,10 @@
 --   4. Menú de inicio (Cinematic/MainMenu): la cámara se queda frente al
 --      Templo Mayor meciéndose despacio; logo y Jugar / Opciones / Tienda.
 --      Saltar lleva directo aquí. Opciones > "Ver la intro otra vez" repite la Full.
---   5. Jugar: la cámara baja hasta el personaje, regresa todo como estaba y
---      sale la tarjeta de rol (después de "Elige tu personaje" si es nuevo).
+--   5. Jugar: creación de personaje (Cinematic/Onboarding: género, piel,
+--      rostro y rol con el personaje en vivo; Max, 19-dic). Al confirmar, la
+--      cámara baja hasta el personaje, regresa todo como estaba y sale la
+--      tarjeta de rol.
 --
 -- Nada de esto toca el guardado ni el cacao: el servidor solo anota
 -- IntroSeen = 1 en el perfil cuando el cliente llega al menú.
@@ -37,6 +39,7 @@ local GuiHider = require(script.Parent.Parent.Cinematic.GuiHider)
 local MainMenu = require(script.Parent.Parent.Cinematic.MainMenu)
 local Graphics = require(script.Parent.Parent.Cinematic.Graphics)
 local IntroMusic = require(script.Parent.Parent.Cinematic.IntroMusic)
+local Onboarding = require(script.Parent.Parent.Cinematic.Onboarding)
 
 local player = Players.LocalPlayer
 local isStudio = RunService:IsStudio()
@@ -290,29 +293,6 @@ local function roleInfo(): (string, string?, Color3)
 	return Strings.Get(role.Name), info, role.Color
 end
 
--- El selector de cuerpo (OutfitController) sale a los jugadores nuevos al entrar al juego.
--- La tarjeta de rol espera a que lo cierren para no encimarse (mismos atributos que él usa).
-local function outfitPending(): boolean
-	local gender = player:GetAttribute("Gender")
-	if gender == "" then
-		return true
-	elseif gender ~= "H" and gender ~= "M" then
-		return false
-	end
-	return player:GetAttribute("SkinTone") == 0 or player:GetAttribute("Face") == 0
-end
-
-local function waitOutfit(timeout: number): boolean
-	local limit = os.clock() + timeout
-	while outfitPending() do
-		if os.clock() > limit or player.Parent == nil then
-			return false
-		end
-		task.wait(0.25)
-	end
-	return true
-end
-
 -- Personaje listo y quieto (RoleSpawnService lo mueve a su lugar justo
 -- después de aparecer: se espera a que deje de moverse, máximo 3 s).
 local function waitCharacter(timeout: number): (Model?, BasePart?)
@@ -385,7 +365,11 @@ local function play(version: string, loading: ScreenGui?)
 			handle:Destroy()
 		end)
 	end
-	local keep: { Instance } = { ui.Gui, menu.Gui }
+	local flow = Onboarding.new(playerGui)
+	table.insert(cleanups, function()
+		flow:Destroy()
+	end)
+	local keep: { Instance } = { ui.Gui, menu.Gui, flow.Gui }
 	if loading then
 		table.insert(keep, loading)
 	end
@@ -709,9 +693,6 @@ local function play(version: string, loading: ScreenGui?)
 	while true do
 		local choice = waitMenu()
 		if choice == "Play" then
-			if music then
-				music:FadeOut(Settings.Music.FadeOutSeconds)
-			end
 			break
 		end
 		-- Ver la intro otra vez (Opciones): negro, la Full completa y de vuelta al menú.
@@ -727,9 +708,21 @@ local function play(version: string, loading: ScreenGui?)
 
 	------------------------------------------------------------ Jugar
 
-	-- La cámara se sigue meciendo mientras el personaje termina de aparecer.
-	local character, root = waitCharacter(25)
+	-- Creación de personaje: la cámara se acerca al escenario y el jugador elige
+	-- género, piel, rostro y rol. Al terminar, el servidor ya lo movió a su lugar
+	-- y el vuelo de abajo sale de la cámara del escenario.
 	local fromCf, fromFov, fromFog = stopDrift()
+	if Onboarding.IsPending() then
+		local cf, fov = flow:Run(fromCf, fromFov)
+		if cf and fov then
+			fromCf, fromFov = cf, fov
+		end
+	end
+	-- La música sigue durante la creación de personaje y baja al entrar al juego.
+	if music then
+		music:FadeOut(Settings.Music.FadeOutSeconds)
+	end
+	local character, root = waitCharacter(25)
 	local landed = false
 	if character and root then
 		local focus = root.Position + Vector3.new(0, 1.5, 0)
@@ -783,6 +776,7 @@ local function play(version: string, loading: ScreenGui?)
 	SkyController.SetOverride(nil)
 	ui:ClearCinema()
 	menu:Destroy()
+	flow:Destroy()
 	restoreGui()
 	if controls then
 		pcall(function()
@@ -800,15 +794,6 @@ local function play(version: string, loading: ScreenGui?)
 		ui:SetFade(0)
 	end
 
-	if outfitPending() then
-		-- Primero eligen su personaje; la tarjeta sale después (o no sale si tardan demasiado).
-		if waitOutfit(Settings.OutfitWaitSeconds or 180) then
-			task.wait(0.6)
-		else
-			ui:Destroy()
-			return
-		end
-	end
 	local name, info, color = roleInfo()
 	ui:ShowRoleCard(name, info, color, Settings.RoleCardSeconds)
 	ui:Destroy()
@@ -820,6 +805,53 @@ function IntroController.IsPlaying(): boolean
 	return playing
 end
 
+-- Creación de personaje sin intro ni título (intro apagada, "Off", o si algo
+-- falló antes de llegar a Jugar): solo las pantallas de elegir, con la cámara
+-- del escenario, y al terminar el juego sigue normal.
+local function standalone(loading: ScreenGui?)
+	if not Onboarding.IsPending() then
+		return
+	end
+	local playerGui = player:WaitForChild("PlayerGui")
+	local flow = Onboarding.new(playerGui)
+	local keep: { Instance } = { flow.Gui }
+	if loading and loading.Parent then
+		table.insert(keep, loading)
+	end
+	local restoreGui = GuiHider.Hide(keep)
+	local controls = getControls()
+	if controls then
+		pcall(function()
+			controls:Disable()
+		end)
+	end
+	if loading and loading.Parent then
+		loading:SetAttribute("Release", true)
+	end
+	local ok, err = pcall(function()
+		flow:Run(nil, nil)
+	end)
+	if not ok then
+		warn(`[Creación] Error: {err}`)
+	end
+	flow:Destroy()
+	local camera = Workspace.CurrentCamera
+	if camera then
+		local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		if humanoid then
+			camera.CameraSubject = humanoid
+		end
+		camera.CameraType = Enum.CameraType.Custom
+		camera.FieldOfView = DEFAULT_FOV
+	end
+	restoreGui()
+	if controls then
+		pcall(function()
+			controls:Enable()
+		end)
+	end
+end
+
 function IntroController.Start()
 	local playerGui = player:WaitForChild("PlayerGui")
 	local loading = playerGui:FindFirstChild("IntroLoading") :: ScreenGui?
@@ -829,7 +861,9 @@ function IntroController.Start()
 		version = "Short"
 	end
 	if not Settings.Enabled or version == "Off" or (version ~= "Full" and version ~= "Short") then
-		if loading then
+		-- Sin intro ni título; si hay creación de personaje, sale sola.
+		standalone(loading)
+		if loading and loading.Parent then
 			loading:SetAttribute("Release", true)
 		end
 		return
@@ -853,6 +887,9 @@ function IntroController.Start()
 			loading:SetAttribute("Release", true)
 		end
 	end
+	-- Si la intro no llegó a la creación de personaje (error o sin cámara), se
+	-- hace aquí para que nadie se quede en el escenario sin pantallas.
+	standalone(loading)
 end
 
 return IntroController

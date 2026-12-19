@@ -92,9 +92,19 @@ local function roll(odds: { { Id: string, Weight: number } }): string
 	return odds[#odds].Id
 end
 
-local function mineralText(id: string): string
+local function mineralText(id: string): any
 	local mineral = Mining.MineralsById[id]
-	return if mineral then string.lower(Strings.Get(mineral.Name)) else id
+	return if mineral then Strings.Ref(mineral.Name, nil, "lower") else id
+end
+
+-- true si en la barra cabe al menos 1 de alguno de esos minerales (sin "" ).
+local function hasRoomForAny(player: Player, odds: { { Id: string, Weight: number } }): boolean
+	for _, entry in odds do
+		if entry.Id ~= "" and InventoryService.Room(player, entry.Id) >= 1 then
+			return true
+		end
+	end
+	return false
 end
 
 ---------------------------------------------------------------- piezas de los minerales
@@ -210,6 +220,12 @@ local function finishWash(player: Player, token: number)
 		notify(player, "MINE_PLACER_NOTHING")
 		return
 	end
+	-- Sin lugar en la barra no tiene caso decir "¡Brilla algo!": se perdería.
+	if InventoryService.Room(player, found) < 1 then
+		endWash(player)
+		notify(player, "INVENTORY_FULL")
+		return
+	end
 	wash.phase = "brilla"
 	wash.mineral = found
 	wash.deadline = os.clock() + Placer.GrabSeconds
@@ -242,6 +258,11 @@ local function onWash(player: Player)
 	end
 	if not poolAt(root.Position, Placer.Margin) then
 		notify(player, "MINE_NOT_IN_POOL")
+		return
+	end
+	-- Barra llena: no se gasta una lavada de 6 s para perder lo que salga.
+	if not hasRoomForAny(player, Placer.Odds :: any) then
+		notify(player, "INVENTORY_FULL")
 		return
 	end
 	washToken += 1
@@ -284,6 +305,16 @@ type Hold = { vein: Vein, at: number }
 
 local veins: { [Instance]: Vein } = {}
 local holding: { [Player]: Hold } = {}
+
+-- Dónde está el [E] de la veta (el centro de la veta, no la pieza que sirvió de
+-- ancla, que en un modelo grande puede quedar lejos del centro).
+local function veinPosition(vein: Vein): Vector3
+	local holder = vein.prompt.Parent
+	if holder and holder:IsA("Attachment") then
+		return (holder :: Attachment).WorldPosition
+	end
+	return vein.anchor.Position
+end
 
 local function piecesOf(model: Instance): { BasePart }
 	local list: { BasePart } = {}
@@ -343,7 +374,7 @@ local function paintVein(vein: Vein)
 	vein.model:SetAttribute("Mineral", vein.mineral)
 	vein.model:SetAttribute("Rota", vein.broken)
 	vein.prompt.Enabled = not vein.broken
-	vein.prompt.ObjectText = Strings.Get("MINE_VEIN_OF", { mineral = mineralText(vein.mineral) })
+	Strings.Bind(vein.prompt, "ObjectText", "MINE_VEIN_OF", { mineral = mineralText(vein.mineral) })
 end
 
 local function regrow(vein: Vein)
@@ -369,17 +400,24 @@ local function onHoldBegan(player: Player, vein: Vein)
 		return
 	end
 	local root = rootOf(player)
-	if not root then
+	if not root or (root.Position - veinPosition(vein)).Magnitude > Quarry.PromptDistance + 6 then
+		return
+	end
+	-- La veta ya dice qué trae: si no cabe en la barra, no se gastan 8 s.
+	if InventoryService.Room(player, vein.mineral) < 1 then
+		notify(player, "INVENTORY_FULL")
 		return
 	end
 	holding[player] = { vein = vein, at = os.clock() }
 	-- De frente a la veta, para que el pico y las astillas caigan en ella.
-	local target = vein.anchor.Position
+	local target = veinPosition(vein)
 	local flat = Vector3.new(target.X, root.Position.Y, target.Z)
 	if (flat - root.Position).Magnitude > 0.5 then
 		root.CFrame = CFrame.lookAt(root.Position, flat)
 	end
-	ActionAnim.Play(player, "Picar")
+	-- Con tope de tiempo: si por algo no llega el "soltó el botón", el golpeteo
+	-- no se queda para siempre.
+	ActionAnim.Play(player, "Picar", Quarry.HoldSeconds + 1.5)
 end
 
 local function onHoldEnded(player: Player)
@@ -405,7 +443,7 @@ local function onPick(player: Player, vein: Vein)
 		return
 	end
 	local root = rootOf(player)
-	if not root or (root.Position - vein.anchor.Position).Magnitude > Quarry.PromptDistance + 6 then
+	if not root or (root.Position - veinPosition(vein)).Magnitude > Quarry.PromptDistance + 6 then
 		return
 	end
 	local id = vein.mineral
@@ -416,6 +454,11 @@ local function onPick(player: Player, vein: Vein)
 	vein.broken = true
 	paintVein(vein)
 	InventoryService.Add(player, id, 1)
+	-- Escombro (Maxi, 17-dic): cada golpe deja también 4, que se apilan en 1 casilla
+	-- y se venden al local de Cerámica. Si no caben, simplemente no se llevan.
+	if Config.Crafts.Enabled then
+		InventoryService.Add(player, Config.Crafts.Rubble.Id, Config.Crafts.Rubble.PerStrike)
+	end
 	notify(player, "MINE_GOT_VEIN", { mineral = mineralText(id) })
 	ActionAnim.Play(player, "Recoger", 1.2)
 	task.delay(Quarry.RegrowSeconds, function()
@@ -451,7 +494,7 @@ local function setupVein(instance: Instance)
 
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "VetaPrompt"
-	prompt.ActionText = Strings.Get("MINE_PICK")
+	Strings.Bind(prompt, "ActionText", "MINE_PICK")
 	prompt.HoldDuration = Quarry.HoldSeconds
 	prompt.MaxActivationDistance = Quarry.PromptDistance
 	prompt.RequiresLineOfSight = false
@@ -562,8 +605,8 @@ function MiningService.Start()
 		mineral = Quarry.MineralWord,
 		rubble = Quarry.RubbleWord,
 		sign = "Letrero_Minerales",
-		quarryName = Strings.Get("MINE_QUARRY_NAME"),
-		creekName = Strings.Get("MINE_CREEK_NAME"),
+		quarryName = "MINE_QUARRY_NAME",
+		creekName = "MINE_CREEK_NAME",
 	})
 	Tagged.Each(Placer.Tag, addPool)
 	Tagged.Each(Quarry.Tag, setupVein)

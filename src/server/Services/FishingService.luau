@@ -95,9 +95,9 @@ local function stopPose(target: Instance, name: string?)
 	end
 end
 
-local function itemName(id: string): string
+local function itemName(id: string): any
 	local item = Agriculture.ItemsById[id]
-	return string.lower(if item then Strings.Get(item.Name) else id)
+	return if item then Strings.Ref(item.Name, nil, "lower") else id
 end
 
 local function rootOf(player: Player): BasePart?
@@ -117,8 +117,26 @@ local function holdingNet(player: Player): boolean
 	return held ~= nil and held.Id == Fishing.Tool
 end
 
--- Nadando = agua a la altura de la cintura (como LifeService).
-local function swimming(root: BasePart): boolean
+-- Nadando = el personaje está en el agua, no a la orilla.
+-- Revisión 16-dic: la rejilla de 4 studs del Terrain daba falsos "nadando" a
+-- quien está parado en un muelle, una calzada o una chinampa con el agua a ras
+-- (y en la canoa), que es justo donde se pesca. Ahora: sentado (canoa) o con
+-- piso bajo los pies no cuenta; si el Humanoid dice Swimming, sí; y si no hay
+-- piso (nada o cae), se revisa el agua a la altura de la cintura (como LifeService).
+local function swimming(player: Player, root: BasePart): boolean
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		if humanoid.SeatPart ~= nil then
+			return false
+		end
+		if humanoid:GetState() == Enum.HumanoidStateType.Swimming then
+			return true
+		end
+		if humanoid.FloorMaterial ~= Enum.Material.Air then
+			return false
+		end
+	end
 	local position = root.Position - Vector3.new(0, 2, 0)
 	local region = Region3.new(position - Vector3.new(0.1, 0.1, 0.1), position + Vector3.new(0.1, 0.1, 0.1))
 		:ExpandToGrid(4)
@@ -167,6 +185,13 @@ local function isEmperor(player: Player): boolean
 	return EconomyService.GetEmperor() == player
 end
 
+-- Con la ley "La pesca es libre" prendida pescan todos; apagada hace falta el
+-- permiso de la Pescadería. El Emperador no lo necesita: el cacao del permiso
+-- es suyo, así que no tiene sentido que se lo pague a sí mismo.
+local function mayFish(player: Player): boolean
+	return LawState.IsOn("FreeFishing") or isEmperor(player) or player:GetAttribute("PermisoPesca") == true
+end
+
 -- Multiplicador de qué tan rápido pican (amanecer, atardecer, lluvia).
 local function biteSpeed(): number
 	local speed = 1
@@ -204,7 +229,8 @@ local function setState(player: Player, state: string?, seconds: number?, point:
 	if not character then
 		return
 	end
-	character:SetAttribute("PescaEstado", state)
+	-- Primero los datos y al final el estado: el cliente reacciona al cambio de
+	-- PescaEstado y así ya encuentra la hora, el punto y el pez.
 	character:SetAttribute("PescaHasta", if seconds then Workspace:GetServerTimeNow() + seconds else nil)
 	if point ~= nil or state == nil then
 		character:SetAttribute("PescaPunto", point)
@@ -212,6 +238,7 @@ local function setState(player: Player, state: string?, seconds: number?, point:
 	if fishModel ~= nil or state == nil then
 		character:SetAttribute("PescaPez", fishModel)
 	end
+	character:SetAttribute("PescaEstado", state)
 end
 
 -- Termina la pesca (sin pez). notice = clave del aviso o nil.
@@ -235,6 +262,10 @@ local function stillThere(player: Player, cast: Cast): (boolean, string?)
 	if not holdingNet(player) then
 		return false, "FISH_PUT_AWAY"
 	end
+	local role = RoleSpawnService.RoleOf(player)
+	if role and Fishing.ForbiddenRoles[role.Id] then
+		return false, "FISH_ROLE" -- cambió de rol (p. ej. lo volvieron Criminal) con la red echada
+	end
 	local root = rootOf(player)
 	if not root then
 		return false, nil
@@ -243,7 +274,7 @@ local function stillThere(player: Player, cast: Cast): (boolean, string?)
 	if flat.Magnitude > Fishing.MoveCancel then
 		return false, "FISH_MOVED"
 	end
-	if swimming(root) then
+	if swimming(player, root) then
 		return false, "FISH_SWIMMING"
 	end
 	return true, nil
@@ -323,7 +354,7 @@ local function cast(player: Player, point: any)
 		notify(player, "FISH_ROLE")
 		return
 	end
-	if swimming(root) then
+	if swimming(player, root) then
 		notify(player, "FISH_SWIMMING")
 		return
 	end
@@ -340,8 +371,18 @@ local function cast(player: Player, point: any)
 		notify(player, "FISH_IMPERIAL")
 		return
 	end
-	if not LawState.IsOn("FreeFishing") and player:GetAttribute("PermisoPesca") ~= true then
+	if not mayFish(player) then
 		notify(player, "FISH_NEED_PERMIT")
+		return
+	end
+	-- Hotbar llena de cosas que no se apilan: avisar antes de esperar 10 s para
+	-- que luego el pez no quepa.
+	local room = 0
+	for _, fish in Fishing.Market.Fish do
+		room += InventoryService.Room(player, fish.Id)
+	end
+	if room < 1 then
+		notify(player, "INVENTORY_FULL")
 		return
 	end
 
@@ -379,6 +420,12 @@ local function pull(player: Player)
 	task.spawn(function()
 		task.wait(Fishing.PullSeconds)
 		if casts[player] ~= current then
+			return
+		end
+		-- Murió o salió mientras jalaba: nada se agrega (el inventario de la vida
+		-- nueva no debe recibir el pez de la anterior).
+		if player.Parent ~= Players or not alive(player) then
+			finish(player, nil)
 			return
 		end
 		if id == Fishing.Axolotl.Id then

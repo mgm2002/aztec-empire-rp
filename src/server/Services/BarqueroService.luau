@@ -117,7 +117,7 @@ local function travel(player: Player, to: Dock)
 			root.Anchored = false
 		end
 		clearTrip(player)
-		notify(player, "BARQ_ARRIVED", { dock = Strings.Get("BARQ_DOCK_" .. string.upper(to.name)) })
+		notify(player, "BARQ_ARRIVED", { dock = Strings.Ref("BARQ_DOCK_" .. string.upper(to.name)) })
 	end)
 end
 
@@ -220,8 +220,8 @@ local function labelSign(spot: BasePart)
 	label.Size = UDim2.fromScale(1, 1)
 	label.Font = Enum.Font.Fantasy
 	label.TextScaled = true
-	label.TextColor3 = Color3.fromRGB(246, 230, 196)
-	label.Text = Strings.Get("BARQ_TITLE")
+	label.TextColor3 = Color3.fromRGB(130, 30, 20)
+	Strings.Bind(label, "Text", "BARQ_TITLE")
 	label.Parent = gui
 	gui.Parent = board
 end
@@ -261,15 +261,15 @@ local function setupDock(instance: Instance)
 	attachment.Parent = spot
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "BarqueroPrompt"
-	prompt.ActionText = Strings.Get("BARQ_ACTION")
-	prompt.ObjectText = Strings.Get("BARQ_TITLE")
+	Strings.Bind(prompt, "ActionText", "BARQ_ACTION")
+	Strings.Bind(prompt, "ObjectText", "BARQ_TITLE")
 	prompt.MaxActivationDistance = Barquero.PromptDistance
 	prompt.RequiresLineOfSight = false
 	prompt:SetAttribute("Muelle", name)
 	prompt.Parent = attachment
 
 	task.spawn(function()
-		local npc = DressedNpc.Spawn(spot, "Barquero_" .. name, "Cargador", spot, Strings.Get("BARQ_TITLE"))
+		local npc = DressedNpc.Spawn(spot, "Barquero_" .. name, "Cargador", spot, Strings.Ref("BARQ_TITLE"))
 		if npc then
 			givePole(npc)
 			ActionAnim.Play(npc, "Pertiga")

@@ -12,6 +12,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = require(Shared.Remotes)
 local Strings = require(Shared.Strings)
 local Kit = require(script.Parent.Parent.UI.Kit)
+local Device = require(script.Parent.Parent.UI.Device)
 local Theme = require(script.Parent.Parent.UI.Theme)
 
 local make = Kit.make
@@ -32,7 +33,7 @@ local function button(text: string, color: Color3, x: number): TextButton
 		BorderSizePixel = 0,
 		FontFace = Theme.Font,
 		Position = UDim2.new(x, 0, 1, -12),
-		Size = UDim2.new(0.42, 0, 0, 30),
+		Size = UDim2.new(0.42, 0, 0, if Device.isTouch() then 40 else 30), -- botón de 40 px para el dedo
 		Text = text,
 		TextColor3 = Theme.Text,
 		TextSize = 15,
@@ -63,7 +64,7 @@ local function showNext()
 		Name = "Solicitud",
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, 120),
-		Size = UDim2.fromOffset(380, 130),
+		Size = UDim2.fromOffset(380, if Device.isTouch() then 142 else 130),
 	})
 	Kit.label({
 		Position = UDim2.fromOffset(16, 12),

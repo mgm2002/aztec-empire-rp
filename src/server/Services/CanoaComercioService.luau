@@ -110,6 +110,16 @@ end
 local berthCache: { [string]: CFrame } = {}
 
 local function findBerthFor(dock: Dock): CFrame?
+	local fixed = Ferry.Berths[dock.name]
+	if fixed then
+		local look = flat(fixed.Look)
+		local surface = BoatDrive.WaterY(fixed.Position.X, fixed.Position.Z, Canoes.WaterY)
+		if surface then
+			local at = Vector3.new(fixed.Position.X, surface, fixed.Position.Z)
+			return CFrame.lookAt(at, at + look)
+		end
+		warn(`[CanoaComercio] El lugar fijo del muelle {dock.name} no tiene agua; busco otro`)
+	end
 	for _, marker in Tagged.Get(Ferry.BerthTag) do
 		if marker:IsA("BasePart") and marker:GetAttribute("Muelle") == dock.name then
 			local look = flat(marker.CFrame.LookVector)
@@ -189,7 +199,7 @@ local function spawnPilot(built: CanoeModels.Built): Model?
 	marker.Anchored = true
 	marker.CFrame = built.root.CFrame * CFrame.new(Ferry.PilotPos + Vector3.new(0, 0.1, 0))
 	marker.Parent = Workspace
-	local npc = DressedNpc.Spawn(marker, "Barquero_Canoa", "Cargador", built.model, Strings.Get("BARQ_TITLE"))
+	local npc = DressedNpc.Spawn(marker, "Barquero_Canoa", "Cargador", built.model, Strings.Ref("BARQ_TITLE"))
 	marker:Destroy()
 	if not npc then
 		return nil
@@ -241,7 +251,7 @@ local function unload(current: State, name: string)
 				if char and dock then
 					char:PivotTo(dock.arrival)
 				end
-				notify(player, "BARQ_ARRIVED", { dock = Strings.Get("BARQ_DOCK_" .. string.upper(name)) })
+				notify(player, "BARQ_ARRIVED", { dock = Strings.Ref("BARQ_DOCK_" .. string.upper(name)) })
 			end)
 		end
 	end
@@ -423,7 +433,7 @@ local function depart(current: State)
 	current.passengers = seated
 	local to = otherDock(from)
 	for _, player in seated do
-		notify(player, "BARQ_FERRY_SAILING", { dock = Strings.Get("BARQ_DOCK_" .. string.upper(to)) })
+		notify(player, "BARQ_FERRY_SAILING", { dock = Strings.Ref("BARQ_DOCK_" .. string.upper(to)) })
 	end
 	task.spawn(sail, current, from, to)
 end

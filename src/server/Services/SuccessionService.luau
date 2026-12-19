@@ -74,6 +74,9 @@ local function canRule(player: Player, except: Player?, allowResigned: boolean?)
 	if player:GetAttribute("DevRole") == true then -- /rol en Studio
 		return false
 	end
+	if player:GetAttribute("Onboarding") == true then -- todavía crea su personaje
+		return false
+	end
 	return RoleSpawnService.RoleOf(player).Id ~= "Criminal"
 end
 
@@ -153,6 +156,12 @@ local function dethrone(player: Player, noticeKey: string?)
 end
 
 -- El Emperador no puede ser acusado ni arrestado.
+-- Si el trono está vacío, sube el mejor candidato (lo llama OnboardingService
+-- cuando alguien termina de crear su personaje).
+function SuccessionService.Refill()
+	fillThrone(nil)
+end
+
 function SuccessionService.HasImpunity(player: Player): boolean
 	return RoleSpawnService.RoleOf(player).Id == "Emperor"
 end

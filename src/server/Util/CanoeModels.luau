@@ -255,7 +255,12 @@ function CanoeModels.Build(kind: string, cframe: CFrame, parent: Instance): Buil
 				item.CanCollide = true
 				item.Massless = false
 				if item:IsA("MeshPart") then
-					item.CollisionFidelity = Enum.CollisionFidelity.Box
+					-- Roblox no deja escribir CollisionFidelity mientras corre el juego
+					-- (PluginOrOpenCloud): sin pcall la canoa no se creaba (17-dic).
+					-- Ponerlo "Box" a mano en la plantilla de ServerStorage.Canoas.
+					pcall(function()
+						item.CollisionFidelity = Enum.CollisionFidelity.Box
+					end)
 				end
 			else
 				item.CanCollide = false

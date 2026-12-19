@@ -28,9 +28,11 @@ local NpcTrip = require(Shared.NpcTrip)
 local Tags = require(Shared.Tags)
 local Net = require(script.Parent.Parent.Util.Net)
 local OutfitService = require(script.Parent.OutfitService)
+local MarketNpcService = require(script.Parent.MarketNpcService)
 
 local Npcs = Config.Npcs
 local NET = Npcs.Network
+local ECON = Npcs.Economy
 
 local NpcService = {}
 NpcService.Priority = 150 -- después de los servicios del mapa (FeatureWorldService quita casas primero)
@@ -69,6 +71,12 @@ local graneroNode: number? = nil
 local recintoNodes: { number } = {}
 local idolNodes: { number } = {}
 local causeways: { { nodes: { number }, entry: number } } = {}
+-- Mostradores del mercado (MarketNpcService): id -> puntos donde se paran los clientes.
+local stallNodes: { [string]: { number } } = {}
+local stallIds: { string } = {}
+local stallFails: { string } = {} -- mostradores sin camino (para /npc)
+-- Compras y ventas que ya están programadas para cuando el NPC llegue al mostrador.
+local pendingEvents: { { at: number, stall: string, act: string } } = {}
 
 local stats = { straight = 0, path = 0, failed = 0, building = true, started = os.clock() }
 local prefilled: { [string]: boolean } = {}
@@ -682,6 +690,108 @@ local function buildIsland()
 	end
 end
 
+-- Dónde se paran los clientes frente a un mostrador: del lado de la plaza y
+-- sobre piso firme (a la altura del piso del mercado). Primero los que ven el
+-- mostrador sin pared en medio; si no hay, cualquiera que se pueda pisar.
+local function standSpots(part: BasePart, center: Vector3): ({ Vector3 }, number)
+	local base = part.Position
+	local found: { { pos: Vector3, score: number, clear: boolean } } = {}
+	for _, radius in ECON.SpotRadii do
+		for k = 0, 11 do
+			local angle = k * math.pi / 6
+			local p = base + Vector3.new(math.cos(angle), 0, math.sin(angle)) * radius
+			-- El rayo sale apenas arriba del piso de la plaza: así no pega en los
+			-- toldos y techos de los puestos y sí encuentra el piso de abajo.
+			local hit = ground(p.X, p.Z, center.Y + 2.5, 8)
+			if hit and hit.Position.Y >= NET.WaterLevel and math.abs(hit.Position.Y - center.Y) <= 3 then
+				local eye = hit.Position + Vector3.new(0, 2.5, 0)
+				local target = Vector3.new(base.X, eye.Y, base.Z)
+				local clear = Workspace:Raycast(eye, (target - eye) * 0.85, rayParams) == nil
+				table.insert(found, { pos = hit.Position, score = -flatDistance(hit.Position, center) - radius, clear = clear })
+			end
+		end
+	end
+	table.sort(found, function(a, b)
+		if a.clear ~= b.clear then
+			return a.clear
+		end
+		return a.score > b.score
+	end)
+	local out: { Vector3 } = {}
+	for _, item in found do
+		if #out >= ECON.SpotsPerStall * 20 then
+			break
+		end
+		local apart = true
+		for _, other in out do
+			if flatDistance(other, item.pos) < ECON.SpotMinApart then
+				apart = false
+				break
+			end
+		end
+		if apart then
+			table.insert(out, item.pos)
+		end
+	end
+	return out, #found
+end
+
+-- Un punto de parada frente a cada mostrador del mercado, unido a los puntos
+-- del mercado más cercanos (hasta 2 uniones buenas). Los compradores van a
+-- estos puntos y, al llegar, MarketNpcService hace la compra o la venta.
+local function buildStalls()
+	if not ECON.Enabled or #marketNodes == 0 then
+		return
+	end
+	local sum = Vector3.zero
+	for _, id in marketNodes do
+		sum += nodes[id].pos
+	end
+	local center = sum / #marketNodes
+	for _, stall in MarketNpcService.Stalls() do
+		local made: { number } = {}
+		local spots, candidates = standSpots(stall.part, center)
+		-- Se prueban varios sitios y varios vecinos: un sitio entre mesas puede no
+		-- tener camino, otro de al lado sí.
+		for _, pos in spots do
+			if #made >= ECON.SpotsPerStall then
+				break
+			end
+			local near: { Near } = {}
+			for _, other in marketNodes do
+				table.insert(near, { id = other, d = flatDistance(pos, nodes[other].pos) })
+			end
+			table.sort(near, function(a: Near, b: Near)
+				return a.d < b.d
+			end)
+			local id = addNode(pos, "puesto", "mercado", stall.part.Position)
+			local linkedCount = 0
+			for i = 1, math.min(12, #near) do
+				if linkedCount >= 2 then
+					break
+				end
+				if link(id, near[i].id, "isla", ECON.LinkStuds) then
+					linkedCount += 1
+				end
+			end
+			if linkedCount > 0 then
+				table.insert(made, id)
+			end
+		end
+		if #made > 0 then
+			stallNodes[stall.id] = made
+			table.insert(stallIds, stall.id)
+		else
+			local at = stall.part.Position
+			table.insert(stallFails, `{stall.id}@{math.floor(at.X)},{math.floor(at.Y)},{math.floor(at.Z)} {stall.part.Name} c{candidates} e{#spots}`)
+			warn(
+				`[NPC] Mostrador {stall.id} ({stall.part:GetFullName()} en {math.floor(at.X)}, {math.floor(at.Y)}, {math.floor(at.Z)}): {candidates} sitios de piso, {#spots} elegidos, ninguno con camino; los NPC no lo visitan`
+			)
+		end
+	end
+	print(`[NPC] {#stallIds} mostradores del mercado con clientes`)
+end
+
 local function buildChinampas()
 	local plotTag = Config.Agriculture.Plot.Tag
 	local plotsByGroup: { [string]: { BasePart } } = {}
@@ -840,10 +950,11 @@ type Plan = {
 	duration: number,
 	speed: number,
 	at: number, -- nodo donde va
+	events: { { at: number, stall: string, act: string } }, -- compras y ventas (segundos desde que sale)
 }
 
 local function newPlan(start: number, speed: number): Plan
-	return { phases = {}, duration = 0, speed = speed, at = start }
+	return { phases = {}, duration = 0, speed = speed, at = start, events = {} }
 end
 
 local function walkTo(plan: Plan, target: number): boolean
@@ -864,6 +975,47 @@ local function stay(plan: Plan, range: { number }, face: Vector3?)
 	local node = nodes[plan.at]
 	table.insert(plan.phases, { d = seconds, x = node.pos, f = face or node.face })
 	plan.duration += seconds
+end
+
+-- Va a un mostrador (un punto de parada al azar) y deja programada la compra
+-- ("buy") o la entrega ("deliver") para cuando llegue. false si no hay camino.
+local function visitStall(plan: Plan, id: string, act: string): boolean
+	local spots = stallNodes[id]
+	if not spots then
+		return false
+	end
+	local spot = spots[rng:NextInteger(1, #spots)]
+	if spot ~= plan.at and not walkTo(plan, spot) then
+		return false
+	end
+	table.insert(plan.events, { at = plan.duration + 1, stall = id, act = act })
+	return true
+end
+
+-- Mostrador al azar según su peso (los puestos de comida vacíos pesan poco).
+-- Los minerales solo los compran los comerciantes, no los campesinos.
+local function pickStall(allowMinerals: boolean): string?
+	local weights: { { id: string, w: number } } = {}
+	local total = 0
+	for _, id in stallIds do
+		-- Minerales y joyas solo las compran los comerciantes.
+		if allowMinerals or (string.sub(id, 1, 8) ~= "Minerales" and id ~= "Joyeria") then
+			local w = MarketNpcService.Weight(id)
+			table.insert(weights, { id = id, w = w })
+			total += w
+		end
+	end
+	if total <= 0 then
+		return nil
+	end
+	local roll = rng:NextNumber() * total
+	for _, item in weights do
+		roll -= item.w
+		if roll <= 0 then
+			return item.id
+		end
+	end
+	return weights[#weights].id
 end
 
 local function playerSpots(): { Vector3 }
@@ -965,11 +1117,19 @@ local function planComerciante(spots: { Vector3 }): Built?
 	local plan = newPlan(start, speedFor(kind))
 	local visits = rng:NextInteger(Npcs.Visits.Comerciante[1], Npcs.Visits.Comerciante[2])
 	local stops = 0
-	for _, id in shuffle(marketNodes) do
-		if stops >= visits then
-			break
+	local attempts = 0
+	while stops < visits and attempts < visits * 3 do
+		attempts += 1
+		local went = false
+		if #stallIds > 0 and rng:NextNumber() < ECON.ShopShare then
+			-- A un mostrador de verdad: al llegar compra (MarketNpcService).
+			local stall = pickStall(kind == "Comerciante")
+			went = stall ~= nil and visitStall(plan, stall, "buy")
+		else
+			local id = marketNodes[rng:NextInteger(1, #marketNodes)]
+			went = id ~= plan.at and walkTo(plan, id)
 		end
-		if id ~= plan.at and walkTo(plan, id) then
+		if went then
 			stay(plan, Npcs.Stops.Shop)
 			stops += 1
 		end
@@ -997,12 +1157,34 @@ local function planCargador(spots: { Vector3 }): Built?
 	local entry = causeway.entry
 	local comp = nodes[entry].comp
 	local dest: number? = nil
-	if graneroNode and nodes[graneroNode].comp == comp and rng:NextNumber() < 0.6 then
+	-- Descarga de verdad en el Granero (costales) o en la Pescadería (pescado):
+	-- si el viaje cae en uno de esos mostradores, a veces suma existencias.
+	local deliverAt: string? = nil
+	local function stallSpot(id: string): number?
+		local list = stallNodes[id]
+		local spot = if list then list[rng:NextInteger(1, #list)] else nil
+		return if spot and nodes[spot].comp == comp then spot else nil
+	end
+	local roll = rng:NextNumber()
+	local graneroSpot = if roll < 0.6 then stallSpot("Granero") else nil
+	local fishSpot = if roll >= 0.6 and roll < 0.85 then stallSpot("Pescaderia") else nil
+	if graneroSpot then
+		deliverAt = "Granero"
+		dest = graneroSpot
+	elseif fishSpot then
+		deliverAt = "Pescaderia"
+		dest = fishSpot
+	elseif graneroNode and nodes[graneroNode].comp == comp and roll < 0.6 then
 		dest = graneroNode
 	else
 		dest = pickHidden(marketNodes, {}, comp) or entry
 	end
 	assert(dest)
+	local function maybeDeliver(plan: Plan)
+		if deliverAt and rng:NextNumber() < ECON.DeliverChance then
+			table.insert(plan.events, { at = plan.duration + 1, stall = deliverAt, act = "deliver" })
+		end
+	end
 	-- Mitad entra (aparece en la calzada y se queda en el mercado), mitad sale.
 	local inbound = rng:NextNumber() < 0.5
 	local outer = table.move(causeway.nodes, 1, #causeway.nodes - 1, 1, {})
@@ -1013,9 +1195,11 @@ local function planCargador(spots: { Vector3 }): Built?
 		if not walkTo(plan, dest) then
 			return nil
 		end
+		maybeDeliver(plan)
 		stay(plan, Npcs.Stops.Unload)
 	else
 		plan = newPlan(dest, speedFor("Cargador"))
+		maybeDeliver(plan)
 		stay(plan, Npcs.Stops.Unload)
 		if not walkTo(plan, far) then
 			return nil
@@ -1114,6 +1298,12 @@ local function startTrip(kind: string, built: Built, now: number, prefill: boole
 		p = plan.phases,
 	}
 	active[nextTripId] = { kind = kind, ends = t0 + plan.duration, group = built.group, wire = wire }
+	for _, event in plan.events do
+		local at = t0 + event.at
+		if at > now then -- los viajes que ya van a medias no repiten lo que ya pasó
+			table.insert(pendingEvents, { at = at, stall = event.stall, act = event.act })
+		end
+	end
 	if built.group then
 		houseUse[built.group] = (houseUse[built.group] or 0) + 1
 	end
@@ -1141,9 +1331,27 @@ local function countOf(kind: string): number
 	return n
 end
 
+-- Hace las compras y ventas cuyo NPC ya llegó al mostrador.
+local function runEvents(now: number)
+	local i = 1
+	while i <= #pendingEvents do
+		local event = pendingEvents[i]
+		if event.at <= now then
+			table.remove(pendingEvents, i)
+			local ok, err = pcall(MarketNpcService.Trade, event.stall, event.act)
+			if not ok then
+				warn("[NPC] Error en una compra de NPC:", err)
+			end
+		else
+			i += 1
+		end
+	end
+end
+
 local function tick()
 	local now = Workspace:GetServerTimeNow()
 	sweep(now)
+	runEvents(now)
 	local spots = playerSpots()
 	local budget = Npcs.SpawnPerSecond
 	for kind in Npcs.Population :: { [string]: number } do
@@ -1402,6 +1610,15 @@ local function printStatus(): string
 	for kind in Npcs.Population :: { [string]: number } do
 		table.insert(lines, `[NPC]   {kind}: {countOf(kind)} de {targetFor(kind)} (moldes {#(moldNames[kind] or {})})`)
 	end
+	local names = {}
+	for _, id in stallIds do
+		table.insert(names, `{id}={#stallNodes[id]}`)
+	end
+	table.insert(lines, `[NPC] Mostradores v3 {#stallIds}: {table.concat(names, " ")}`)
+	for _, fail in stallFails do
+		table.insert(lines, `[NPC] SIN CAMINO {fail}`)
+	end
+	table.insert(lines, `[NPC] {MarketNpcService.Stats()}; {#pendingEvents} programadas`)
 	local text = table.concat(lines, "\n")
 	print(text)
 	return text
@@ -1523,6 +1740,7 @@ function NpcService.Start()
 	local steps: { { name: string, build: () -> () } } = {
 		{ name = "calzadas", build = buildCauseways },
 		{ name = "isla", build = buildIsland },
+		{ name = "mostradores", build = buildStalls },
 		{ name = "chinampas", build = buildChinampas },
 	}
 	for _, step in steps do

@@ -117,7 +117,7 @@ local function start(player: Player)
 	end
 	startedAt[player] = now()
 	player:SetAttribute("Protestando", true)
-	Sign.Set(player, SIGN, Strings.Get("PROTEST_SIGN"), SIGN_COLOR, 4.6)
+	Sign.Set(player, SIGN, "PROTEST_SIGN", SIGN_COLOR, 4.6)
 	ApprovalService.SetProtesting(player, true)
 	notify(player, if legal then "PROTEST_STARTED" else "PROTEST_STARTED_ILLEGAL")
 	if not legal then

@@ -2,7 +2,7 @@
 -- WarriorService: alistarse como Guerrero (Max, 13-dic).
 --
 -- Un Ciudadano de Config.Economy.WarriorMinAge años o más paga
--- Config.Economy.Warrior (200 cacao, con la inflación) y pasa al rol
+-- Config.Economy.Warrior (250 cacao, con la inflación) y pasa al rol
 -- Warrior, si hay lugar en el cupo (Config.Roles: Quota). El pago va al
 -- Emperador si hay uno; si no, se pierde.
 --
@@ -38,8 +38,9 @@ local function notify(player: Player, key: string, args: { [string]: any }?)
 	Net.Fire(player, "Notify", key, args)
 end
 
+-- Fijo (Max, 19-dic): la inflación no cambia el precio de los roles.
 function WarriorService.Price(): number
-	return EconomyService.Price(Config.Economy.Warrior)
+	return Config.Economy.Warrior
 end
 
 -- Cuántos Guerreros hay ahorita.
@@ -98,7 +99,7 @@ function WarriorService.Enlist(player: Player): boolean
 end
 
 local function refreshText(prompt: ProximityPrompt)
-	prompt.ObjectText = Strings.Get("WARRIOR_OBJECT", { price = WarriorService.Price() })
+	Strings.Bind(prompt, "ObjectText", "WARRIOR_OBJECT", { price = WarriorService.Price() })
 end
 
 local function setupSign(instance: Instance)
@@ -108,7 +109,7 @@ local function setupSign(instance: Instance)
 	local sign = instance :: BasePart
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = PROMPT_NAME
-	prompt.ActionText = Strings.Get("WARRIOR_ACTION")
+	Strings.Bind(prompt, "ActionText", "WARRIOR_ACTION")
 	prompt.HoldDuration = 1
 	prompt.MaxActivationDistance = 12
 	prompt.RequiresLineOfSight = false

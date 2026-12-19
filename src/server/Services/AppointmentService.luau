@@ -41,9 +41,9 @@ local function notify(player: Player, key: string, args: { [string]: any }?)
 	Net.Fire(player, "Notify", key, args)
 end
 
-local function roleName(roleId: string): string
+local function roleName(roleId: string): any
 	local role = Config.Roles.ById[roleId]
-	return if role then Strings.Get(role.Name) else roleId
+	return if role then Strings.Ref(role.Name) else roleId
 end
 
 function AppointmentService.Count(roleId: string): number

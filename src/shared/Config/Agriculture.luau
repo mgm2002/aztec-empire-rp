@@ -132,6 +132,21 @@ local Items: { Item } = {
 	{ Id = "Turquesa", Name = "MINERAL_TURQUESA", Short = "MINERAL_TURQUESA", Model = "Mineral_Turquesa", Stack = 50, Kind = "Mineral" },
 	{ Id = "Oro", Name = "MINERAL_ORO", Short = "MINERAL_ORO", Model = "Mineral_Oro", Stack = 50, Kind = "Mineral" },
 	{ Id = "Jade", Name = "MINERAL_JADE", Short = "MINERAL_JADE", Model = "Mineral_Jade", Stack = 50, Kind = "Mineral" },
+
+	-- Joyas del taller de joyería (Maxi, 17-dic; Config.Jewelry). Un MeshPart
+	-- por joya en ServerStorage.Agricultura.Objetos.
+	{ Id = "Joya_Cobre", Name = "JEWEL_COBRE", Short = "JEWEL_COBRE_SHORT", Model = "Joya_Cobre", Stack = 10, Kind = "Jewel" },
+	{ Id = "Joya_Obsidiana", Name = "JEWEL_OBSIDIANA", Short = "JEWEL_OBSIDIANA_SHORT", Model = "Joya_Obsidiana", Stack = 10, Kind = "Jewel" },
+	{ Id = "Joya_Jade", Name = "JEWEL_JADE", Short = "JEWEL_JADE_SHORT", Model = "Joya_Jade", Stack = 10, Kind = "Jewel" },
+	{ Id = "Joya_Turquesa", Name = "JEWEL_TURQUESA", Short = "JEWEL_TURQUESA_SHORT", Model = "Joya_Turquesa", Stack = 10, Kind = "Jewel" },
+	{ Id = "Joya_Oro", Name = "JEWEL_ORO", Short = "JEWEL_ORO_SHORT", Model = "Joya_Oro", Stack = 10, Kind = "Jewel" },
+	-- Carne y plumas del Corral (Maxi, 17-dic; Config.Livestock). La carne se vende en el
+	-- Corral; las plumas (guajolote y pato) son materia prima de la Plumería.
+	{ Id = "Carne_Guajolote", Name = "ITEM_MEAT_GUAJOLOTE", Short = "ITEM_MEAT_GUAJOLOTE", Model = "Carne_Guajolote", Stack = 10, Kind = "Meat" },
+	{ Id = "Carne_Pato", Name = "ITEM_MEAT_PATO", Short = "ITEM_MEAT_PATO", Model = "Carne_Pato", Stack = 10, Kind = "Meat" },
+	{ Id = "Carne_Conejo", Name = "ITEM_MEAT_CONEJO", Short = "ITEM_MEAT_CONEJO", Model = "Carne_Conejo", Stack = 10, Kind = "Meat" },
+	{ Id = "Carne_Codorniz", Name = "ITEM_MEAT_CODORNIZ", Short = "ITEM_MEAT_CODORNIZ", Model = "Carne_Codorniz", Stack = 10, Kind = "Meat" },
+	{ Id = "Plumas", Name = "ITEM_PLUMAS", Short = "ITEM_PLUMAS", Model = "Plumas", Stack = 50, Kind = "Material" },
 }
 
 export type Recipe = {
@@ -170,12 +185,35 @@ local CropsById: { [string]: Crop } = {}
 for _, crop in Crops do
 	CropsById[crop.Id] = crop
 end
+-- Objetos de la Herbolaria (Config.Herbolaria: semillas, costales y remedios) y del
+-- Puesto de Códices (Config.Codices) (Maxi, 17-dic): se suman a Items.
+for _, extra in { require(script.Parent.Herbolaria).Items, require(script.Parent.Codices).Items } do
+	for _, item in extra do
+		table.insert(Items, item :: any)
+	end
+end
+
+-- Escombro, barro, hilo, copal, piezas de cerámica y tela y adornos de pluma
+-- (Maxi, 17-dic; Config.Crafts). Las plumas las define el hilo del Corral.
+for _, def in require(script.Parent.Crafts).Items do
+	local key = "ITEM_" .. string.upper(def.Id)
+	table.insert(Items, { Id = def.Id, Name = key, Short = key .. "_SHORT", Model = def.Id, Stack = def.Stack, Kind = def.Kind })
+end
+
 local ItemsById: { [string]: Item } = {}
 for _, item in Items do
 	ItemsById[item.Id] = item
 end
 
+-- Lo que se puede sembrar: los cultivos del Granero y las hierbas de la Herbolaria.
+-- (El Granero y el Capataz solo ven Crops / CropsById, nunca las hierbas.)
+local PlantsById: { [string]: any } = table.clone(CropsById)
+for _, herb in require(script.Parent.Herbolaria).Herbs do
+	PlantsById[herb.Id] = herb
+end
+
 local Agriculture = {
+	PlantsById = PlantsById,
 	Crops = Crops,
 	CropsById = CropsById,
 	Items = Items,
@@ -244,7 +282,8 @@ local Agriculture = {
 		MaxStock = 40, -- platillos en total
 		ForbiddenRoles = { Criminal = true, Peasant = true },
 		-- Precio de cada platillo a índice 1.
-		Prices = { Tamal = 7, Atole = 6, Agua_Tuna = 5, Agua_Chia = 5, Caldo_Pescado = 8, Acociles_Asados = 5, Calabaza_Guisada = 6, Taco_Frijol = 5, Elote_Asado = 6 },
+		-- Max 17-dic: comida ~x1.3 por el tributo en cada venta (antes: Tamal 7, Atole 6, Agua_Tuna 5, Agua_Chia 5, Caldo 8, Acociles 5, Guisado 6, Taco 5, Elote 6).
+		Prices = { Tamal = 9, Atole = 8, Agua_Tuna = 7, Agua_Chia = 7, Caldo_Pescado = 10, Acociles_Asados = 7, Calabaza_Guisada = 8, Taco_Frijol = 7, Elote_Asado = 8 },
 		-- Max (14-dic): 6 puestos, uno por comida. El modelo lleva el atributo
 		-- Tipo (si no, se usa el orden: Puesto 1 = el primero de esta lista).
 		-- Soon = cerrado con "Próximamente" hasta que salga lo que le falta.

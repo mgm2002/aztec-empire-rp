@@ -10,6 +10,7 @@
 local Assets = require(script.Parent.Assets)
 local BaseTheme = require(script.Parent.Theme)
 local Kit = require(script.Parent.Kit)
+local Device = require(script.Parent.Device)
 
 local make = Kit.make
 
@@ -146,6 +147,19 @@ function Codex.header(panel: Frame, inset: number, titleText: string, onClose: (
 	})
 	closeButton.Activated:Connect(onClose)
 	closeButton.Parent = panel
+	-- Zona de toque invisible, más grande que la X: con el dedo no se atina a
+	-- 34 px en un celular. Device.sizeCloseHit la agranda según la escala.
+	local closeHit = make("TextButton", {
+		Name = "CerrarToque",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundTransparency = 1,
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(Device.CLOSE_SIZE, Device.CLOSE_SIZE),
+		Text = "",
+		ZIndex = 5,
+		Parent = closeButton,
+	})
+	closeHit.Activated:Connect(onClose)
 
 	-- Greca escalonada roja (assets/casas/Greca.png, se repite); sin imagen, franja roja.
 	local hasGreca = has(Assets.Greca)

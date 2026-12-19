@@ -66,8 +66,8 @@ local IMMUNITY = "LAW_GROUP_IMMUNITY"
 local List: { Law } = {
 	-- Tributo: ¿quién paga el tributo sobre sus ventas?
 	{ Id = "TributeCitizens", Key = "LAW_TRIBUTE_CITIZENS", Group = TRIBUTE, Default = true, Live = true },
-	{ Id = "TributePeasants", Key = "LAW_TRIBUTE_PEASANTS", Group = TRIBUTE, Default = false, Live = true },
-	{ Id = "TributePriests", Key = "LAW_TRIBUTE_PRIESTS", Group = TRIBUTE, Default = false, Live = true },
+	{ Id = "TributePeasants", Key = "LAW_TRIBUTE_PEASANTS", Group = TRIBUTE, Default = true, Live = true },
+	{ Id = "TributePriests", Key = "LAW_TRIBUTE_PRIESTS", Group = TRIBUTE, Default = true, Live = true },
 	{ Id = "TributeWarriors", Key = "LAW_TRIBUTE_WARRIORS", Group = TRIBUTE, Default = true, Live = true },
 	{ Id = "TributeNobles", Key = "LAW_TRIBUTE_NOBLES", Group = TRIBUTE, Default = true, Live = true },
 

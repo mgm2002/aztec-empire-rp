@@ -147,7 +147,7 @@ local function build(): ScreenGui
 
 	-- Cultivos -----------------------------------------------------------
 	CodexMenu.section(body, nextOrder(), Strings.Get("GRANERO_CROPS"))
-	local header = CodexMenu.row(body, nextOrder(), 20)
+	local header = CodexMenu.headings(body, nextOrder(), 22)
 	for index, key in { "GRANERO_COL_CROP", "GRANERO_COL_TIME", "GRANERO_COL_SEED", "GRANERO_COL_SACK", "GRANERO_COL_HOUR", "GRANERO_COL_STOCK", "GRANERO_COL_BUY" } do
 		cell(header, index, Strings.Get(key), Theme.TextDim).TextSize = 12
 	end
@@ -156,8 +156,8 @@ local function build(): ScreenGui
 		local line = CodexMenu.row(body, nextOrder(), 30)
 		cell(line, 1, Strings.Get(crop.Name)).TextSize = 15
 		cell(line, 2, Strings.Get("GRANERO_SECONDS", { seconds = crop.GrowSeconds }))
-		local seedLabel = cell(line, 3, "")
-		local sackLabel = cell(line, 4, "")
+		local seedLabel = CodexMenu.priceLabel(cell(line, 3, ""))
+		local sackLabel = CodexMenu.priceLabel(cell(line, 4, "", Theme.Good))
 		local hourLabel = cell(line, 5, "", Theme.Good)
 		local stockLabel = cell(line, 6, "")
 		CodexMenu.button(line, Strings.Get("GRANERO_BUY_SEED", { count = 1 }), 0.76, 0.08, 24, function()
@@ -188,8 +188,8 @@ local function build(): ScreenGui
 			local total = (GameState.Get("GraneroCrudo" .. crop.Id) or 0) + stock / crop.Portions
 			local sacks = math.floor(total)
 			local full = total >= crop.CapSacks * Agriculture.Granero.WarnFraction
-			seedLabel.Text = Strings.Get("GRANERO_CACAO", { amount = seed })
-			sackLabel.Text = Strings.Get("GRANERO_CACAO", { amount = sack })
+			seedLabel.Text = CodexMenu.amount(seed)
+			sackLabel.Text = CodexMenu.amount(sack)
 			hourLabel.Text = Strings.Get("GRANERO_PER_HOUR", { amount = perHour })
 			stockLabel.Text = Strings.Get("GRANERO_STOCK", { sacks = sacks, cap = crop.CapSacks })
 			stockLabel.TextColor3 = if full then Theme.Bad else Codex.INK

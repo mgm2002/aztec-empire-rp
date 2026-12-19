@@ -27,7 +27,7 @@ local Agriculture = Config.Agriculture
 
 local HerramientasController = {}
 
-local WIDTH, HEIGHT = 560, 470
+local WIDTH, HEIGHT = 560, 560
 
 local player = Players.LocalPlayer
 local gui: ScreenGui? = nil
@@ -126,6 +126,45 @@ local function build(): ScreenGui
 		end
 	end
 
+	-- Canasta (Maxi, 17-dic): +5 casillas de inventario hasta que mueras.
+	do
+		local basket = Config.Economy.Basket
+		local card = CodexMenu.card(body, nextOrder(), 76)
+		Codex.label({
+			FontFace = Theme.FontTitle,
+			Position = UDim2.fromOffset(12, 6),
+			Size = UDim2.new(0.62, -12, 0, 24),
+			Text = Strings.Get("BASKET_NAME"),
+			TextColor3 = Codex.SEAL_RED,
+			TextSize = 18,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			ZIndex = 3,
+		}).Parent =
+			card
+		Codex.label({
+			Position = UDim2.fromOffset(12, 30),
+			Size = UDim2.new(0.62, -12, 0, 40),
+			Text = Strings.Get("BASKET_DESC", { extra = basket.Extra }),
+			TextColor3 = Theme.TextDim,
+			TextSize = 12,
+			TextWrapped = true,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextYAlignment = Enum.TextYAlignment.Top,
+			ZIndex = 3,
+		}).Parent =
+			card
+		local basketButton = CodexMenu.button(card, "", 0.64, 0.34, 40, function()
+			Remotes.Get("RequestAction"):FireServer("Herramientas", { op = "canasta" })
+		end)
+		table.insert(refreshers, function()
+			local have = Inventory.Slots(player, Agriculture.InventorySlots) > Agriculture.InventorySlots
+			basketButton.Text = if have
+				then Strings.Get("BASKET_HAVE_BUTTON")
+				else Strings.Get("BASKET_BUY", { price = price(basket.Price) })
+			CodexMenu.setOn(basketButton, not have)
+		end)
+	end
+
 	local note = CodexMenu.row(body, nextOrder(), 54)
 	Codex.label({
 		Position = UDim2.fromOffset(0, 6),
@@ -169,6 +208,7 @@ function HerramientasController.Start()
 	end)
 	GameState.Changed("PriceIndex"):Connect(refresh)
 	player:GetAttributeChangedSignal(Inventory.Attribute):Connect(refresh)
+	player:GetAttributeChangedSignal(Inventory.SlotsAttribute):Connect(refresh)
 
 	while true do
 		task.wait(0.5)

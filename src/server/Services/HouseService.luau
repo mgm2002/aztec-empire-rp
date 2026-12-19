@@ -231,21 +231,21 @@ end
 
 ---------------------------------------------------------------- letrero
 
-local function signText(house: Model): string
+local function signText(house: Model): Strings.Ref
 	local owner = HouseRules.Owner(house)
 	if owner then
 		local name = house:GetAttribute("OwnerName") or "?"
 		if (house:GetAttribute("EnRenta") or 0) > 0 then
-			return Strings.Get("HOUSE_SIGN_FOR_RENT", { name = name })
+			return Strings.Ref("HOUSE_SIGN_FOR_RENT", { name = name })
 		end
-		return Strings.Get("HOUSE_SIGN_OWNER", { name = name })
+		return Strings.Ref("HOUSE_SIGN_OWNER", { name = name })
 	end
 	if HouseRules.IsNobleResidence(house) then
-		return Strings.Get("HOUSE_SIGN_NOBLE")
+		return Strings.Ref("HOUSE_SIGN_NOBLE")
 	end
 	local letter = HouseRules.Letter(house) or "N"
 	local class = Houses.ClassOfLetter[letter]
-	return Strings.Get("HOUSE_SIGN_FREE", { class = Strings.Get(if class then class.Name else "HOUSE_CLASS_BAJA") })
+	return Strings.Ref("HOUSE_SIGN_FREE", { class = Strings.Ref(if class then class.Name else "HOUSE_CLASS_BAJA") })
 end
 
 local function updateSign(house: Model)
@@ -301,7 +301,7 @@ local function updateSign(house: Model)
 		end
 		local label = (gui :: Instance):FindFirstChild("Texto")
 		if label and label:IsA("TextLabel") then
-			label.Text = text
+			Strings.Bind(label, "Text", text.k, text.a, text.c)
 		end
 	end
 end

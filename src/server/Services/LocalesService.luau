@@ -80,7 +80,7 @@ local function writeSign(part: Instance)
 	label.TextScaled = true
 	local color = part:GetAttribute("Color")
 	label.TextColor3 = if typeof(color) == "Color3" then color else INK
-	label.Text = Strings.Get(key)
+	Strings.Bind(label, "Text", key)
 	label.Parent = gui
 	gui.Parent = part
 end
