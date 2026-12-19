@@ -83,15 +83,22 @@ local function hairFor(roleId: string, gender: Gender): number
 end
 
 -- Tono y rostro elegidos (índices de Outfits.SkinTones / Outfits.Faces; 0 = por defecto).
--- Head = cabeza dinámica del catálogo (cara seria) o nil = cabeza del cuerpo + Face.
-type Look = { Skin: Color3, Face: number, Head: number? }
+-- Head = cabeza dinámica del catálogo o nil = cabeza del cuerpo + Face.
+-- Desde marzo de 2026 Roblox convirtió TODAS las caras clásicas en cabezas
+-- dinámicas: la propiedad Face ya no las carga y salía siempre la cara :) por
+-- defecto (Max, 19-dic). Por eso la cara clásica elegida va en Head (Roblox la
+-- redirige a su cabeza dinámica); Classic guarda el Id para el respaldo por Face.
+type Look = { Skin: Color3, Face: number, Head: number?, Classic: number? }
 
 local function lookFrom(skinIndex: any, faceIndex: any): Look
 	local skin = if type(skinIndex) == "number" then Outfits.SkinTones[skinIndex] else nil
 	local face = if type(faceIndex) == "number" then Outfits.Faces[faceIndex] else nil
+	if face and face.Id then
+		return { Skin = skin or Outfits.SkinColor, Face = 0, Head = face.Id, Classic = face.Id }
+	end
 	return {
 		Skin = skin or Outfits.SkinColor,
-		Face = if face and face.Id then face.Id else Outfits.Face,
+		Face = Outfits.Face,
 		Head = if face then face.Head else nil,
 	}
 end
@@ -128,12 +135,40 @@ local function newDescription(gender: Gender, hairId: number, look: Look): Human
 end
 
 -- Cuerpo, piel y pelo (el pelo va en la descripción porque es del catálogo de Roblox).
+-- Solo en Studio: qué cabeza quedó puesta (para revisar las caras).
+local function debugHead(humanoid: Humanoid, look: Look, how: string)
+	local character = humanoid.Parent
+	local head = character and character:FindFirstChild("Head")
+	if not head then
+		return
+	end
+	local decal = head:FindFirstChild("face")
+	print(
+		`[Outfit] cara {how}: Head={look.Head or 0} Face={look.Face} -> {head.ClassName}`
+			.. ` FaceControls={head:FindFirstChildOfClass("FaceControls") ~= nil}`
+			.. ` decal={if decal and decal:IsA("Decal") then decal.Texture else "no"}`
+	)
+end
+
 local function applyBody(humanoid: Humanoid, gender: Gender, roleId: string, look: Look): boolean
+	local hairId = hairFor(roleId, gender)
+	local how = "cabeza"
 	local ok, err = pcall(function()
-		humanoid:ApplyDescriptionAsync(newDescription(gender, hairFor(roleId, gender), look))
+		humanoid:ApplyDescriptionAsync(newDescription(gender, hairId, look))
 	end)
+	if not ok and look.Classic then
+		-- Respaldo: la cara clásica por la propiedad Face, como antes.
+		warnOnce("faceHead", `La cara {look.Classic} no entró como cabeza ({err}); se usa Face`)
+		local fallback: Look = { Skin = look.Skin, Face = look.Classic }
+		how = "respaldo Face"
+		ok, err = pcall(function()
+			humanoid:ApplyDescriptionAsync(newDescription(gender, hairId, fallback))
+		end)
+	end
 	if not ok then
 		warnOnce("body", `No se pudo poner el cuerpo: {err}`)
+	elseif RunService:IsStudio() and Players:GetPlayerFromCharacter(humanoid.Parent) then
+		debugHead(humanoid, look, how)
 	end
 	return ok
 end

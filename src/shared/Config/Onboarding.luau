@@ -75,13 +75,14 @@ local Onboarding = {
 	-- Facing = hacia dónde mira el jugador al aparecer; Size = área (al azar
 	-- dentro de ella, ±3 studs) para que varios no aparezcan encimados.
 	SpawnPoints = {
-		-- Ciudadano (Max, 19-dic): en la galería del mercado al pie de la
-		-- escalinata que sube al piso superior (escalones x 826-866, z 799-814),
-		-- mirando hacia la plaza. Suelo Y 61.1.
+		-- Ciudadano (Max, 19-dic, con captura): ARRIBA, en la galería del piso
+		-- superior del mercado (piso rojo Y 72.6) a donde llega la escalinata,
+		-- entre las columnas x 840.4 / 850.8 (fila z 776.5) y el borde de la
+		-- escalinata (z ~799), mirando hacia la plaza (sur).
 		MarketSpawn = {
-			Position = Vector3.new(846, 61.1, 821),
+			Position = Vector3.new(845.6, 72.6, 789),
 			Facing = Vector3.new(0, 0, 1),
-			Size = Vector3.new(14, 1, 3),
+			Size = Vector3.new(6, 1, 4),
 		},
 	} :: { [string]: { Position: Vector3, Facing: Vector3, Size: Vector3 } },
 
