@@ -136,7 +136,13 @@ function EconomyService.PayWages()
 	local recipients: { Player } = {}
 	for _, player in Players:GetPlayers() do
 		local team = teamName(player)
-		if player ~= emperor and team ~= CRIMINAL_TEAM and DataService.IsLoaded(player) then
+		-- Quien todavía crea su personaje (OnboardingService) no cobra: aún no entra.
+		if
+			player ~= emperor
+			and team ~= CRIMINAL_TEAM
+			and player:GetAttribute("Onboarding") ~= true
+			and DataService.IsLoaded(player)
+		then
 			table.insert(recipients, player)
 		end
 	end

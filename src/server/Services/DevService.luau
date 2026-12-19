@@ -5,6 +5,7 @@
 -- Escribe en el chat mientras pruebas:
 --   /cacao 100    suma 100 cacao
 --   /cacao -30    gasta 30 cacao (falla si no alcanza)
+--   /cacao 300 Player2   se lo da a otro jugador (p. ej. uno que aún crea su personaje)
 --   /estado       imprime en la consola tu cacao y el estado del servidor
 --
 -- Para probar el HUD mientras no existan los servicios de vida, edad,
@@ -239,13 +240,22 @@ local function onChatted(player: Player, message: string)
 		return
 	end
 
-	local amountText = string.match(message, "^/cacao%s+(%-?%d+)$")
+	local amountText, targetName = string.match(message, "^/cacao%s+(%-?%d+)%s*(%S*)$")
 	if amountText then
 		local amount = tonumber(amountText) :: number
+		local target = player
+		if targetName and targetName ~= "" then
+			local found = Players:FindFirstChild(targetName)
+			if not (found and found:IsA("Player")) then
+				print(`[Dev] /cacao: no hay jugador "{targetName}"`)
+				return
+			end
+			target = found
+		end
 		local ok = if amount >= 0
-			then DataService.AddCacao(player, amount, "Prueba")
-			else DataService.SpendCacao(player, -amount, "Prueba")
-		print(`[Dev] /cacao {amount} para {player.Name}: {if ok then "ok" else "falló"}; total {DataService.GetCacao(player)}`)
+			then DataService.AddCacao(target, amount, "Prueba")
+			else DataService.SpendCacao(target, -amount, "Prueba")
+		print(`[Dev] /cacao {amount} para {target.Name}: {if ok then "ok" else "falló"}; total {DataService.GetCacao(target)}`)
 		return
 	end
 

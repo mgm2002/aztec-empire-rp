@@ -37,8 +37,9 @@ local function notify(player: Player, key: string, args: { [string]: any }?)
 	Net.Fire(player, "Notify", key, args)
 end
 
+-- Fijo (Max, 19-dic): la inflación no cambia el precio de los roles.
 function CitizenshipService.Price(): number
-	return EconomyService.Price(Config.Economy.Citizenship)
+	return Config.Economy.Citizenship
 end
 
 -- Compra la ciudadanía. También la puede llamar el menú de roles.

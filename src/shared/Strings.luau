@@ -65,6 +65,22 @@ do
 	end
 end
 
+-- Textos de la creación de personaje al entrar (Max, 19-dic; Config.Onboarding):
+-- archivo aparte, sumado aquí. Una clave de StringsEn/StringsEs gana.
+do
+	local onboarding: { en: { [string]: string }, es: { [string]: string } } = require(script.Parent.StringsOnboarding)
+	for key, text in onboarding.en do
+		if en[key] == nil then
+			en[key] = text
+		end
+	end
+	for key, text in onboarding.es do
+		if es[key] == nil then
+			es[key] = text
+		end
+	end
+end
+
 local CollectionService = game:GetService("CollectionService")
 local HttpService = game:GetService("HttpService")
 

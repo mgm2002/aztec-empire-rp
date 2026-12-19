@@ -5,7 +5,7 @@
 -- (y el cupo), qué hacen y cómo se consigue cada uno. Marca el tuyo.
 -- Desde aquí se compra lo que se compra:
 --   Ciudadanos: un Campesino paga la ciudadanía (Economy.Citizenship, 50).
---   Guerreros:  un Ciudadano de 16+ se aliste (Economy.Warrior, 200; PR 36).
+--   Guerreros:  un Ciudadano de 16+ se aliste (Economy.Warrior, 250; PR 36).
 -- Los Nobles y Sumos Sacerdotes los nombra el Emperador (ventana Gobierno);
 -- el Emperador sale solo (SuccessionService).
 --
@@ -53,7 +53,7 @@ local JOIN: { [string]: Join } = {
 	Warrior = {
 		Action = "Alistarse",
 		PriceKey = "Warrior",
-		Default = 200,
+		Default = 250,
 		From = { Citizen = true },
 		MinAgeKey = "WarriorMinAge",
 		MinAgeDefault = 16,
@@ -95,7 +95,8 @@ local function priceOf(join: Join): number
 	if typeof(base) ~= "number" then
 		base = join.Default
 	end
-	return math.ceil(base * (GameState.Get("PriceIndex") or 1))
+	-- Fijo (Max, 19-dic): la inflación no cambia el precio de los roles.
+	return math.floor(base)
 end
 
 local function minAgeOf(join: Join): number

@@ -57,7 +57,10 @@ local DataService = {
 local TEMPLATE = {
 	Cacao = Config.Economy.StartingCacao,
 	Bank = 0, -- cacao depositado en la Tesorería (se conserva siempre, como Cacao)
-	Wisdom = Config.Needs.Bars.Wisdom.Start, -- se conserva al salir (no al morir)
+	Wisdom = Config.Needs.Bars.Wisdom.Start,
+	-- Gender, CrownStyle, SkinTone, Face y Wisdom YA NO SE USAN (Max, 19-dic: solo el
+	-- cacao se guarda; cada entrada crea un personaje nuevo). Siguen aquí porque los
+	-- campos del perfil no se borran; nadie los lee ni los escribe.
 	Gender = 0, -- 0 = no ha elegido, 1 = hombre, 2 = mujer (Config.Outfits)
 	CrownStyle = 1, -- tocado del Emperador: 1 = diadema, 2 = penacho
 	SkinTone = 0, -- 0 = no ha elegido; 1..n = Config.Outfits.SkinTones
@@ -195,6 +198,10 @@ local function onPlayerAdded(player: Player)
 	profile:AddUserId(player.UserId) -- requisito de privacidad (GDPR)
 	profile:Reconcile() -- agrega campos nuevos del TEMPLATE a perfiles viejos
 	sanitize(player, profile.Data)
+	-- Max (19-dic): lo ÚNICO que se guarda para siempre es el cacao (y su depósito
+	-- en la Tesorería y las compras con Robux). Las materias del Calmécac ya no se
+	-- conservan entre sesiones: cada entrada empieza en 0, como un personaje nuevo.
+	profile.Data.Subjects = {}
 
 	profile.OnSessionEnd:Connect(function()
 		profiles[player] = nil

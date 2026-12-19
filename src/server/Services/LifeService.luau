@@ -90,9 +90,6 @@ local function publish(player: Player, state: LifeState, name: string)
 	if state.written[name] ~= value then
 		state.written[name] = value
 		player:SetAttribute(name, value)
-		if name == "Wisdom" then
-			DataService.SetSaved(player, "Wisdom", value)
-		end
 	end
 end
 
@@ -204,7 +201,7 @@ local function onPlayerAdded(player: Player)
 		return
 	end
 	local state: LifeState = {
-		values = { Wisdom = DataService.GetSaved(player, "Wisdom") or Needs.Bars.Wisdom.Start },
+		values = { Wisdom = Needs.Bars.Wisdom.Start }, -- nada se guarda salvo el cacao (Max, 19-dic)
 		written = {},
 		age = Needs.Age.Start,
 		deathAge = Needs.Age.DeathMax,
