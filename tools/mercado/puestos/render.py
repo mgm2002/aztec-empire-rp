@@ -3,6 +3,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy
 from mathutils import Vector
 from lib import *
+D = 16.0
 import puestos
 OUT = sys.argv[sys.argv.index('--') + 1] if '--' in sys.argv else '/home/claude/work/puestos'
 SOLO = os.environ.get('SOLO'); SAMPLES = int(os.environ.get('SAMPLES', 24)); VISTAS = os.environ.get('VISTAS', 'frente,tres,det').split(',')
@@ -18,6 +19,10 @@ for nombre, fn in puestos.todo():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sc = bpy.context.scene; col = sc.collection
     m = Malla(nombre); fn(m)
+    if os.environ.get('CORTE'):
+        import bmesh as _bm
+        dd_ = [f for f in m.bm.faces if min(v.co.z for v in f.verts) >= 13.5 and not (f.calc_center_median().y < -D - .1)]
+        _bm.ops.delete(m.bm, geom=dd_, context='FACES')
     me = bpy.data.meshes.new(nombre); m.bm.to_mesh(me); o = bpy.data.objects.new(nombre, me); col.objects.link(o); me.materials.append(mat_atlas())
     for p in me.polygons: p.use_smooth = False
     TEXTO = {'Codices': 'CODEX & PAPER', 'Plumeria': 'FEATHER WORKS', 'Joyeria': 'JEWELRY', 'Copal': 'COPAL & OFFERINGS'}
@@ -56,5 +61,11 @@ for nombre, fn in puestos.todo():
     if 'frente' in VISTAS: shot('frente', (0, -62, 12), (0, 0, 10), lens=34)
     if 'tres' in VISTAS: shot('tres', (-46, -50, 26), (0, 0, 9), lens=30)
     if 'det' in VISTAS: shot('det', (6, -24, 8), (0, 6, 5.5), lens=26)
+    if 'planta' in VISTAS: shot('planta', (0, -34, 27), (0, 3, 2), lens=30, res=(1100, 760))
+    if 'planta2' in VISTAS: shot('planta2', (-30, -22, 22), (2, 3, 2), lens=30, res=(1100, 760))
+    if 'planta3' in VISTAS: shot('planta3', (30, -22, 22), (-2, 3, 2), lens=30, res=(1100, 760))
+    if 'dentro' in VISTAS: shot('dentro', (0, -14.5, 7.2), (0, 6, 5.5), lens=22, res=(1000, 720))
+    if 'izq' in VISTAS: shot('izq', (-5, -13, 6.5), (-14, 6, 4.5), lens=24)
+    if 'der' in VISTAS: shot('der', (5, -13, 6.5), (14, 6, 4.5), lens=24)
     if 'atril' in VISTAS: shot('atril', (6, -30, 12), (11.6, -11.8, 8), lens=34)
     if 'atras' in VISTAS: shot('atras', (30, 52, 22), (0, 0, 8), lens=30)
