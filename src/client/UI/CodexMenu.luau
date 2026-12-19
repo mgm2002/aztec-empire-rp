@@ -15,7 +15,6 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local PlayerState = require(Shared.PlayerState)
@@ -23,6 +22,7 @@ local Strings = require(Shared.Strings)
 local Assets = require(script.Parent.Assets)
 local Codex = require(script.Parent.Codex)
 local Kit = require(script.Parent.Kit)
+local Device = require(script.Parent.Device)
 
 local make = Kit.make
 local Theme = Codex.Theme
@@ -50,7 +50,16 @@ end
 
 -- Ventana vacía de width x height (sin contar las plumas que sobresalen).
 -- Queda en PlayerGui y apagada; quien la usa pone Enabled.
-function CodexMenu.window(name: string, titleText: string, width: number, height: number, onClose: () -> ()): Window
+-- opts.Fixed = true para ventanas de juego con posiciones fijas (no se hacen
+-- más bajas en pantallas chicas; las listas con scroll sí).
+function CodexMenu.window(
+	name: string,
+	titleText: string,
+	width: number,
+	height: number,
+	onClose: () -> (),
+	opts: { Fixed: boolean? }?
+): Window
 	local screen = make("ScreenGui", {
 		Name = name,
 		DisplayOrder = 20,
@@ -87,11 +96,11 @@ function CodexMenu.window(name: string, titleText: string, width: number, height
 
 	local recenter = Kit.draggable(panel, handle, screen)
 	local function fit()
-		local camera = Workspace.CurrentCamera
-		local view = if camera then camera.ViewportSize else Vector2.new(1280, 720)
 		-- Las plumas sobresalen STONE_OUT por cada lado: también deben caber.
-		local out = if has(Assets.Window) then Kit.STONE_OUT * 2 else 0
-		scale.Scale = math.clamp(math.min(view.X * 0.95 / (width + out), view.Y * 0.92 / (height + out)), 0.4, 1.15)
+		local out = if has(Assets.Window) then Kit.STONE_OUT else 0
+		-- Los menús son listas con scroll: en pantallas bajas (celular) se hacen
+		-- menos altos en vez de encogerse hasta no leerse (UI/Device).
+		Device.fitWindow(screen, scale, width, height, out, not (opts and opts.Fixed), fit)
 	end
 
 	screen.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")

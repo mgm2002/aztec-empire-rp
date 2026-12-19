@@ -24,6 +24,7 @@ local Remotes = require(Shared.Remotes)
 local Strings = require(Shared.Strings)
 local Codex = require(script.Parent.Parent.UI.Codex)
 local Kit = require(script.Parent.Parent.UI.Kit)
+local Device = require(script.Parent.Parent.UI.Device)
 
 local Theme = Codex.Theme
 local label = Codex.label
@@ -237,10 +238,9 @@ local function fit()
 	if not scale then
 		return
 	end
-	local camera = Workspace.CurrentCamera
-	local view = if camera then camera.ViewportSize else Vector2.new(1280, 720)
-	local fullWidth, fullHeight = WIDTH + Kit.STONE_OUT * 2, HEIGHT + Kit.STONE_OUT * 2
-	scale.Scale = math.clamp(math.min(view.X * 0.95 / fullWidth, view.Y * 0.92 / fullHeight), 0.4, 1.15)
+	-- Las plumas sobresalen STONE_OUT por cada lado: también deben caber en
+	-- pantalla. Cuerpo = lista con scroll: en pantallas bajas se hace menos alta.
+	Device.fitWindow(gui, scale, WIDTH, HEIGHT, Kit.STONE_OUT, true, fit)
 end
 
 function JusticeController.Toggle()
