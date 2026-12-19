@@ -79,8 +79,9 @@ def codices(m):
         m.cil((x * 1.5, .1, zc), 2.8 if i == 1 else 2.15, .3, 14, 'rojo_osc', rot=(math.pi / 2, 0, 0))
         m.viga((x * 1.5, 0, 21.3), (x * 1.5, 0, zc - 1.5), .5, 'rojo_osc')
     # letrero colgado del alero
-    letrero(m, 'CODICES', 0, -D - .4, 11.0, 17.0, 3.2, 'amate', 'rojo_osc')
-    for x in (-7, 7): m.viga((x, -D - .4, 12.6), (x, -D - .4, 14.5), .22, 'cobre')
+    # letrero sobre el borde del alero (alto: no tapa la camara hacia el interior)
+    letrero(m, 'CODICES', 0, -D + -2.8, 17.0, 17.0, 3.2, 'amate', 'rojo_osc')
+    for x in (-7, 7): m.viga((x, -D - 2.8, 14.3), (x, -D - 2.8, 15.2), .3, 'cobre')
     # muro del fondo de carrizo con hojas de amate pintadas
     m.box((0, D - .3, ZF + 6.4), (2 * W - 2.2, .7, 12.8), 'carrizo', col=True)
     for i in range(7):
@@ -211,8 +212,8 @@ def plumeria(m):
     plumas_losa(V((ox, oy, A)), V((-ox, oy, A)), 19, V((cumb, 0, Z1)), V((-cumb, 0, Z1)), (1, 0, 0), rows)
     plumas_losa(V((-ox, oy, A)), V((-ox, -oy, A)), 17, V((-cumb, 0, Z1)), V((-cumb, 0, Z1)), (0, 1, 0), rows)
     plumas_losa(V((ox, -oy, A)), V((ox, oy, A)), 17, V((cumb, 0, Z1)), V((cumb, 0, Z1)), (0, 1, 0), rows)
-    letrero(m, 'PLUMERIA', 0, -D + .2, 9.6, 17.0, 3.2, 'mosaico_turq', 'oro')
-    for x in (-7, 7): m.viga((x, -D + .2, 11.2), (x, -D + .2, 12.6), .22, 'oro_osc')
+    letrero(m, 'PLUMERIA', 0, -D - 3.2, 17.0, 17.0, 3.2, 'mosaico_turq', 'oro')
+    for x in (-7, 7): m.viga((x, -D - 3.2, 14.3), (x, -D - 3.2, 15.2), .3, 'oro_osc')
     # faldón: flecos largos de plumas colgando
     for i in range(26):
         x = -W - 1.2 + i * (2 * W + 2.4) / 25
@@ -271,7 +272,9 @@ def joyeria(m):
         m.poly([(math.cos(a - .09) * 3.3, -4.45, 19.5 + math.sin(a - .09) * 3.3), (math.cos(a + .09) * 3.3, -4.45, 19.5 + math.sin(a + .09) * 3.3), (math.cos(a) * 4.7, -4.45, 19.5 + math.sin(a) * 4.7)], 'oro')
     for x in (-W - 1.5, W + 1.5): m.cil((x, -D - 2.0, 16.6), .7, 2.2, 8, 'piedra_bloque', r2=.5); m.esfera((x, -D - 2.0, 19.1), .7, 'jade', 6)
     # letrero de mosaico turquesa con marco de oro
-    letrero(m, 'JOYERIA', 0, -D - 2.65, 13.4, 16.0, 3.0, 'mosaico_turq', 'oro')
+    letrero(m, 'JOYERIA', 0, -D + .5, 18.7, 16.0, 3.0, 'mosaico_turq', 'oro')
+    m.box((0, -18.8, .1), (10, .34, .2), 'piedra_osc_bloque')  # lengueta del primer escalon (mantiene el limite de la malla)
+    for x in (-6.5, 6.5): m.viga((x, -D + .5, 16.5), (x, -D + .5, 17.4), .3, 'oro_osc')
     # muro trasero de piedra con 3 nichos de vitrina
     m.box((0, D - .4, ZF + 6.5), (2 * W - 3.6, .9, 13), 'piedra_bloque', col=True)
     for i, x in enumerate((-9.5, 0, 9.5)):
@@ -380,7 +383,8 @@ def copal(m):
         x = -15.5 + i * 3.9
         if abs(x) < 8.5: continue
         for k in range(5): flor(m, (x, -D - 3.1, 14.1 - k * .85), .48, ('flor_naranja', 'flor_amarilla')[(i + k) % 2])
-    letrero(m, 'COPAL', 0, -D - .6, 12.2, 15.0, 3.0, 'amate', 'naranja_osc')
+    letrero(m, 'COPAL', 0, -D - 3.0, 17.0, 15.0, 3.0, 'amate', 'naranja_osc')
+    for x in (-6, 6): m.viga((x, -D - 3.0, 14.3), (x, -D - 3.0, 15.4), .3, 'madera_osc')
     # arco de cempasúchil a la entrada (sobre los escalones)
     for sx in (-6.0, 6.0):
         m.viga((sx, -D - 2.5, 0), (sx, -D - 2.5, 7.6), .6, 'madera_osc')

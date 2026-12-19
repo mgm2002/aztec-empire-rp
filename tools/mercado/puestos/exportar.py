@@ -23,6 +23,6 @@ for nombre, fn in puestos.todo():
     tam = [round(max(v[i] for v in bb) - min(v[i] for v in bb), 2) for i in range(3)]
     o.select_set(True); bpy.context.view_layer.objects.active = o
     bpy.ops.export_scene.gltf(filepath=f'{OUT}/Puesto_{nombre}.glb', use_selection=True, export_format='GLB', export_apply=True, export_yup=True)
-    datos[nombre] = {'tris': tris, 'tam_studs': tam, 'puntos': {k: v for k, v in m.puntos.items()}, 'colisiones': m.col}
+    datos[nombre] = {'bbmin': [round(min(v[i] for v in bb),3) for i in range(3)], 'bbmax': [round(max(v[i] for v in bb),3) for i in range(3)], 'tris': tris, 'tam_studs': tam, 'puntos': {k: v for k, v in m.puntos.items()}, 'colisiones': m.col}
     print(nombre, 'tris', tris, 'tam', tam, 'colisiones', len(m.col))
 json.dump(datos, open(OUT + '/puestos_datos.json', 'w'), indent=1)
