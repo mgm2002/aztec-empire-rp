@@ -161,35 +161,86 @@ local function classicFaceTexture(faceId: number): string?
 	return if texture then texture else nil
 end
 
--- Cara clásica sobre la cabeza: quita la cara pintada de la cabeza dinámica
--- (queda del color de la piel) y pone la calcomanía "face" al frente.
-local function applyClassicFace(character: Model, faceId: number): boolean
+-- Cara clásica. La cabeza dinámica no muestra calcomanías bien (probado 19-dic:
+-- la cara pintada y sus gestos siguen encima). Se hace como RDH (DevForum): la
+-- cabeza dinámica queda invisible y encima va una cabeza clásica (pieza con
+-- malla Head, del color de la piel) soldada, con la cara como calcomanía.
+local CLASSIC_HEAD = "CabezaClasica"
+
+local function clearClassicHead(character: Model)
+	local head = character:FindFirstChild("Head")
+	local old = character:FindFirstChild(CLASSIC_HEAD)
+	if old then
+		old:Destroy()
+		if head and head:IsA("BasePart") then
+			head.Transparency = 0
+		end
+	end
+end
+
+local function applyClassicFace(character: Model, faceId: number, skin: Color3): boolean
 	local head = character:FindFirstChild("Head")
 	local texture = classicFaceTexture(faceId)
 	if not head or not head:IsA("BasePart") or not texture then
+		clearClassicHead(character)
 		return false
 	end
-	if head:IsA("MeshPart") then
-		head.TextureID = ""
-	end
-	for _, child in head:GetChildren() do
-		if child:IsA("SurfaceAppearance") then
-			child:Destroy()
+	local part = character:FindFirstChild(CLASSIC_HEAD)
+	if not (part and part:IsA("BasePart")) then
+		if part then
+			part:Destroy()
 		end
-	end
-	local decal = head:FindFirstChild("face")
-	if not (decal and decal:IsA("Decal")) then
-		if decal then
-			decal:Destroy()
-		end
-		decal = Instance.new("Decal")
+		local newPart = Instance.new("Part")
+		newPart.Name = CLASSIC_HEAD
+		newPart.CanCollide = false
+		newPart.CanQuery = false
+		newPart.CanTouch = false
+		newPart.Massless = true
+		newPart.CastShadow = true
+		newPart.TopSurface = Enum.SurfaceType.Smooth
+		newPart.BottomSurface = Enum.SurfaceType.Smooth
+		local mesh = Instance.new("SpecialMesh")
+		mesh.MeshType = Enum.MeshType.Head
+		mesh.Scale = Vector3.new(1.25, 1.25, 1.25)
+		mesh.Parent = newPart
+		local decal = Instance.new("Decal")
 		decal.Name = "face"
-		decal.Parent = head
+		decal.Face = Enum.NormalId.Front
+		decal.Parent = newPart
+		part = newPart
 	end
-	local faceDecal = decal :: Decal
-	faceDecal.Face = Enum.NormalId.Front
-	faceDecal.Texture = texture
-	faceDecal.ZIndex = 2
+	local classic = part :: BasePart
+	-- Tamaño de la cabeza clásica de R15 (alto de la cabeza dinámica).
+	local h = head.Size.Y
+	classic.Size = Vector3.new(h * 2 / 1.25, h / 1.25, h / 1.25)
+	classic.Color = skin
+	classic.CFrame = head.CFrame
+	local weld = classic:FindFirstChildOfClass("WeldConstraint")
+	if not weld then
+		weld = Instance.new("WeldConstraint")
+		weld.Parent = classic
+	end
+	weld.Part0 = head
+	weld.Part1 = classic
+	local decal = classic:FindFirstChild("face")
+	if decal and decal:IsA("Decal") then
+		decal.Texture = texture
+	end
+	classic.Parent = character
+	-- La cabeza dinámica (con su cara pintada y gestos) queda invisible.
+	head.Transparency = 1
+	local oldDecal = head:FindFirstChild("face")
+	if oldDecal and oldDecal:IsA("Decal") then
+		oldDecal:Destroy()
+	end
+	for _, child in character:GetChildren() do
+		if child:IsA("Accessory") then
+			local kind = child.AccessoryType
+			if kind == Enum.AccessoryType.Eyebrow or kind == Enum.AccessoryType.Eyelash then
+				child:Destroy()
+			end
+		end
+	end
 	return true
 end
 
@@ -200,9 +251,11 @@ local function debugHead(humanoid: Humanoid, look: Look, classicOk: boolean?)
 	if not head then
 		return
 	end
-	local decal = head:FindFirstChild("face")
+	local classic = character and character:FindFirstChild(CLASSIC_HEAD)
+	local decal = classic and classic:FindFirstChild("face")
 	print(
 		`[Outfit] cara: Head={look.Head or 0} Classic={look.Classic or 0} ok={classicOk} -> {head.ClassName}`
+			.. ` tamaño={head.Size} transp={(head :: BasePart).Transparency}`
 			.. ` decal={if decal and decal:IsA("Decal") then decal.Texture else "no"}`
 	)
 end
@@ -217,8 +270,12 @@ local function applyBody(humanoid: Humanoid, gender: Gender, roleId: string, loo
 	end
 	local character = humanoid.Parent
 	local classicOk: boolean? = nil
-	if look.Classic and character and character:IsA("Model") then
-		classicOk = applyClassicFace(character, look.Classic)
+	if character and character:IsA("Model") then
+		if look.Classic then
+			classicOk = applyClassicFace(character, look.Classic, look.Skin)
+		else
+			clearClassicHead(character)
+		end
 	end
 	if RunService:IsStudio() and Players:GetPlayerFromCharacter(character) then
 		debugHead(humanoid, look, classicOk)
