@@ -95,7 +95,9 @@ local function priceOf(join: Join): number
 	if typeof(base) ~= "number" then
 		base = join.Default
 	end
-	return math.ceil(base * (GameState.Get("PriceIndex") or 1))
+	-- Mismo redondeo que el servidor (EconomyService.Price).
+	local price = math.floor(base * (GameState.Get("PriceIndex") or 1) + 0.5)
+	return if base > 0 then math.max(1, price) else price
 end
 
 local function minAgeOf(join: Join): number

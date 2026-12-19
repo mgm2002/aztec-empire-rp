@@ -16,9 +16,11 @@
 -- Funciona con ratón, toque y control. En celular vertical el panel baja a la
 -- parte de abajo y el personaje queda arriba.
 
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -314,8 +316,9 @@ function Onboarding._fit(self: Onboarding)
 	else
 		panel.Size = UDim2.fromOffset(400, 580)
 		panel.AnchorPoint = Vector2.new(0, 0.5)
-		panel.Position = UDim2.new(0, 20, 0.5, 0)
-		self._scale.Scale = math.clamp(math.min((view.X * 0.5) / 400, (view.Y * 0.94) / 580), 0.45, 1.15)
+		-- Un poco abajo del centro: arriba está la barra de Roblox.
+		panel.Position = UDim2.new(0, 24, 0.5, 18)
+		self._scale.Scale = math.clamp(math.min((view.X * 0.5) / 400, (view.Y - 90) / 580), 0.45, 1.15)
 	end
 end
 
@@ -357,8 +360,9 @@ function Onboarding._buildGender(self: Onboarding)
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
 	})
-	self._content.CanvasSize = UDim2.new()
+	-- Las dos cartas llenan el área visible (lienzo = tamaño de la ventana, sin scroll).
 	self._content.AutomaticCanvasSize = Enum.AutomaticSize.None
+	self._content.CanvasSize = UDim2.fromScale(1, 1)
 	local buttons: { [string]: TextButton } = {}
 	local function makeCard(code: string, key: string, color: Color3, order: number)
 		local card = make("TextButton", {
@@ -411,6 +415,7 @@ function Onboarding._buildGender(self: Onboarding)
 end
 
 function Onboarding._grid(self: Onboarding, cell: number): ScrollingFrame
+	self._content.CanvasSize = UDim2.new()
 	self._content.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	make("UIGridLayout", {
 		CellPadding = UDim2.fromOffset(12, 12),
@@ -500,6 +505,7 @@ function Onboarding._buildFace(self: Onboarding)
 end
 
 function Onboarding._buildRole(self: Onboarding)
+	self._content.CanvasSize = UDim2.new()
 	self._content.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	make("UIListLayout", {
 		Padding = UDim.new(0, 8),
@@ -710,6 +716,15 @@ function Onboarding._goto(self: Onboarding, index: number)
 		self._refresh()
 	end
 	self:_updateConfirm()
+	-- Con control: el cursor del control empieza en la primera opción.
+	if UserInputService.GamepadEnabled then
+		for _, child in self._content:GetDescendants() do
+			if child:IsA("GuiButton") then
+				GuiService.SelectedObject = child
+				break
+			end
+		end
+	end
 end
 
 function Onboarding._onConfirm(self: Onboarding)
@@ -881,6 +896,9 @@ function Onboarding.Run(self: Onboarding, fromCf: CFrame?, fromFov: number?): (C
 		end
 	end)
 	RunService:UnbindFromRenderStep(RENDER_NAME)
+	if GuiService.SelectedObject and GuiService.SelectedObject:IsDescendantOf(self.Gui) then
+		GuiService.SelectedObject = nil
+	end
 	self.Gui.Enabled = false
 	if self._dais then
 		self._dais:Destroy()

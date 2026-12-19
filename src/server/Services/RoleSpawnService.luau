@@ -1,5 +1,6 @@
 --!strict
--- RoleSpawnService: cada rol aparece en sus lugares (Config.Roles: SpawnTag).
+-- RoleSpawnService: cada rol aparece en sus lugares (Spawns.TagsFor: primero
+-- Config.Onboarding.SpawnTags y luego la SpawnTag de Config.Roles).
 --
 -- Al aparecer el personaje, si en el mapa hay piezas con la etiqueta de su
 -- rol (por ejemplo "PeasantSpawn" junto a la casa del capataz), se le pone en
@@ -16,6 +17,7 @@ local Teams = game:GetService("Teams")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Tagged = require(Shared.Util.Tagged)
 local Config = require(Shared.Config)
+local Spawns = require(script.Parent.Parent.Util.Spawns)
 
 local RoleSpawnService = {
 	Priority = 90,
@@ -74,14 +76,20 @@ local function onCharacter(player: Player, character: Model)
 		return
 	end
 	local role = roleOf(player)
-	local tag = role and role.SpawnTag
-	if not tag then
+	if not role then
 		return
 	end
+	-- La primera etiqueta del rol con piezas en el mapa (Spawns.TagsFor:
+	-- Ciudadano = mercado, Guerrero = salón del trono, Emperador = trono...).
 	local spots = {}
-	for _, instance in Tagged.Get(tag) do
-		if instance:IsA("BasePart") and instance:IsDescendantOf(workspace) then
-			table.insert(spots, instance)
+	for _, tag in Spawns.TagsFor(role.Id) do
+		for _, instance in Tagged.Get(tag) do
+			if instance:IsA("BasePart") and instance:IsDescendantOf(workspace) then
+				table.insert(spots, instance)
+			end
+		end
+		if #spots > 0 then
+			break
 		end
 	end
 	if #spots == 0 then

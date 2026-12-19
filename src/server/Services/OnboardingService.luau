@@ -107,16 +107,6 @@ end
 
 -- Terminar ------------------------------------------------------------------
 
-local function pointFor(roleId: string): CFrame?
-	for _, tag in Settings.SpawnTags[roleId] or {} do
-		local point = Spawns.PointForTag(tag)
-		if point then
-			return point
-		end
-	end
-	return Spawns.PointFor(roleId)
-end
-
 -- Quita el escenario y manda al jugador al lugar de su rol (el de ahora: puede
 -- haber subido a Emperador).
 local function release(player: Player)
@@ -133,7 +123,7 @@ local function release(player: Player)
 	if root and root:IsA("BasePart") then
 		root.Anchored = false
 	end
-	local point = pointFor(role.Id)
+	local point = Spawns.PointFor(role.Id)
 	if point and character then
 		pcall(function()
 			player:RequestStreamAroundAsync(point.Position, 5)
