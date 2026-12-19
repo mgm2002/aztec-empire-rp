@@ -23,6 +23,7 @@
 -- SkinTone y Face (0 = no ha elegido), PreviewRole (Id de rol: la ropa que se
 -- ve mientras elige su rol en la creación de personaje, sin cambiar de Team).
 
+local InsertService = game:GetService("InsertService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -84,22 +85,21 @@ end
 
 -- Tono y rostro elegidos (índices de Outfits.SkinTones / Outfits.Faces; 0 = por defecto).
 -- Head = cabeza dinámica del catálogo o nil = cabeza del cuerpo + Face.
--- Desde marzo de 2026 Roblox convirtió TODAS las caras clásicas en cabezas
--- dinámicas: la propiedad Face ya no las carga y salía siempre la cara :) por
--- defecto (Max, 19-dic). Por eso la cara clásica elegida va en Head (Roblox la
--- redirige a su cabeza dinámica); Classic guarda el Id para el respaldo por Face.
+-- Desde marzo de 2026 Roblox convirtió las cabezas a dinámicas: la cabeza por
+-- defecto ya trae la cara :) pintada y la propiedad Face no pone las caras
+-- clásicas (salía siempre :), Max 19-dic; como Head, Studio dice "should
+-- reference a single MeshPart"). Classic = Id de la cara clásica elegida: se
+-- pone a mano como calcomanía sobre la cabeza (applyClassicFace).
 type Look = { Skin: Color3, Face: number, Head: number?, Classic: number? }
 
 local function lookFrom(skinIndex: any, faceIndex: any): Look
 	local skin = if type(skinIndex) == "number" then Outfits.SkinTones[skinIndex] else nil
 	local face = if type(faceIndex) == "number" then Outfits.Faces[faceIndex] else nil
-	if face and face.Id then
-		return { Skin = skin or Outfits.SkinColor, Face = 0, Head = face.Id, Classic = face.Id }
-	end
 	return {
 		Skin = skin or Outfits.SkinColor,
 		Face = Outfits.Face,
 		Head = if face then face.Head else nil,
+		Classic = if face then face.Id else nil,
 	}
 end
 
@@ -135,8 +135,66 @@ local function newDescription(gender: Gender, hairId: number, look: Look): Human
 end
 
 -- Cuerpo, piel y pelo (el pelo va en la descripción porque es del catálogo de Roblox).
+-- Imagen (rbxassetid) de cada cara clásica, leída una vez del catálogo de Roblox
+-- (el paquete de la cara trae un Decal). false = no se pudo.
+local faceTextures: { [number]: string | false } = {}
+
+local function classicFaceTexture(faceId: number): string?
+	local cached = faceTextures[faceId]
+	if cached ~= nil then
+		return if cached then cached else nil
+	end
+	faceTextures[faceId] = false
+	local ok, model = pcall(function()
+		return InsertService:LoadAsset(faceId)
+	end)
+	if ok and model then
+		local decal = model:FindFirstChildWhichIsA("Decal", true)
+		if decal and decal.Texture ~= "" then
+			faceTextures[faceId] = decal.Texture
+		end
+		model:Destroy()
+	else
+		warnOnce("face:" .. faceId, `No se pudo leer la cara {faceId}: {model}`)
+	end
+	local texture = faceTextures[faceId]
+	return if texture then texture else nil
+end
+
+-- Cara clásica sobre la cabeza: quita la cara pintada de la cabeza dinámica
+-- (queda del color de la piel) y pone la calcomanía "face" al frente.
+local function applyClassicFace(character: Model, faceId: number): boolean
+	local head = character:FindFirstChild("Head")
+	local texture = classicFaceTexture(faceId)
+	if not head or not head:IsA("BasePart") or not texture then
+		return false
+	end
+	if head:IsA("MeshPart") then
+		head.TextureID = ""
+	end
+	for _, child in head:GetChildren() do
+		if child:IsA("SurfaceAppearance") then
+			child:Destroy()
+		end
+	end
+	local decal = head:FindFirstChild("face")
+	if not (decal and decal:IsA("Decal")) then
+		if decal then
+			decal:Destroy()
+		end
+		decal = Instance.new("Decal")
+		decal.Name = "face"
+		decal.Parent = head
+	end
+	local faceDecal = decal :: Decal
+	faceDecal.Face = Enum.NormalId.Front
+	faceDecal.Texture = texture
+	faceDecal.ZIndex = 2
+	return true
+end
+
 -- Solo en Studio: qué cabeza quedó puesta (para revisar las caras).
-local function debugHead(humanoid: Humanoid, look: Look, how: string)
+local function debugHead(humanoid: Humanoid, look: Look, classicOk: boolean?)
 	local character = humanoid.Parent
 	local head = character and character:FindFirstChild("Head")
 	if not head then
@@ -144,33 +202,28 @@ local function debugHead(humanoid: Humanoid, look: Look, how: string)
 	end
 	local decal = head:FindFirstChild("face")
 	print(
-		`[Outfit] cara {how}: Head={look.Head or 0} Face={look.Face} -> {head.ClassName}`
-			.. ` FaceControls={head:FindFirstChildOfClass("FaceControls") ~= nil}`
+		`[Outfit] cara: Head={look.Head or 0} Classic={look.Classic or 0} ok={classicOk} -> {head.ClassName}`
 			.. ` decal={if decal and decal:IsA("Decal") then decal.Texture else "no"}`
 	)
 end
 
 local function applyBody(humanoid: Humanoid, gender: Gender, roleId: string, look: Look): boolean
-	local hairId = hairFor(roleId, gender)
-	local how = "cabeza"
 	local ok, err = pcall(function()
-		humanoid:ApplyDescriptionAsync(newDescription(gender, hairId, look))
+		humanoid:ApplyDescriptionAsync(newDescription(gender, hairFor(roleId, gender), look))
 	end)
-	if not ok and look.Classic then
-		-- Respaldo: la cara clásica por la propiedad Face, como antes.
-		warnOnce("faceHead", `La cara {look.Classic} no entró como cabeza ({err}); se usa Face`)
-		local fallback: Look = { Skin = look.Skin, Face = look.Classic }
-		how = "respaldo Face"
-		ok, err = pcall(function()
-			humanoid:ApplyDescriptionAsync(newDescription(gender, hairId, fallback))
-		end)
-	end
 	if not ok then
 		warnOnce("body", `No se pudo poner el cuerpo: {err}`)
-	elseif RunService:IsStudio() and Players:GetPlayerFromCharacter(humanoid.Parent) then
-		debugHead(humanoid, look, how)
+		return false
 	end
-	return ok
+	local character = humanoid.Parent
+	local classicOk: boolean? = nil
+	if look.Classic and character and character:IsA("Model") then
+		classicOk = applyClassicFace(character, look.Classic)
+	end
+	if RunService:IsStudio() and Players:GetPlayerFromCharacter(character) then
+		debugHead(humanoid, look, classicOk)
+	end
+	return true
 end
 
 -- Ropa -------------------------------------------------------------------------
